@@ -4,9 +4,10 @@
 [SurRoL](https://github.com/med-air/SurRoL) 手术机器人仿真器上：让 LLM 直接写一段
 `run(robo)` 程序来驱动 dVRK PSM，而不是每走一小步就输出一个动作。
 
-> 状态：Stage 3 进行中，**8/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个
-> + ECM 运动两个）。专家策略在已完成的 6 个任务上**全部超过**官方 oracle。
-> 见 [docs/roadmap.md](docs/roadmap.md)。
+> 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个
+> + ECM 跟踪两个）。每个任务都有"官方 oracle 上限 + 手工专家策略"两条基线，
+> 专家策略在全部 10 个任务上达到或超过同 seed 区间的 oracle，双臂、ECM 与跟踪
+> 六个任务是明显超过。见 [docs/roadmap.md](docs/roadmap.md)。
 
 ---
 
@@ -37,9 +38,13 @@ SurRoL 正好是这套前提的压力测试场：
 | 双臂：手工专家策略 | ✅ | NeedleRegrasp **59/60** · BiPegTransfer **39/40**（均超过同区间 oracle） |
 | ECM：官方 oracle（seed 0-19） | ✅ | ECMReach 20/20 · MisOrient 16/20 |
 | ECM：手工专家策略 | ✅ | ECMReach **40/40**（2–12 步）· MisOrient **40/40**（4–20 步） |
+| ECM 跟踪：官方 oracle | ✅ | StaticTrack 9/10 · ActiveTrack 10/10 survived（mean 5.61 px） |
+| ECM 跟踪：手工专家策略 | ✅ | **StaticTrack 40/40**（3–22 步）· **ActiveTrack 10/10 survived**（mean 2.07 px） |
+| ECM 跟踪：同一轨迹配对 | ✅ | oracle 4.90 px vs 专家 **1.60 px**（4 条轨迹，均未跟丢） |
 | LLM 单发，修复前基线 | ⚠️ | **22/30**（GauzeRetrieve 4/10）—— `runs/stage1` |
 | LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
-| 覆盖 SurRoL 全部 10 个任务 | ⏳ | **8/10**，见 roadmap |
+| 覆盖 SurRoL 全部 10 个任务 | ✅ | **10/10** |
+| 标准 PyRUA-Lean 接入（`--robot surrol`） | ⏳ | 待做，见 roadmap ⑤ |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
 
@@ -64,6 +69,8 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── surrol_ecm_adapter.py  #   EcmBackend + EcmRobot（state / move_to / roll_to / roll_by）
 │   ├── selftest_bimanual.py   #   双臂专家策略（NeedleRegrasp / BiPegTransfer）
 │   ├── selftest_ecm.py        #   ECM 专家策略（ECMReach / MisOrient）
+│   ├── selftest_track.py      #   ECM 跟踪专家策略（StaticTrack / ActiveTrack）
+│   ├── track_probe.py         #   图像管线探针：cVc 增益 / 可复现性 / 与 oracle 配对
 │   ├── trace_oracle_bimanual.py  # 双臂 oracle 的 waypoint 与逐步位姿
 │   ├── bimanual_probe.py      #   双臂交接机制的探针
 │   ├── ecm_probe.py           #   ECM 动作语义与 roll/misorientation 关系的探针
@@ -73,7 +80,8 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
 │   ├── knowledge/surrol.md    #   写进 prompt 的操作知识（单臂）
 │   ├── knowledge/surrol_bimanual.md  # 同上（双臂）
-│   └── knowledge/surrol_ecm.md  #   同上（ECM 内窥镜）
+│   ├── knowledge/surrol_ecm.md  #   同上（ECM 内窥镜）
+│   └── knowledge/surrol_track.md  #  同上（内窥镜跟踪：质心观测 + cVc）
 ├── docs/                      # 报告与路线图
 ├── scripts/                   # 上游拉取
 ├── runs/
@@ -115,6 +123,12 @@ envs/surrol-py311/bin/python -m repro.code_as_action.oracle_ceiling --seeds 0-9
 # 手工专家：现有 4 个原语足够完成任务
 envs/surrol-py311/bin/python -m repro.code_as_action.selftest_policy --seeds 0-9
 envs/surrol-py311/bin/python -m repro.code_as_action.selftest_bimanual --seeds 0-19
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_ecm --seeds 0-19
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_track --task StaticTrack --seeds 0-39
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_track --task ActiveTrack --seeds 0-9
+
+# 图像管线：cVc 增益、ActiveTrack 不可复现、与官方 oracle 跑同一条轨迹
+envs/surrol-py311/bin/python -m repro.code_as_action.track_probe --pins 0-3
 
 # LLM 单发：需要模型凭证
 ANTHROPIC_AUTH_TOKEN=... ANTHROPIC_BASE_URL=... \

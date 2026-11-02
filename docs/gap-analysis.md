@@ -20,13 +20,13 @@
 | 6 | BiPegTransfer | `PsmsEnv` | **10** / `yaw` | ✅ 专家 39/40 |
 | 7 | ECMReach | `EcmEnv` | 3 / `dmove` | ✅ 专家 40/40（2–12 步） |
 | 8 | MisOrient | `EcmEnv` | 1 / `droll` | ✅ 专家 40/40（4–20 步） |
-| 9 | StaticTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像 |
-| 10 | ActiveTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像，且非 GoalEnv |
+| 9 | StaticTrack | `EcmEnv` | 3 / `cVc` | ✅ 专家 40/40（3–22 步） |
+| 10 | ActiveTrack | `EcmEnv` | 3 / `cVc` | ✅ 专家 10/10 survived（mean 2.1 px） |
 
-**8/10 端到端通过，2/10 待做**：StaticTrack、ActiveTrack。挡住它们的不是动作
-维度（`cVc` 也是 3 维），而是**观测**——这两个任务的 `achieved_goal` 是渲染
-掩膜的像素质心，没有图像管线既看不到目标也判不了成功。原先挡住 4 个任务的
-两道硬门（`ACTION_SIZE != 5`、`ACTION_MODE != "yaw"`）已经拆掉。
+**10/10 端到端通过**：最后两个跟踪任务挡住它们的是**观测**——`achieved_goal`
+是渲染掩膜的像素质心，没有图像管线既看不到目标也判不了成功。现在补了
+`look` / `image` / `cvc` / `track` 四个原语。原先挡住 4 个任务的两道硬门
+（`ACTION_SIZE != 5`、`ACTION_MODE != "yaw"`）更早就拆掉了。
 
 ### 还差多少工具
 
@@ -34,10 +34,12 @@
 
 * `SurrolRobot`（PSM）：`state` / `move_to` / `move_to_both` / `set_gripper` / `home`
   （前四个都带 `arm=`，`state` 还返回 `object_yaw` / `grasp_point` / `place_point`）
-* `EcmRobot`（ECM）：`state` / `move_to` / `roll_to` / `roll_by`
-  （没有夹爪，`state` 返回 `eef_pos` / `misorientation` / `roll_deg` / `mode`）
+* `EcmRobot`（ECM）：`state` / `move_to` / `roll_to` / `roll_by`，跟踪任务再加
+  `look` / `image` / `cvc` / `track`（没有夹爪，`state` 返回 `eef_pos` /
+  `misorientation` / `roll_deg` / `mode`，跟踪任务还返回 `in_view` /
+  `target_ndc` / `image_err_px` / `lost`）
 
-要覆盖 10/10，还差 **3 个原语（一条图像管线）**：
+10/10 需要的原语已经齐了：
 
 | 需要什么 | 覆盖任务 | 新增接口 | 难度 |
 |---|---|---|---|
@@ -45,8 +47,8 @@
 | ~~`pitch` 通道~~ | ~~NeedleRegrasp~~ | ~~`move_to(target_pitch=)`~~ | ✅ 已完成 |
 | ~~ECM `dmove`~~ | ~~ECMReach~~ | ~~`EcmRobot.move_delta`~~ | ✅ 已完成（`move_to`） |
 | ~~ECM `droll`~~ | ~~MisOrient~~ | ~~`EcmRobot.roll`~~ | ✅ 已完成（`roll_to` / `roll_by`） |
-| ECM `cVc` | StaticTrack、ActiveTrack | `EcmRobot.track` | 中（源码自注 "hyper-parameters are sensitive"） |
-| 图像 | StaticTrack、ActiveTrack | `image(camera)` + `centroid(obj_id)` | **高，硬门槛** |
+| ~~ECM `cVc`~~ | ~~StaticTrack、ActiveTrack~~ | ~~`EcmRobot.track`~~ | ✅ 已完成（比例 + 速度前馈） |
+| ~~图像~~ | ~~StaticTrack、ActiveTrack~~ | ~~`look()` + `image(camera)`~~ | ✅ 已完成（掩膜质心缓存，不耗步数） |
 
 ---
 

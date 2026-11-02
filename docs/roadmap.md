@@ -4,8 +4,8 @@
 一等公民（`--robot surrol` 能跑标准 play 流程），使结果可与
 LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里。
 
-当前：**8/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer、
-NeedleRegrasp、BiPegTransfer、ECMReach、MisOrient）。
+当前：**10/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer、
+NeedleRegrasp、BiPegTransfer、ECMReach、MisOrient、StaticTrack、ActiveTrack）。
 
 每个阶段都按同一个节奏验收：**先让官方 `get_oracle_action()` 跑通**
 （证明 wrapper 没写错），**再写手工专家策略**（证明原语够用），
@@ -132,7 +132,7 @@ ECM 是**内窥镜臂**，不是操作臂：4 个关节（2 转动 + 1 插入 + 
 
 ---
 
-## ④ 图像管线（1 天，最贵）
+## ④ 图像管线 — ✅ 完成（1 天，最贵）
 
 **覆盖**：StaticTrack、ActiveTrack
 
@@ -145,12 +145,55 @@ achieved_goal = np.array([centroids[0], centroids[1], self.ecm.wz])
 ```
 
 没有渲染 + 分割，既观测不到目标，也判定不了成功。`ActiveTrack` 更进一步：
-它不是 `GoalEnv`，用稠密奖励，没有 "done = success"。
+它不是 `GoalEnv`，用稠密奖励，`info['is_success']` 恒为 0，`done=True` 表示
+**跟丢**（目标跑出视野）。
 
-**接口**：`image(camera)`、`centroid(obj_id)`；同时填上 `CAMERAS` /
-`IMAGE_ARTIFACTS` / `ON_MOTION_IMAGES`，`primitives="no-vla"` 才第一次有意义。
+**接口**：`look()`、`image(camera="endoscope")`、`cvc(pan, tilt, dolly)`、
+`track(steps, tol_px, target_ndc)`；`CAMERAS` / `IMAGE_ARTIFACTS` /
+`ON_MOTION_IMAGES` 同时填上。`look` / `image` **不消耗步数** —— 这两个任务本来
+就每步渲染，帧被缓存下来，再读一次是免费的。
 
-**验收**：能复现官方 oracle 的 `homo_delta` 控制器（像素误差 → cVc 指令）。
+五条实测事实：
+
+1. **一个 `cvc` 单位 ≈ 0.045 NDC ≈ 5.8 px**（pan 0.0473、tilt 0.0420、dolly
+   0.0004）。pan/tilt **都是正号**：正指令把质心推向 +u / +v。dolly 沿光轴
+   平移，对质心无效。
+2. **1 NDC = 128 px**（`(cX - W/2)/(W/2)`，256×256 帧）。官方 `homo_delta`
+   以及它打印的 `Pixel error` 用的是 `* 256`，是**半像素**单位，和真像素差
+   2 倍 —— 全仓库统一用真像素。
+3. **StaticTrack 的成功阈值是 0.01 NDC = 1.28 px**。`_is_success` 里的
+   `misori = |ag[2] - ag[2]|` 恒为 0，所以 `wz` 不参与判分；`goal_dist` 也只能
+   取前两维（第三位是 `ecm.wz`，恒 ≥ 0.05）。
+4. **ActiveTrack 不可复现**：`Trajectory(..., seed=None)` 调 `np.random.seed(None)`，
+   用系统熵重种全局 RNG。同 seed=0 连跑三次，初始误差 98.5 / 106.1 / 87.3 px。
+   所以这个任务的 seed 只是名义上的，结果要按重复次数统计。
+5. **目标可以一开始就在视野外**（StaticTrack seed 4 的质心 1.279 NDC）。
+   `look().in_view` 为 False 时数值来自世界坐标投影，可以超过 ±1，照着转即可。
+
+**控制器**：比例 + 速度前馈
+
+```
+a = clip(0.9 * err / 0.045 - v̂ / 0.045, -1, 1)        v̂ = Δc - 0.045 * a_prev
+```
+
+质心每步位移是 `0.045*a + v_target`，把上一帧指令本该造成的位移减掉，剩下的
+就是目标自己的像面速度。纯比例项永远落后目标一步，这一项把滞后补上。实测
+（4 条 pin 住的轨迹，各 200 步）：ff 0.0 → 6.59 px、0.5 → 4.71、**1.0 → 3.19**、
+1.5 → 4.53（开始过冲）。
+
+**验收**：
+
+| 任务 | 官方 oracle | 专家策略 |
+|---|---|---|
+| StaticTrack | 9/10（seed 0-9，seed 6 失败） | **40/40**（3–22 步，中位 14） |
+| ActiveTrack | 10/10 survived，mean **5.61 px** | **10/10 survived**，mean **2.07 px**（0.72–3.63） |
+
+ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更严格的一组对照把
+`np.random.seed(None)` 固定住，让两者跑**同一条轨迹**（`track_probe.py`）：4 条
+轨迹上 oracle 平均 **4.90 px**、`track()` **1.60 px**，都跟到底（0/4 丢失）。
+也就是说，在完全相同的输入上，这套控制器比官方 oracle 准 3 倍。
+
+**产出**：`selftest_track.py`、`track_probe.py`、`knowledge/surrol_track.md`
 
 ---
 
@@ -179,7 +222,7 @@ achieved_goal = np.array([centroids[0], centroids[1], self.ecm.wz])
 | ① PegTransfer | ✅ 完成 | 4/10 |
 | ② 双臂 | ✅ 完成 | 6/10 |
 | ③ ECM 运动 | ✅ 完成 | 8/10 |
-| ④ 图像 | 1 天 | **10/10** |
+| ④ 图像 | ✅ 完成 | **10/10** |
 | ⑤ 标准接入 | 1.5–2 天 | 可外部比较 |
 
 合计约 **4–4.5 天**。
