@@ -4,7 +4,8 @@
 [SurRoL](https://github.com/med-air/SurRoL) 手术机器人仿真器上：让 LLM 直接写一段
 `run(robo)` 程序来驱动 dVRK PSM，而不是每走一小步就输出一个动作。
 
-> 状态：Stage 1 已完成，3/10 任务端到端跑通。当前推进 Stage 2（见 [docs/roadmap.md](docs/roadmap.md)）。
+> 状态：Stage 2 进行中，4/10 任务端到端跑通（单臂 PSM 的四个任务全部完成）。
+> 见 [docs/roadmap.md](docs/roadmap.md)。
 
 ---
 
@@ -29,11 +30,11 @@ SurRoL 正好是这套前提的压力测试场：
 | 里程碑 | 状态 | 结果 |
 |---|---|---|
 | 无 GPU 卡跑通 SurRoL | ✅ | 10 个任务全部可 `reset()`/`step()`，离屏渲染正常 |
-| 官方 oracle 上限 | ✅ | **30/30**（NeedleReach 19–20 · NeedlePick 38–43 · GauzeRetrieve 33–35 步） |
-| 手工专家策略（4 个原语） | ✅ | **30/30**（7–8 · 30–35 · 33–38 步） |
+| 官方 oracle 上限 | ✅ | **40/40**（NeedleReach 19–20 · NeedlePick 38–43 · GauzeRetrieve 33–35 · PegTransfer 28–43 步） |
+| 手工专家策略（4 个原语） | ✅ | **40/40**（7–8 · 30–35 · 33–38 · 34–47 步） |
 | LLM 单发，修复前基线 | ⚠️ | **22/30**（GauzeRetrieve 4/10）—— `runs/stage1` |
 | LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
-| 覆盖 SurRoL 全部 10 个任务 | ⏳ | **3/10**，见 roadmap |
+| 覆盖 SurRoL 全部 10 个任务 | ⏳ | **4/10**，见 roadmap |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
 
@@ -57,6 +58,8 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── selftest_policy.py     #   手工专家策略（地面真值）
 │   ├── selftest_motion.py     #   运动层自检
 │   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
+│   ├── diagnose_peg.py        #   PegTransfer 逐阶段诊断
+│   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
 │   └── knowledge/surrol.md    #   写进 prompt 的操作知识
 ├── docs/                      # 报告与路线图
 ├── scripts/                   # 上游拉取

@@ -44,18 +44,19 @@ whole trajectory in units before you write the first call.** Rotation is not
 free either: the tool turns at up to 30° per step, so a quarter turn costs ~3
 steps and a half turn ~6 (see §5).
 
-A useful budget for the three tasks (measured over 10 seeds, min/median/max of a
-correct hand-written policy):
+A useful budget for the four single-arm tasks (measured over 10 seeds,
+min/median/max of a correct hand-written policy):
 
 | task | steps | what it does |
 |---|---|---|
 | NeedleReach | 7 / 7 / 8 | hover above the goal, descend onto it |
 | NeedlePick | 30 / 33 / 35 | turn to the needle, pick it, carry it to the goal |
 | GauzeRetrieve | 33 / 36 / 38 | pick the gauze, carry it to the goal |
+| PegTransfer | 34 / 43 / 47 | pick the block off a peg, carry it over the target peg, release there |
 
-The simulator's own scripted oracle needs 19 / 38 / 34 steps on the same seeds.
-50 is the cap, so GauzeRetrieve has ~12 steps of slack — enough for one retry,
-not two. Do not add speculative probes.
+The simulator's own scripted oracle needs 19 / 38 / 34 / 28-43 steps on the same
+seeds. 50 is the cap, so GauzeRetrieve and PegTransfer each have ~10 steps of
+slack — enough for one retry, not two. Do not add speculative probes.
 
 ## 3. The grasp is two-phase — this is the part that fails
 
@@ -108,14 +109,16 @@ Three failure modes, all measured:
   10 seeds. `target_yaw=object_yaw` fixes it; `object_yaw + pi` is the same
   grasp.
 * **Closing while still descending from far above** also works, but only if the
-  last approach leg is short. Use the hover-then-slow-descent above.## 4. Transport
+  last approach leg is short. Use the hover-then-slow-descent above.
+
+## 4. Transport
 
 Lift straight up first, translate at that height, then descend vertically:
 
 ```python
 high = g[2] + 3.5*u
 robo.move_to([g[0], g[1], high], gripper=-1.0)                 # lift
-dx, dy, dz = robo.state().desired_goal
+dx, dy, dz = robo.state().place_point or robo.state().desired_goal
 robo.move_to([dx, dy, high], gripper=-1.0, step_clip=0.8*u)     # translate high
 robo.move_to([dx, dy, dz], gripper=-1.0, step_clip=0.4*u)       # descend
 robo.set_gripper(False, steps=4)                               # release
@@ -125,6 +128,20 @@ Moving diagonally from the grasp point straight to the goal drags the object
 through the tool shaft and the tray; the tip stalls, the servo spends its whole
 `max_steps` budget, and the object is left behind. The three-leg route above is
 what the simulator's own oracle does.
+
+### `place_point` — when the goal is a fixture, not the object
+
+`state().place_point` is where the object has to end up. On NeedlePick and
+GauzeRetrieve it equals `desired_goal`. On **PegTransfer it does not**: there the
+goal is the target *peg*, while the success test reads the block's link 1, so the
+two differ by a constant `link1 - base` offset of 0.025 world units — exactly the
+success tolerance. Aiming at `desired_goal` misses every time (measured 0/10).
+
+Whenever `place_point` differs from `desired_goal` in x/y, the goal is a fixture
+and the object has to **settle onto it**: skip the final descend and release at
+transport height, letting it drop the last 3-4 units on its own. Descending onto
+the peg knocks the block off (0/10); releasing above it works (10/10, 34-47
+steps). Use `set_gripper(False, steps=6)` there so the fall can settle.
 
 Release at the end. Success is judged on the **object**, not on the tool, and a
 released object stays where it was put; one still pinched between the jaws can
@@ -176,7 +193,9 @@ be judged on the tool's residual error.
 2. If `grasp_point` is `None` the task is pure reaching: one or two `move_to`
    calls at the goal, nothing else.
 3. Otherwise: hover + turn → slow descent → close → **lift and verify
-   `state().holding`** → high translate → descend → release.
+   `state().holding`** → high translate → descend → release. If
+   `place_point` differs from `desired_goal` in x/y, replace the last two steps
+   with "release at transport height" (see §4).
 4. If `holding` is `False` after the lift, the grasp missed. You have the
    budget for **one** retry on NeedlePick (reopen, hover back over
    `grasp_point`, descend, close again) — and on GauzeRetrieve only if at least

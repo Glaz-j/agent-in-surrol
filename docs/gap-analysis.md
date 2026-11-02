@@ -15,7 +15,7 @@
 | 1 | NeedleReach | `PsmEnv` | 5 / `yaw` | ✅ LLM 10/10 |
 | 2 | NeedlePick | `PsmEnv` | 5 / `yaw` | ✅ LLM 9/10、专家 10/10 |
 | 3 | GauzeRetrieve | `PsmEnv` | 5 / `yaw` | ✅ LLM 10/10 |
-| 4 | PegTransfer | `PsmEnv` | 5 / `yaw` | ⚠️ 能跑，专家 0/6 |
+| 4 | PegTransfer | `PsmEnv` | 5 / `yaw` | ✅ 专家 10/10（34–47 步） |
 | 5 | NeedleRegrasp | `PsmsEnv` | **10** / **`pitch`** | ❌ 被 5 维硬门挡住 |
 | 6 | BiPegTransfer | `PsmsEnv` | **10** / `yaw` | ❌ 同上 |
 | 7 | ECMReach | `EcmEnv` | 3 / `dmove` | ❌ |
@@ -23,7 +23,7 @@
 | 9 | StaticTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像 |
 | 10 | ActiveTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像，且非 GoalEnv |
 
-**3/10 端到端通过，1/10 可加载未通过，6/10 被 `ACTION_SIZE != 5` 的硬门挡在门外。**
+**4/10 端到端通过，6/10 被 `ACTION_SIZE != 5` 的硬门挡在门外。**
 
 ### 还差多少工具
 
@@ -38,7 +38,6 @@
 | ECM `droll` | MisOrient | `EcmRobot.roll` | 低 |
 | ECM `cVc` | StaticTrack、ActiveTrack | `EcmRobot.track` | 中（源码自注 "hyper-parameters are sensitive"） |
 | 图像 | StaticTrack、ActiveTrack | `image(camera)` + `centroid(obj_id)` | **高，硬门槛** |
-| PegTransfer 抓取 | PegTransfer | 0–1 个（待诊断） | 待定 |
 
 ---
 

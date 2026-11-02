@@ -4,7 +4,7 @@
 一等公民（`--robot surrol` 能跑标准 play 流程），使结果可与
 LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里。
 
-当前：**3/10**（NeedleReach、NeedlePick、GauzeRetrieve）。
+当前：**4/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer）。
 
 每个阶段都按同一个节奏验收：**先让官方 `get_oracle_action()` 跑通**
 （证明 wrapper 没写错），**再写手工专家策略**（证明原语够用），
@@ -12,26 +12,24 @@ LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里。
 
 ---
 
-## ① PegTransfer 诊断 — 可能只是参数问题（0.5 天）
+## ① PegTransfer 诊断 — ✅ 完成（0.5 天）
 
-**现象**：能加载、能跑完，但专家策略在 50 / 60 / 80 / 100 步预算下都是 **0/6**。
+**结论**：不是预算问题，是**松手点算错了**，外加**不该下放**。
 
-**已知的机制差异**：这个任务的接触约束以**目标销钉**为参照
+两个实测事实：
 
-```python
-return pose[0][2] > self.goal[2] + 0.01 * self.SCALING   # goal 是目标销钉位置
-```
+1. `desired_goal` 是目标**销钉**坐标，而成功判据读的是工件 link1，两者相差一个恒定
+   的 `link1 - base` 偏移（模长 0.025，正好等于成功容差）。照 `desired_goal` 松手
+   稳定偏出容差 —— 实测 **0/10**；加上偏移 **10/10**。
+2. 工件要**落**到销钉上：下放到 goal_z 会撞销钉把工件顶掉（`diagnose_peg` 里能看到
+   `holding` 从 True 变 False、工件 z 掉回板面）。改为在搬运高度松手即可。
 
-而另外三个任务是以**物体初始高度**为参照。也就是说必须靠摩擦把工件整段搬到
-目标销钉上方，刚性约束才建立。
+**修复**：适配层新增 `State.place_point`（PegTransfer 自动带上该偏移），
+`selftest_policy` 在 `place_point != desired_goal` 时跳过最后的下放。
 
-**做法**：单 seed 插桩，逐 phase 打印 `state().holding`、物体 z、`goal_dist`、
-`jaw_opening_final`，判断失败点在"夹不住"还是"搬运中掉了"。
+**验收**：专家策略 **10/10**（34–47 步）；另外三个任务无退化，四任务合计 **40/40**。
 
-**验收**：专家策略 ≥ 8/10；若确认是摩擦搬运的机制问题，写进 `knowledge/surrol.md`
-并降级为已知限制，不再阻塞后续阶段。
-
-**产出**：`repro/code_as_action/diagnose_peg.py`、`docs/notes/peg-transfer.md`
+**产出**：`repro/code_as_action/diagnose_peg.py`、`peg_search.py`、`trace_oracle_peg.py`
 
 ---
 
@@ -113,7 +111,7 @@ achieved_goal = np.array([centroids[0], centroids[1], self.ecm.wz])
 
 | 阶段 | 估计 | 累计覆盖 |
 |---|---|---|
-| ① PegTransfer | 0.5 天 | 4/10 |
+| ① PegTransfer | ✅ 完成 | 4/10 |
 | ② 双臂 | 0.5 天 | 6/10 |
 | ③ ECM 运动 | 0.5 天 | 8/10 |
 | ④ 图像 | 1 天 | **10/10** |

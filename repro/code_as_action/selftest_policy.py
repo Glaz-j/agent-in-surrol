@@ -26,11 +26,14 @@ from pyrualean._backend import EpisodeFinished
 
 from .surrol_adapter import SurrolBackend, SurrolRobot
 
-#: Stage 1 覆盖的任务。``PegTransfer`` 不在其中：它的接触约束条件以**目标
-#: 销钉**为参照（``obj_z > goal_z + 0.01*SCALING``），工件必须靠摩擦被整段
-#: 搬运过去；本脚本在 50/60/80/100 步预算下均为 0/6，属于任务机制问题而非
-#: 预算问题，留给 Stage 2。
-TASKS = ("NeedleReach", "NeedlePick", "GauzeRetrieve")
+#: 全部四个"单臂 PSM + 5 维动作"任务。
+#:
+#: ``PegTransfer`` 曾经是 0/6：不是预算问题，而是松手点算错了 —— 它的 goal
+#: 是目标**销钉**坐标，而成功判据看的是工件 link1，两者差一个恒定的
+#: ``link1 - base`` 偏移（模长 0.025，正好等于容差）。适配层把这个偏移
+#: 算进 ``state().place_point``。另外工件要**落**到销钉上，下放会把它顶掉，
+#: 所以在搬运高度松手。修正后 10/10（34–47 步）。
+TASKS = ("NeedleReach", "NeedlePick", "GauzeRetrieve", "PegTransfer")
 
 
 def expert_policy(robo: SurrolRobot) -> dict[str, Any]:
@@ -84,12 +87,20 @@ def expert_policy(robo: SurrolRobot) -> dict[str, Any]:
             log["holds"] = robo.state().holding
             # 5) 先在高处平移到目标正上方，再垂直下放。斜着直插会把工件怼进
             #    器械/托盘，官方 oracle 也是"高抬 → 平移 → 下放"的三段式。
-            dx, dy, dz_goal = robo.state().desired_goal
+            st = robo.state()
+            dx, dy, dz_goal = st.place_point or st.desired_goal
+            # place_point 与 desired_goal 不同 ⇒ goal 是夹具（销钉），工件要
+            # 落上去：在高处松手让它自己落。下放会撞销钉把工件顶掉（0/10）。
+            settle = (
+                abs(dx - st.desired_goal[0]) > 1e-4
+                or abs(dy - st.desired_goal[1]) > 1e-4
+            )
             robo.move_to([dx, dy, high], gripper=-1.0, step_clip=0.8 * unit, max_steps=20)
-            robo.move_to([dx, dy, dz_goal], gripper=-1.0, step_clip=0.4 * unit, max_steps=20)
+            if not settle:
+                robo.move_to([dx, dy, dz_goal], gripper=-1.0, step_clip=0.4 * unit, max_steps=20)
             log["deliver"] = {"goal_dist": round(robo.state().goal_dist, 5)}
             # 6) 松开。成功谓词看的是工件而不是工具，松手后工件留在目标处才稳。
-            robo.set_gripper(False, steps=4)
+            robo.set_gripper(False, steps=6 if settle else 4)
         else:
             # 无物件的 reach 任务：直接把 tip 送到目标。
             robo.move_to(

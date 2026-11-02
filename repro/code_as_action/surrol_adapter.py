@@ -51,6 +51,14 @@ GRASP_EEF_OFFSET_Z: dict[str, float] = {
     "PegTransfer": 0.003 + 0.0102,
 }
 
+#: ``desired_goal`` 定义在**工件之外的坐标系**上的任务。
+#:
+#: PegTransfer 的 goal 是目标**销钉**（底座）的位置，而 ``achieved_goal`` 是
+#: 工件的 link1 —— 两者相差一个恒定的 ``link1 - base`` 偏移（实测模长 0.025，
+#: 正好等于成功容差 0.025）。照 ``desired_goal`` 松手会稳定偏出容差：实测
+#: 0/10；加上偏移后 10/10。这些任务要瞄准 ``state().place_point``。
+PLACE_OFFSET_FROM_OBJECT: tuple[str, ...] = ("PegTransfer",)
+
 #: 本阶段支持的"单臂 PSM + 5 维动作"任务（其余任务动作维度/观测不同）。
 SUPPORTED_TASKS: tuple[str, ...] = (
     "NeedleReach",
@@ -116,6 +124,14 @@ class State:
         drive the tip to exactly this point to grasp it.  For reach tasks it is
         the tool tip itself.
     desired_goal: [x, y, z] where ``achieved_goal`` has to end up.
+    place_point: [x, y, z] where to put the object.  Equal to ``desired_goal``
+        on most tasks.  It differs when the goal is a fixture (a peg) rather
+        than the object's own grasp link: PegTransfer's goal is the target
+        peg, so aiming the tip there leaves the object one constant offset
+        short (measured 0.025, exactly the success tolerance).  Aim at
+        ``place_point`` and, because such a task wants the object to settle
+        onto the fixture, release it at transport height instead of
+        descending onto the goal - descending knocks it off the peg.
     goal_dist: ``|achieved_goal - desired_goal|``, world units.  Success fires
         when it drops below the task's distance threshold.
     holding: the object is rigidly attached to the tool (the simulator's grasp
@@ -144,6 +160,7 @@ class State:
     terminated: bool
     truncated: bool
     world_scale: float
+    place_point: tuple[float, float, float] | None = None
 
     @property
     def tip_to_goal(self) -> tuple[float, float, float]:
@@ -388,6 +405,17 @@ class SurrolBackend:
                 round(float(link_pos[1]), 5),
                 round(float(link_pos[2] + dz), 5),
             ]
+        place_point = [round(float(v), 5) for v in desired[:3]]
+        if (
+            self._task_language.split(":")[0].strip() in PLACE_OFFSET_FROM_OBJECT
+            and grasp_point is not None
+            and obj_pos is not None
+        ):
+            # 把工件自己的抓取点偏移补到目标上：工件落到销钉上时，
+            # link1 会在 goal + (link1 - base)，而 success 判的是 link1。
+            place_point[0] = round(place_point[0] + grasp_point[0] - obj_pos[0], 5)
+            place_point[1] = round(place_point[1] + grasp_point[1] - obj_pos[1], 5)
+
         return {
             "step": int(self._steps),
             "steps_left": int(max(0, self._max_steps - self._steps)),
@@ -399,6 +427,7 @@ class SurrolBackend:
             "grasp_point": grasp_point,
             "achieved_goal": [round(float(v), 5) for v in achieved[:3]],
             "desired_goal": [round(float(v), 5) for v in desired[:3]],
+            "place_point": place_point,
             "goal_dist": round(float(np.linalg.norm(achieved[:3] - desired[:3])), 5),
             "holding": bool(self._grasp_constraint()),
             "success": bool(self._success),
@@ -820,6 +849,7 @@ class SurrolRobot(RobotBase):
             grasp_point=_tuple3(raw.get("grasp_point")),
             achieved_goal=_tuple3(raw.get("achieved_goal")) or (0.0, 0.0, 0.0),
             desired_goal=_tuple3(raw.get("desired_goal")) or (0.0, 0.0, 0.0),
+            place_point=_tuple3(raw.get("place_point")),
             goal_dist=float(raw.get("goal_dist", math.inf)),
             holding=bool(raw.get("holding", False)),
             success=bool(raw.get("success", envelope.get("terminated", False))),

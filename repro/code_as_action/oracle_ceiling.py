@@ -25,6 +25,8 @@ import numpy as np
 from repro.surrol_compat import MAX_STEPS, make_surrol_env
 
 TASKS = ("NeedleReach", "NeedlePick", "GauzeRetrieve")
+#: 可用 --task 额外指定的任务（默认不跑，避免改变 Stage 1 的 30 cell 口径）。
+EXTRA_TASKS = ("PegTransfer",)
 
 
 def run_cell(task: str, seed: int) -> dict[str, Any]:
@@ -70,7 +72,8 @@ def _parse_seeds(text: str) -> list[int]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--task", action="append", choices=TASKS, help="可重复；默认全部")
+    parser.add_argument("--task", action="append", choices=TASKS + EXTRA_TASKS,
+                        help="可重复；默认跑 TASKS 三个")
     parser.add_argument("--seeds", default="0-9")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
