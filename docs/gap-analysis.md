@@ -18,27 +18,33 @@
 | 4 | PegTransfer | `PsmEnv` | 5 / `yaw` | ✅ 专家 10/10（34–47 步） |
 | 5 | NeedleRegrasp | `PsmsEnv` | **10** / **`pitch`** | ✅ 专家 59/60 |
 | 6 | BiPegTransfer | `PsmsEnv` | **10** / `yaw` | ✅ 专家 39/40 |
-| 7 | ECMReach | `EcmEnv` | 3 / `dmove` | ❌ |
-| 8 | MisOrient | `EcmEnv` | 1 / `droll` | ❌ |
+| 7 | ECMReach | `EcmEnv` | 3 / `dmove` | ✅ 专家 40/40（2–12 步） |
+| 8 | MisOrient | `EcmEnv` | 1 / `droll` | ✅ 专家 40/40（4–20 步） |
 | 9 | StaticTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像 |
 | 10 | ActiveTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像，且非 GoalEnv |
 
-**6/10 端到端通过，4/10 待做**：ECM 运动层 2 个（ECMReach、MisOrient）、
-图像管线 2 个（StaticTrack、ActiveTrack）。原先挡住 4 个任务的两道硬门
-（`ACTION_SIZE != 5`、`ACTION_MODE != "yaw"`）已经拆掉。
+**8/10 端到端通过，2/10 待做**：StaticTrack、ActiveTrack。挡住它们的不是动作
+维度（`cVc` 也是 3 维），而是**观测**——这两个任务的 `achieved_goal` 是渲染
+掩膜的像素质心，没有图像管线既看不到目标也判不了成功。原先挡住 4 个任务的
+两道硬门（`ACTION_SIZE != 5`、`ACTION_MODE != "yaw"`）已经拆掉。
 
 ### 还差多少工具
 
-现有的真实工具是 5 个：`state` / `move_to` / `move_to_both` / `set_gripper` / `home`
-（前四个都带 `arm=`，`state` 还返回 `object_yaw` / `grasp_point` / `place_point`）。
-要覆盖 10/10，还差 **5 个新原语，集中在 1 个新 robot 类（`EcmRobot`）上，外加 1 条图像管线**：
+现在有**两个 robot 类**，因为 PSM 和 ECM 的能力没有交集：
+
+* `SurrolRobot`（PSM）：`state` / `move_to` / `move_to_both` / `set_gripper` / `home`
+  （前四个都带 `arm=`，`state` 还返回 `object_yaw` / `grasp_point` / `place_point`）
+* `EcmRobot`（ECM）：`state` / `move_to` / `roll_to` / `roll_by`
+  （没有夹爪，`state` 返回 `eef_pos` / `misorientation` / `roll_deg` / `mode`）
+
+要覆盖 10/10，还差 **3 个原语（一条图像管线）**：
 
 | 需要什么 | 覆盖任务 | 新增接口 | 难度 |
 |---|---|---|---|
 | ~~双臂表面~~ | ~~NeedleRegrasp、BiPegTransfer~~ | ~~`move_to(arm=)`、`state(arm=)`~~ | ✅ 已完成 |
 | ~~`pitch` 通道~~ | ~~NeedleRegrasp~~ | ~~`move_to(target_pitch=)`~~ | ✅ 已完成 |
-| ECM `dmove` | ECMReach | `EcmRobot.move_delta` | 低 |
-| ECM `droll` | MisOrient | `EcmRobot.roll` | 低 |
+| ~~ECM `dmove`~~ | ~~ECMReach~~ | ~~`EcmRobot.move_delta`~~ | ✅ 已完成（`move_to`） |
+| ~~ECM `droll`~~ | ~~MisOrient~~ | ~~`EcmRobot.roll`~~ | ✅ 已完成（`roll_to` / `roll_by`） |
 | ECM `cVc` | StaticTrack、ActiveTrack | `EcmRobot.track` | 中（源码自注 "hyper-parameters are sensitive"） |
 | 图像 | StaticTrack、ActiveTrack | `image(camera)` + `centroid(obj_id)` | **高，硬门槛** |
 

@@ -4,8 +4,8 @@
 一等公民（`--robot surrol` 能跑标准 play 流程），使结果可与
 LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里。
 
-当前：**6/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer、
-NeedleRegrasp、BiPegTransfer）。
+当前：**8/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer、
+NeedleRegrasp、BiPegTransfer、ECMReach、MisOrient）。
 
 每个阶段都按同一个节奏验收：**先让官方 `get_oracle_action()` 跑通**
 （证明 wrapper 没写错），**再写手工专家策略**（证明原语够用），
@@ -91,19 +91,44 @@ psm2 `y ∈ [-0.25, 0]`、两臂 `z ≤ 3.725`。目标一旦越界，`move_to` 
 
 ---
 
-## ③ ECM 运动层（0.5 天）
+## ③ ECM 运动 — ✅ 完成（0.5 天）
 
 **覆盖**：ECMReach（`dmove`，3 维）、MisOrient（`droll`，1 维）
 
-**关键事实**：
+ECM 是**内窥镜臂**，不是操作臂：4 个关节（2 转动 + 1 插入 + 1 转动），末端是
+相机，没有夹爪、没有 `holding`、没有工件。所以它是**独立的 robot 类**
+`EcmRobot`，不复用 `SurrolRobot`。
 
-- `EcmEnv.ACTION_SIZE = 3`；`dmove` 直接改 RCM 平移，`action *= 0.01 * SCALING`；
-- `droll` 是 `action *= np.deg2rad(3)` 后驱动关节 3，单维；
-- ECM 是**内窥镜臂**，不是操作臂 —— 它没有夹爪，成功判据是相机位姿/朝向。
+| 任务 | 官方 oracle（seed 0-19） | 专家策略（seed 0-39） | 专家步数 |
+|---|---|---|---|
+| ECMReach | 20/20（10–49 步） | **40/40** | 2–12 |
+| MisOrient | 16/20（4–50 步，13/14/16/6 失败） | **40/40** | 4–20 |
 
-**接口**：`EcmRobot.move_delta(dx, dy, dz)`、`EcmRobot.roll(delta)`
+**接口**：`EcmRobot.state()`、`move_to(xyz)`、`roll_to(deg)`、`roll_by(deg)`。
+`state().mode` 说明这个任务用哪一半（`"move"` / `"roll"`），调错一半直接报错。
 
-**验收**：oracle 通过 → 专家策略 ≥ 8/10。
+四条实测出来的事实：
+
+1. **`action` 不是世界系的轴**。`dmove` 改的是 **RCM 系**的平移，而 RCM 系相对
+   世界系转了 30°（`POSE_ECM`）：`action[0]` 指向世界 `-y`，`action[1]` 指向
+   `(0.86, 0, -0.51)`，`action[2]` 指向 `(0.49, 0, 0.87)`。所以 `move_to` 必须
+   先算出目标的世界位移，再乘 `wTr[:3,:3].T` 转回 RCM 系，不能直接按轴发。
+2. **一步只走 commanded 的 87%**。PyBullet 的位置控制器在 0.1 s 内走不满目标
+   增量（实测 `action=1` 只产生 8.7 mm 位移）。因为 `move_to` 是闭环的，这只
+   影响速度不影响精度；但「1 单位 = 1 cm」的文档说法要按实测校准。
+3. **`MisOrient` 的 `misorientation` 与 roll 角差一个每 seed 都不同的常数**。
+   其它三个关节是随机初始化的，相机姿态一起变：实测 seed 0 差 -0.66°、seed 4
+   差 -4.48°、seed 5 差 +5.49°。所以 `roll_to(0)` 是错的，必须标定。
+4. **但斜率恒为 -1.000**（纯 roll 关节的几何必然；实测 -0.9993）。一次 +6° 探针
+   就能解出「转到哪里 mis=0」，2 步标定 + 一次绝对定位就收敛。官方 oracle 只会
+   朝减小 `|mis|` 的方向每步走 0.9°，初始 roll 偏 45° 时就走不完 —— 16/20。
+
+单位上还有一个坑：`misorientation` 是**弧度**、`roll_deg` 是**度**，两者相除
+会得到一个 0.017 的「斜率」，再拿它去除弧度会多转 57 倍。第一版专家策略就栽在
+这里（0/10，`goal_dist` 反而变大）。必须先 `math.degrees()` 统一再相除。
+
+**产出**：`repro/code_as_action/surrol_ecm_adapter.py`、`selftest_ecm.py`、
+`ecm_probe.py`、`knowledge/surrol_ecm.md`
 
 ---
 
@@ -153,7 +178,7 @@ achieved_goal = np.array([centroids[0], centroids[1], self.ecm.wz])
 |---|---|---|
 | ① PegTransfer | ✅ 完成 | 4/10 |
 | ② 双臂 | ✅ 完成 | 6/10 |
-| ③ ECM 运动 | 0.5 天 | 8/10 |
+| ③ ECM 运动 | ✅ 完成 | 8/10 |
 | ④ 图像 | 1 天 | **10/10** |
 | ⑤ 标准接入 | 1.5–2 天 | 可外部比较 |
 
