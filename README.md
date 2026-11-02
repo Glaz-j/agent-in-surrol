@@ -1,0 +1,130 @@
+# PyRUA-SurRoL
+
+把 [PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean) 的 **code-as-action** 范式接到
+[SurRoL](https://github.com/med-air/SurRoL) 手术机器人仿真器上：让 LLM 直接写一段
+`run(robo)` 程序来驱动 dVRK PSM，而不是每走一小步就输出一个动作。
+
+> 状态：Stage 1 已完成，3/10 任务端到端跑通。当前推进 Stage 2（见 [docs/roadmap.md](docs/roadmap.md)）。
+
+---
+
+## 为什么做这件事
+
+PyRUA-Lean 在 LIBERO / RoboCasa / RoboDojo 上验证过：一个 LLM 调用写完一整段操作程序，
+比"每步一次工具调用"省 token，也能在程序里写重试和校验。它成立的前提是**机器人的物理
+足够可预测，模型能从文档里推出该发什么命令**。
+
+SurRoL 正好是这套前提的压力测试场：
+
+- 动作空间是 5 维（xyz 位移 + 工具偏航 + 夹爪），偏航通道在不同臂姿态下**可能整个失效**；
+- 抓取是**两阶段**的：夹爪闭合只算"接触"，要抬起来才建立刚性约束；
+- 官方 waypoint 在 EEF 坐标系，而运动伺服的是 tip 坐标系，差 `0.0102 * SCALING`。
+
+这些都不是模型能从常识里猜到的，必须实测并写进 knowledge。
+
+---
+
+## 当前状态
+
+| 里程碑 | 状态 | 结果 |
+|---|---|---|
+| 无 GPU 卡跑通 SurRoL | ✅ | 10 个任务全部可 `reset()`/`step()`，离屏渲染正常 |
+| 官方 oracle 上限 | ✅ | **30/30**（NeedleReach 19–20 · NeedlePick 38–43 · GauzeRetrieve 33–35 步） |
+| 手工专家策略（4 个原语） | ✅ | **30/30**（7–8 · 30–35 · 33–38 步） |
+| LLM 单发，修复前基线 | ⚠️ | **22/30**（GauzeRetrieve 4/10）—— `runs/stage1` |
+| LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
+| 覆盖 SurRoL 全部 10 个任务 | ⏳ | **3/10**，见 roadmap |
+
+两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
+
+- `runs/stage1`（22/30）：偏航伺服会无界等待一个**在 GauzeRetrieve 的臂姿态下根本转不动**
+  的通道，把 50 步预算烧光。修法是给 yaw 加"连续 3 步无改善即放弃"的有界伺服。
+- `runs/stage1b`（29/30）：唯一失败是模型笔误 `s.task`（应为 `robo.task`），属 API 层，
+  不是物理或规划失败。
+
+Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.md)。
+任务盘点与工具缺口：[docs/gap-analysis.md](docs/gap-analysis.md)。
+
+---
+
+## 目录结构
+
+```
+├── repro/code_as_action/      # 核心：SurRoL 的 PyRUA-Lean 适配层
+│   ├── surrol_adapter.py      #   SurrolBackend + SurrolRobot（state / move_to / set_gripper / home）
+│   ├── episode_host.py        #   单 episode 子进程入口
+│   ├── generate_stage1.py     #   调模型 → 抽代码 → 沙箱执行
+│   ├── selftest_policy.py     #   手工专家策略（地面真值）
+│   ├── selftest_motion.py     #   运动层自检
+│   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
+│   └── knowledge/surrol.md    #   写进 prompt 的操作知识
+├── docs/                      # 报告与路线图
+├── scripts/                   # 上游拉取
+├── runs/
+│   ├── stage1/                # 30 个 cell，修复前（22/30）
+│   └── stage1b/               # 30 个 cell，修复后（29/30）
+└── results/                   # Stage 0 的 RL / BC 评估数据
+```
+
+每个 cell 目录里是 `prompt_system.txt` / `prompt_user.txt` / `response.txt` /
+`policy.py` / `episode.log` / `result.json` —— 可以从头复算每个数字。
+
+第三方代码**不入库**：`scripts/setup_third_party.sh` 按固定 commit 拉到 `resources/`，
+保持与开发时完全一致的目录名（代码里按这个路径装 `sys.path`）。
+
+| 上游 | commit |
+|---|---|
+| med-air/SurRoL | `a903fa6de40b41e1cad12ddd2d4a6758ec78e817` |
+| DAGroup-PKU/PyRUA-Lean | `20dbb21e823030077ff4ddd4463cb91e36277515` |
+
+---
+
+## 快速开始
+
+```bash
+# 1. 拉上游（约 50 MB，含 SurRoL 的 URDF/mesh 资产）
+bash scripts/setup_third_party.sh
+
+# 2. 建环境（Python 3.11 —— pybullet 3.2.7 只有 cp311 及以下的轮子）
+python3.11 -m venv envs/surrol-py311
+envs/surrol-py311/bin/pip install -r requirements.txt
+```
+
+验证三条基线（都是 CPU，无需 GPU）：
+
+```bash
+# 官方 oracle：任务本身是可解的
+envs/surrol-py311/bin/python -m repro.code_as_action.oracle_ceiling --seeds 0-9
+
+# 手工专家：现有 4 个原语足够完成任务
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_policy --seeds 0-9
+
+# LLM 单发：需要模型凭证
+ANTHROPIC_AUTH_TOKEN=... ANTHROPIC_BASE_URL=... \
+envs/surrol-py311/bin/python -m repro.code_as_action.generate_stage1 \
+    --tasks NeedleReach NeedlePick GauzeRetrieve --seeds 0-9
+```
+
+模型凭证只从环境变量读（`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`），仓库里没有任何密钥。
+
+---
+
+## 文档
+
+| 文件 | 内容 |
+|---|---|
+| [docs/roadmap.md](docs/roadmap.md) | Stage 2 的五个步骤与验收标准 |
+| [docs/gap-analysis.md](docs/gap-analysis.md) | 10 个任务的动作接口盘点 + 距离标准 PyRUA-Lean 的差距 |
+| [docs/stage1-feasibility.md](docs/stage1-feasibility.md) | Stage 1 可行性报告 |
+| [docs/stage0-surrol-cpu.md](docs/stage0-surrol-cpu.md) | 无 GPU 环境下的 SurRoL 复现（Stage 0） |
+| [docs/stage0-summary.md](docs/stage0-summary.md) | Stage 0 完整数据 |
+
+---
+
+## 上游与引用
+
+- SurRoL — Xu et al., *SurRoL: An Open-source Reinforcement Learning Centered and dVRK Compatible
+  Platform for Surgical Robot Learning*, IROS 2021. [arXiv:2108.13035](https://arxiv.org/abs/2108.13035)
+- PyRUA-Lean — [DAGroup-PKU/PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean)
+
+本仓库只包含适配层与实验代码；上游代码按各自许可证使用（SurRoL: MIT，PyRUA-Lean: Apache-2.0）。
