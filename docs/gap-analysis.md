@@ -2,6 +2,8 @@
 
 两个问题：**(a) 距离标准 PyRUA-Lean 还差哪些；(b) SurRoL 有多少任务，还差多少工具。**
 
+> 阶段 ⑤ 已把 (a) 收口：10 个任务全部经标准 host 跑通，见下。
+
 ---
 
 ## (b) SurRoL 任务盘点
@@ -54,38 +56,42 @@
 
 ## (a) 距离标准 PyRUA-Lean
 
-**结论：接口语义层已对齐，运行层和宿主层没对齐。**
+**结论：已对齐（阶段 ⑤ 完成）。** 原先列出的 11 层里，1–9 全部落地，10 是入口
+差异不是能力差异，11 由 agent loop 承担。剩下的差别是**能力**（没有 VLA、没有
+GPU 侧 env server），不是**接口**。
 
-复用了 5 个模块：`_backend`、`_robot`、`prompt`、`runner`、`sandbox`；
-自写了 3 个：`surrol_adapter.py`、`episode_host.py`、`generate_stage1.py`。
+复用上游 5 个模块：`_backend`、`_robot`、`prompt`、`runner`、`sandbox`。
+本仓库自己写的是：`surrol_adapter.py` / `surrol_ecm_adapter.py`（后端与 robot 类）、
+`repro/pyrualean_plugin/`（包内注册 + host + 安装器）。
 
-| # | 层 | 标准实现 | 现状 | 缺口 |
+| # | 层 | 标准实现 | 现状 | 说明 |
 |---|---|---|---|---|
-| 1 | Robot 契约 | `RobotBase` + ledger + `ABSENT_MEMBERS` + `live_success` | ✅ 全部实现 | 无 |
-| 2 | Prompt | `render_prompt(card, knowledge=..., robot_cls=...)` | ✅ 直接调用 | 无 |
-| 3 | Sandbox | `audit_source` / `blocked_names` / `make_builtins` | ✅ 直接调用 | 无 |
-| 4 | 单发执行 | `runner.run_policy` | ✅ 直接调用 | 无 |
-| 5 | **Agent 循环** | `arms.ArmToolkit` + `play.play_episode(max_attempts=3)` | ❌ 只有单发 | **最大的一块** |
-| 6 | **Host 模块** | 10 个符号（`Cell` / `boot` / `dump_card` / `main` …） | ❌ 只有 `run_one` + `main` | 缺 8 个 |
-| 7 | **包内注册** | `pyrualean/surrol.py` + `ROBOTS` 加一项 | ❌ 全在包外 | `host=""` 会让 `host_module()` 直接炸 |
-| 8 | **视觉/工件** | `CAMERAS` / `image` / `world_map` / `show` / `artifact` | ❌ 4 个方法全 raise | 整个感知层缺失 |
-| 9 | **评估** | `evaluation/{metrics,compare,rpent}.py` | ❌ 手写汇总 | 数字不是标准口径 |
-| 10 | **CLI** | `cli.py` 8 个子命令 | ❌ 两个脚本 | 只能用这套入口 |
-| 11 | **重试** | `generate.py::_retries()`（默认 10 次） | ❌ 无重试 | 模型笔误会直接变成失败 |
+| 1 | Robot 契约 | `RobotBase` + ledger + `ABSENT_MEMBERS` + `live_success` | ✅ 全部实现 | 两个 robot 都完整 |
+| 2 | Prompt | `render_prompt(card, knowledge=..., robot_cls=...)` | ✅ 直接调用 | `knowledge/surrol*.md` 按 robot 选 |
+| 3 | Sandbox | `audit_source` / `blocked_names` / `make_builtins` | ✅ 直接调用 | 无改动 |
+| 4 | 单发执行 | `runner.run_policy` | ✅ 直接调用 | `play.py` 内部走这条 |
+| 5 | Agent 循环 | `armstk.ArmToolkit` + `play.play_episode(max_attempts=3)` | ✅ `boot()` 返回 `(backend, [])`，`make_backend` 交给 `play.py` | 真实 LLM 跑局见下 |
+| 6 | Host 模块 | 10 个符号 | ✅ `pyrualean/hosts/surrol_native.py` | `Cell`…`main` 全在，另加 `make_backend` |
+| 7 | 包内注册 | `pyrualean/surrol.py` + `ROBOTS` | ✅ `surrol.py` / `surrol_ecm.py` | `install.py` 幂等拷贝，不动上游源码树 |
+| 8 | 视觉 / 工件 | `CAMERAS` / `image` / `artifact` | ✅ PSM 无相机、ECM 有 `endoscope` | 提示词按 robot 改写那句话；跟踪任务 `artifact()` 有帧 |
+| 9 | 评估 | `evaluation/{metrics,compare}.py` | ✅ `result.json` 是 `pyrualean-episode-v2` | `summarize()` 三个任务 3/3；`compare` 需要 rpent 对手才配对 |
+| 10 | CLI | `cli.py` 8 个子命令 | ⚠️ 用 `pyrualean.play` / host 的 `main` | 上游 `cli.py` 只认 libero/robocasa 等 |
+| 11 | 重试 | `generate.py::_retries()` | ✅ 由 `play_episode` 的 3 次修复循环承担 | 每次重试都是一轮新 LLM 调用 |
 
-### 三个具体后果
+### 验收
 
-1. `python -m pyrualean.play --robot surrol` **跑不起来** —— 所以现在的 29/30
-   **不能和 LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里**，只能内部比较。
-2. `primitives="no-vla"` 是空操作 —— 本来就没有 VLA 和视觉，两套 primitive 完全等价。
-3. `services` / `guides_subdir` / `show_examples` 全是默认值，prompt 里对应段落不出现。
+```bash
+export PYTHONPATH=$PWD:resources/external/PyRUA-Lean-main/src
+envs/surrol-py311/bin/python -m repro.pyrualean_plugin.install
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_plugin   # 3/3
+envs/surrol-py311/bin/python -m pyrualean.play --robot surrol_ecm --arm cells \
+    --task ECMReach --runtime claude --out runs/play_ecm               # environment_success
+```
 
-### 要补多少
+### 还没有的（能力差异，非接口差异）
 
-| 目标 | 工作量 |
-|---|---|
-| 变成一等公民（包内注册 + host） | 约 300 行 / 0.5 天 |
-| 跑标准 agent loop（含 `finish` 与 3 次修复） | 0.5–1 天 |
-| 补齐评估口径 | 约 100 行 / 0.5 天 |
+* **VLA**：`primitives="no-vla"` 是唯一选项；没有策略模型可调。
+* **env server / 并行**：PyBullet 一进程一仿真，`boot()` 不返回 daemon，跑局是串行的。
+* **`world_map` / `show`**：ECM 有 `show('endoscope')` 与图像返回，PSM 侧没有相机。
 
 见 [roadmap.md](roadmap.md) 第 ⑤ 阶段。

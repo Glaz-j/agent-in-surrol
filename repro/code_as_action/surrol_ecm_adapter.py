@@ -427,7 +427,18 @@ class EcmBackend:
         raise ToolError(name, f"unknown tool {name!r}")
 
     def solved(self) -> bool:
-        return self._success
+        """The benchmark's verdict for this episode.
+
+        ``ActiveTrack`` is the one exception: it has no success event at all.
+        Its ``done`` means *the target left the frame*, so the standard
+        protocol (the one ``oracle_ceiling`` uses) counts an episode that
+        survives the whole budget without losing the target as a pass.  Every
+        other ECM task reports ``is_success``, which is latched in
+        ``self._success``.
+        """
+        if self._success:
+            return True
+        return self.task == "ActiveTrack" and self._truncated and not self._lost
 
     def artifact(self, name: str, step: int = -1) -> bytes:
         if not self._camera or self._last_render is None:
@@ -1408,25 +1419,30 @@ def _colourise_mask(mask: np.ndarray) -> np.ndarray:
 ADAPTER = None  # 延迟构造，避免在 import 期就拉起 pyrualean.robots
 
 
-def register() -> Any:
-    """Register ``EcmRobot`` as the ``surrol_ecm`` robot of PyRUA-Lean."""
+def register(host: str = "") -> Any:
+    """Register ``EcmRobot`` as the ``surrol_ecm`` robot of PyRUA-Lean.
+
+    ``host`` names the host module ``pyrualean.play`` boots for this robot
+    (``pyrualean.hosts.surrol_native``).  Leave it empty for the in-repo
+    self-tests, which drive the backend directly.
+    """
     global ADAPTER
     import sys as _sys
 
     import pyrualean.robots as _robots
     from pyrualean.robots import RobotAdapter
 
-    if ADAPTER is None:
+    if ADAPTER is None or (host and ADAPTER.host != host):
         ADAPTER = RobotAdapter(
             name="surrol_ecm",
             robot_cls=EcmRobot,
-            host="",
+            host=host,
             knowledge="surrol_ecm",
             blurb=(
                 "a dVRK endoscope (ECM) with a camera instead of jaws, "
                 "inside the SurRoL surgical-robot simulator"
             ),
-            show_examples="",
+            show_examples="`robo.show('endoscope')`",
         )
     if "surrol_ecm" not in _robots.ROBOTS:
         _robots.ROBOTS = tuple(_robots.ROBOTS) + ("surrol_ecm",)

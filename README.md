@@ -44,7 +44,7 @@ SurRoL 正好是这套前提的压力测试场：
 | LLM 单发，修复前基线 | ⚠️ | **22/30**（GauzeRetrieve 4/10）—— `runs/stage1` |
 | LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
 | 覆盖 SurRoL 全部 10 个任务 | ✅ | **10/10** |
-| 标准 PyRUA-Lean 接入（`--robot surrol`） | ⏳ | 待做，见 roadmap ⑤ |
+| 标准 PyRUA-Lean 接入（`--robot surrol` / `--robot surrol_ecm`） | ✅ | `play.py` 真实 LLM 跑局：ECMReach / NeedleReach 均 `environment_success`；`selftest_plugin` 3/3 |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
 
@@ -61,6 +61,12 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 ## 目录结构
 
 ```
+├── repro/pyrualean_plugin/    # 装进 PyRUA-Lean 的插件（包内注册 + host + 安装器）
+│   ├── surrol.py              #   装成 pyrualean/surrol.py（PSM 的 ADAPTER）
+│   ├── surrol_ecm.py          #   装成 pyrualean/surrol_ecm.py（ECM 的 ADAPTER）
+│   ├── _surrol_prompt.py      #   按 robot 改写「图像会随动作附上」那句话
+│   ├── hosts/surrol_native.py #   10 符号 host：Cell / boot / dump_card / run_episode …
+│   └── install.py             #   幂等安装 + --check（不改上游源码树）
 ├── repro/code_as_action/      # 核心：SurRoL 的 PyRUA-Lean 适配层
 │   ├── surrol_adapter.py      #   SurrolBackend + SurrolRobot（state / move_to / set_gripper / home）
 │   ├── episode_host.py        #   单 episode 子进程入口
@@ -75,6 +81,7 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── bimanual_probe.py      #   双臂交接机制的探针
 │   ├── ecm_probe.py           #   ECM 动作语义与 roll/misorientation 关系的探针
 │   ├── selftest_motion.py     #   运动层自检
+│   ├── selftest_plugin.py     #   阶段 5 自检：安装 → host → metrics 三种后端形态
 │   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
 │   ├── diagnose_peg.py        #   PegTransfer 逐阶段诊断
 │   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
@@ -130,10 +137,21 @@ envs/surrol-py311/bin/python -m repro.code_as_action.selftest_track --task Activ
 # 图像管线：cVc 增益、ActiveTrack 不可复现、与官方 oracle 跑同一条轨迹
 envs/surrol-py311/bin/python -m repro.code_as_action.track_probe --pins 0-3
 
+# 标准 PyRUA-Lean 接入：装插件 → 自检（安装 / host / 评估口径）
+export PYTHONPATH=$PWD:resources/external/PyRUA-Lean-main/src
+envs/surrol-py311/bin/python -m repro.pyrualean_plugin.install
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_plugin
+
 # LLM 单发：需要模型凭证
 ANTHROPIC_AUTH_TOKEN=... ANTHROPIC_BASE_URL=... \
 envs/surrol-py311/bin/python -m repro.code_as_action.generate_stage1 \
     --tasks NeedleReach NeedlePick GauzeRetrieve --seeds 0-9
+
+# 标准 agent loop（LLM 在沙箱里写程序、看结果、自己重试；需要模型凭证）
+envs/surrol-py311/bin/python -m pyrualean.play --robot surrol --arm cells \
+    --task NeedleReach --runtime claude --out runs/play_needle
+envs/surrol-py311/bin/python -m pyrualean.play --robot surrol_ecm --arm cells \
+    --task ECMReach --runtime claude --out runs/play_ecm
 ```
 
 模型凭证只从环境变量读（`ANTHROPIC_AUTH_TOKEN` / `ANTHROPIC_API_KEY`），仓库里没有任何密钥。

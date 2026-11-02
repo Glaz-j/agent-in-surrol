@@ -1282,19 +1282,24 @@ class SurrolRobot(RobotBase):
 ADAPTER = None  # 延迟构造，避免在 import 期就拉起 pyrualean.robots
 
 
-def register() -> Any:
-    """Register ``SurrolRobot`` as the ``surrol`` robot of PyRUA-Lean."""
+def register(host: str = "") -> Any:
+    """Register ``SurrolRobot`` as the ``surrol`` robot of PyRUA-Lean.
+
+    ``host`` names the host module ``pyrualean.play`` boots for this robot
+    (``pyrualean.hosts.surrol_native``).  Leave it empty for the in-repo
+    self-tests, which drive the backend directly.
+    """
     global ADAPTER
     import sys as _sys
 
     import pyrualean.robots as _robots
     from pyrualean.robots import RobotAdapter
 
-    if ADAPTER is None:
+    if ADAPTER is None or (host and ADAPTER.host != host):
         ADAPTER = RobotAdapter(
             name="surrol",
             robot_cls=SurrolRobot,
-            host="",
+            host=host,
             knowledge="surrol",
             blurb=(
                 "a dVRK patient-side manipulator (PSM) with a two-jaw tool, "

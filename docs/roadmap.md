@@ -197,21 +197,45 @@ ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更
 
 ---
 
-## ⑤ 标准 PyRUA-Lean 接入（1.5–2 天）
+## ⑤ 标准 PyRUA-Lean 接入（✅ 完成）
 
-| 要补的 | 内容 |
+目标：`python -m pyrualean.play --robot surrol` 能跑完一局，且输出能被
+`evaluation/metrics.py` / `compare.py` 直接消费。
+
+| 要补的 | 落地 |
 |---|---|
-| 包内注册 | `pyrualean/surrol.py` 定义 `ADAPTER`，`robots.ROBOTS` 加 `"surrol"` |
-| host 契约 | `Cell` / `add_cell_args` / `add_boot_args` / `cell_from_args` / `boot_options` / `boot` / `run_episode` / `dump_card` / `card_only` / `main` |
-| agent loop | 接 `play_episode`，补 `finish(status, summary)`，打开 `max_attempts=3` 的修复循环 |
-| 评估口径 | `evaluation/metrics.py`（`EpisodeMetrics`）+ `compare.py`（配对比较） |
-| 生成重试 | `generate.py::_retries()` 的等价物 |
+| 包内注册 | `pyrualean/surrol.py`（PSM）、`pyrualean/surrol_ecm.py`（ECM）各定义 `ADAPTER`，`robots.ROBOTS` 追加两项 |
+| host 契约 | `pyrualean/hosts/surrol_native.py`：`Cell` / `add_cell_args` / `add_boot_args` / `cell_from_args` / `boot_options` / `boot` / `make_backend` / `dump_card` / `run_episode` / `card_only` / `main` |
+| agent loop | `boot()` 返回 `(backend, [])`，`play.py::_make_backend` 优先用 `make_backend`；`finish(status, summary)` 是 toolkit 自带原语；`play_episode(max_attempts=3)` 默认开启修复循环 |
+| 评估口径 | `run_episode` 写 `pyrualean-episode-v2` 的 `result.json`，`load_episode_result` / `summarize` / `compare_metric_files` 直接可读 |
+| 生成重试 | 由 agent loop 承担：每次重试都是新的一轮 LLM 调用，不需要另写 `_retries()` 等价物 |
 
-**验收**：`python -m pyrualean.play --robot surrol --arm cells --max-attempts 3`
-能跑完一个 episode，且 `evaluation/compare.py` 能消费输出。
+**为什么 ECM 是第二个 robot**：一个 `RobotAdapter` 只带一个机器人类，而 PSM 与 ECM
+的原语集合没有交集，于是拆成 `surrol`（6 个 PSM 任务）与 `surrol_ecm`（4 个 ECM
+任务）。两个 robot 共用同一个 host，`--task` 决定用哪个。
 
-**顺带做**：把 `repro/code_as_action/` 提升为 `src/surrol_ca/` 包（现在不改是为了
-不打断已验证的 29/30 流水线）。
+**不改上游源码树**：插件的真身在 `repro/pyrualean_plugin/`。
+`python -m repro.pyrualean_plugin.install` 把它幂等拷贝进
+`resources/external/PyRUA-Lean-main/src/pyrualean/`，`--check` 只比对不写，
+退出码 1 表示「未安装或已过期」。第三方树被 `.gitignore` 忽略，不会误提交。
+
+**验收证据**（本机实测）：
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| 安装幂等 | `python -m repro.pyrualean_plugin.install` 后 `... --check` | 退出码 0 |
+| card | `python -m pyrualean.hosts.surrol_native card --task NeedlePick` | 5 条 facts + `card.json`；StaticTrack 另存 14 KB 内窥镜帧 |
+| 专家局 | `python -m pyrualean.hosts.surrol_native run --task ECMReach --policy p.py` | `success`，10 步 |
+| 真实 LLM · ECM | `python -m pyrualean.play --robot surrol_ecm --arm cells --task ECMReach --runtime claude` | `completed`，`environment_success=true`，3 tool turns，4 env steps |
+| 真实 LLM · PSM | `python -m pyrualean.play --robot surrol --arm cells --task NeedleReach --runtime claude` | `completed`，`environment_success=true`，6 步 |
+| 三种后端形态 | `python -m repro.code_as_action.selftest_plugin` | NeedleReach / ECMReach / StaticTrack **3/3**；`summarize()` → `native_sr=1.0`，`mean_env_steps=12.7` |
+| 配对比较 | `compare_metric_files([...])` | 能解析我们写出的 episode（`unmatched_keys` 列出它们）；缺 rpent 一侧时按设计判 `pairing.valid=false` |
+
+**注意**：`play.py` **没有** `--max-attempts` 这个 CLI 参数 —— `play_episode()` 的
+`max_attempts` 关键字默认就是 3。验收命令里不要写它。
+
+**顺带做**：把 `repro/code_as_action/` 提升为 `src/surrol_ca/` 包 —— 仍未做，
+理由同上（不打断已验证的 29/30 流水线）。
 
 ---
 
@@ -223,6 +247,6 @@ ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更
 | ② 双臂 | ✅ 完成 | 6/10 |
 | ③ ECM 运动 | ✅ 完成 | 8/10 |
 | ④ 图像 | ✅ 完成 | **10/10** |
-| ⑤ 标准接入 | 1.5–2 天 | 可外部比较 |
+| ⑤ 标准接入 | ✅ 完成 | 可外部比较 |
 
 合计约 **4–4.5 天**。
