@@ -26,7 +26,15 @@ from repro.surrol_compat import MAX_STEPS, make_surrol_env
 
 TASKS = ("NeedleReach", "NeedlePick", "GauzeRetrieve")
 #: 可用 --task 额外指定的任务（默认不跑，避免改变 Stage 1 的 30 cell 口径）。
-EXTRA_TASKS = ("PegTransfer",)
+EXTRA_TASKS = (
+    "PegTransfer",
+    "NeedleRegrasp",
+    "BiPegTransfer",
+    "ECMReach",
+    "MisOrient",
+    "StaticTrack",
+    "ActiveTrack",
+)
 
 
 def run_cell(task: str, seed: int) -> dict[str, Any]:

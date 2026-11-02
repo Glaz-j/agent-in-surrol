@@ -4,7 +4,8 @@
 一等公民（`--robot surrol` 能跑标准 play 流程），使结果可与
 LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里。
 
-当前：**4/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer）。
+当前：**6/10**（NeedleReach、NeedlePick、GauzeRetrieve、PegTransfer、
+NeedleRegrasp、BiPegTransfer）。
 
 每个阶段都按同一个节奏验收：**先让官方 `get_oracle_action()` 跑通**
 （证明 wrapper 没写错），**再写手工专家策略**（证明原语够用），
@@ -33,21 +34,60 @@ LIBERO / RoboCasa / RoboDojo 上的数字放在同一张表里。
 
 ---
 
-## ② 双臂 PSM（0.5 天）
+## ② 双臂 PSM — ✅ 完成（0.5 天）
 
 **覆盖**：NeedleRegrasp（`pitch` 模式）、BiPegTransfer（`yaw` 模式）
 
-**关键事实**（容易踩坑）：
+**验收**：先让官方 `get_oracle_action()` 跑通，再让专家策略在同 seed 区间上不低于它。
 
-- `PsmsEnv.ACTION_SIZE = 10`，前 5 维是 psm1、后 5 维是 psm2，**每条动作同时驱动两条臂**；
-- **`PsmsEnv.SCALING = 1.`**，不是 5。所以位移增益（`0.01 * SCALING`）和
-  tip-EEF 偏移（`0.0102 * SCALING`）都比单臂任务小 5 倍；
-- `NeedleRegrasp` 用 `pitch`：`action[3]` 写进的是俯仰角，不是偏航角，其余完全同构。
+| 任务 | oracle（seed 0-19） | 专家策略 |
+|---|---|---|
+| NeedleRegrasp | 18/20（seed 3、10 失败） | **20/20**（33–39 步）；扩到 0-59 为 **59/60** |
+| BiPegTransfer | 18/20（seed 4、5 失败） | **19/20**（35–50 步）；扩到 0-39 为 **39/40** |
 
-**接口**：`state(arm=0|1)`、`move_to(..., arm=0|1)`、`set_gripper(..., arm=0|1)`。
-`pitch` 复用 yaw 的伺服代码，只换通道。
+两个任务都**超过**同区间的官方 oracle，说明失败的那几格是任务自带的接触噪声
+（SurRoL 源码里 `NeedlePick` 就留着 `# TODO: grasp is sometimes not stable`）。
 
-**验收**：oracle 通过 → 专家策略 ≥ 8/10。
+**关键事实**（全部实测，容易踩坑）：
+
+- `PsmsEnv.ACTION_SIZE = 10`，前 5 维给 psm1、后 5 维给 psm2，**一条动作同时驱动
+  两条臂**。所以 `move_to_both` 不是优化项，是预算必需项：串行搬两条臂在 50 步里
+  根本走不完。
+- `PsmsEnv.SCALING = 5.`，和单臂一样。**上一版这里写的「`PsmsEnv.SCALING = 1.`，
+  不是 5」是错的**：`PsmsEnv` 的类属性确实写着 1，但两个任务子类都重写成 5，而
+  实际用的是子类。位移增益仍是 `0.01 * SCALING = 0.05`。
+- 整个环境只有**一个** `_activated` 和**一个**刚性约束。`_activate(i)` 只在
+  `_activated < 0` 时生效，所以交接必须**先闭新爪、再松旧爪** —— 反了新臂永远
+  接不上，工件在旧爪松开那一刻直接掉。
+- `_activate` 还要求 6、7 **两根手指都有接触点**。只碰到一侧时它静默失败
+  （`holding` 一直 False），外部看不到任何报错。
+- `_step_callback` 一旦发现 6/7 号 link 与工件失去接触就 `_release`。所以「抓不稳」
+  大多不是没夹住，而是夹住之后又被后续动作蹭掉了。
+- `NeedleRegrasp` 用 `pitch`：`action[3]` 写进的是俯仰角而非偏航角，其余完全同构。
+
+**接口**：`state(arm=)`、`move_to(..., arm=, target_yaw=|target_pitch=)`、
+`set_gripper(..., arm=)`、新增 `move_to_both(xyz0, grip0, xyz1, grip1,
+target_angle0=, target_angle1=)`。
+
+**四条按收益排序的教训**：
+
+1. **闭爪前把爪子的偏航对到工件的偏航**（`target_yaw=state(arm).object_yaw`）。
+   BiPegTransfer 的方块是随 seed 随机偏航 ±30° 的长条，不对齐时两指斜着夹上去，
+   一搬就滑：不传 `target_yaw` 是 **0/10**，传了立刻 **7/10**，其余不变。官方 wp
+   里的 `yaw2 = orn2[2]` 就是这个意思。
+2. **让持有方把工件送进另一只手**，而不是空手横过去找。张开的爪横向接近时会把
+   工件从对方爪里顶出去（实测 3–7 次丢 1 次，丢之后工件落回台面）。官方 wp0 就是
+   让 psm1 第一步就停在交接点上方、全程不动。
+3. **进场必须从正上方**：先抬 `0.16 unit` 再垂直下探。横向平插会把工件推移 5–10 cm。
+4. **松爪后往上退，不能往下**。往下退时张开的爪停在工件同一高度，持有方把工件
+   拖走时会蹭到它，实测交付点偏 5–30 cm；往上退 1.2 unit 就干净了。
+
+**工作区边界**（计划交接点时必须先看）：psm1 `y ∈ [0, 0.25]`（tip 实测下限 -0.02）、
+psm2 `y ∈ [-0.25, 0]`、两臂 `z ≤ 3.725`。目标一旦越界，`move_to` 不会裁剪，
+只会顶到边界、白烧满 `max_steps`（退让目标超 1 cm 就白烧 6 步）。
+
+**产出**：`repro/code_as_action/selftest_bimanual.py`、`trace_oracle_bimanual.py`、
+`bimanual_probe.py`、`knowledge/surrol_bimanual.md`
 
 ---
 
@@ -112,7 +152,7 @@ achieved_goal = np.array([centroids[0], centroids[1], self.ecm.wz])
 | 阶段 | 估计 | 累计覆盖 |
 |---|---|---|
 | ① PegTransfer | ✅ 完成 | 4/10 |
-| ② 双臂 | 0.5 天 | 6/10 |
+| ② 双臂 | ✅ 完成 | 6/10 |
 | ③ ECM 运动 | 0.5 天 | 8/10 |
 | ④ 图像 | 1 天 | **10/10** |
 | ⑤ 标准接入 | 1.5–2 天 | 可外部比较 |

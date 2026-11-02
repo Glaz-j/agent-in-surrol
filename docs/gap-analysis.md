@@ -16,24 +16,27 @@
 | 2 | NeedlePick | `PsmEnv` | 5 / `yaw` | ✅ LLM 9/10、专家 10/10 |
 | 3 | GauzeRetrieve | `PsmEnv` | 5 / `yaw` | ✅ LLM 10/10 |
 | 4 | PegTransfer | `PsmEnv` | 5 / `yaw` | ✅ 专家 10/10（34–47 步） |
-| 5 | NeedleRegrasp | `PsmsEnv` | **10** / **`pitch`** | ❌ 被 5 维硬门挡住 |
-| 6 | BiPegTransfer | `PsmsEnv` | **10** / `yaw` | ❌ 同上 |
+| 5 | NeedleRegrasp | `PsmsEnv` | **10** / **`pitch`** | ✅ 专家 59/60 |
+| 6 | BiPegTransfer | `PsmsEnv` | **10** / `yaw` | ✅ 专家 39/40 |
 | 7 | ECMReach | `EcmEnv` | 3 / `dmove` | ❌ |
 | 8 | MisOrient | `EcmEnv` | 1 / `droll` | ❌ |
 | 9 | StaticTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像 |
 | 10 | ActiveTrack | `EcmEnv` | 3 / `cVc` | ❌ 还需图像，且非 GoalEnv |
 
-**4/10 端到端通过，6/10 被 `ACTION_SIZE != 5` 的硬门挡在门外。**
+**6/10 端到端通过，4/10 待做**：ECM 运动层 2 个（ECMReach、MisOrient）、
+图像管线 2 个（StaticTrack、ActiveTrack）。原先挡住 4 个任务的两道硬门
+（`ACTION_SIZE != 5`、`ACTION_MODE != "yaw"`）已经拆掉。
 
 ### 还差多少工具
 
-现有的真实工具是 4 个：`state` / `move_to` / `set_gripper` / `home`。
-要覆盖 10/10，还差 **9 个新原语，分布在 2 个新 robot 类上，外加 1 条图像管线**：
+现有的真实工具是 5 个：`state` / `move_to` / `move_to_both` / `set_gripper` / `home`
+（前四个都带 `arm=`，`state` 还返回 `object_yaw` / `grasp_point` / `place_point`）。
+要覆盖 10/10，还差 **5 个新原语，集中在 1 个新 robot 类（`EcmRobot`）上，外加 1 条图像管线**：
 
 | 需要什么 | 覆盖任务 | 新增接口 | 难度 |
 |---|---|---|---|
-| 双臂表面 | NeedleRegrasp、BiPegTransfer | `move_to(arm=)`、`state(arm=)` | 中 |
-| `pitch` 通道 | NeedleRegrasp | `move_to(target_pitch=)` | 低（yaw 已有现成实现） |
+| ~~双臂表面~~ | ~~NeedleRegrasp、BiPegTransfer~~ | ~~`move_to(arm=)`、`state(arm=)`~~ | ✅ 已完成 |
+| ~~`pitch` 通道~~ | ~~NeedleRegrasp~~ | ~~`move_to(target_pitch=)`~~ | ✅ 已完成 |
 | ECM `dmove` | ECMReach | `EcmRobot.move_delta` | 低 |
 | ECM `droll` | MisOrient | `EcmRobot.roll` | 低 |
 | ECM `cVc` | StaticTrack、ActiveTrack | `EcmRobot.track` | 中（源码自注 "hyper-parameters are sensitive"） |

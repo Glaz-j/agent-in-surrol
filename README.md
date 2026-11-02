@@ -4,8 +4,8 @@
 [SurRoL](https://github.com/med-air/SurRoL) 手术机器人仿真器上：让 LLM 直接写一段
 `run(robo)` 程序来驱动 dVRK PSM，而不是每走一小步就输出一个动作。
 
-> 状态：Stage 2 进行中，4/10 任务端到端跑通（单臂 PSM 的四个任务全部完成）。
-> 见 [docs/roadmap.md](docs/roadmap.md)。
+> 状态：Stage 2 进行中，**6/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个），
+> 专家策略在两个双臂任务上都**超过**官方 oracle。见 [docs/roadmap.md](docs/roadmap.md)。
 
 ---
 
@@ -32,9 +32,11 @@ SurRoL 正好是这套前提的压力测试场：
 | 无 GPU 卡跑通 SurRoL | ✅ | 10 个任务全部可 `reset()`/`step()`，离屏渲染正常 |
 | 官方 oracle 上限 | ✅ | **40/40**（NeedleReach 19–20 · NeedlePick 38–43 · GauzeRetrieve 33–35 · PegTransfer 28–43 步） |
 | 手工专家策略（4 个原语） | ✅ | **40/40**（7–8 · 30–35 · 33–38 · 34–47 步） |
+| 双臂：官方 oracle（seed 0-19） | ✅ | NeedleRegrasp 18/20 · BiPegTransfer 18/20 |
+| 双臂：手工专家策略 | ✅ | NeedleRegrasp **59/60** · BiPegTransfer **39/40**（均超过同区间 oracle） |
 | LLM 单发，修复前基线 | ⚠️ | **22/30**（GauzeRetrieve 4/10）—— `runs/stage1` |
 | LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
-| 覆盖 SurRoL 全部 10 个任务 | ⏳ | **4/10**，见 roadmap |
+| 覆盖 SurRoL 全部 10 个任务 | ⏳ | **6/10**，见 roadmap |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
 
@@ -55,12 +57,16 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── surrol_adapter.py      #   SurrolBackend + SurrolRobot（state / move_to / set_gripper / home）
 │   ├── episode_host.py        #   单 episode 子进程入口
 │   ├── generate_stage1.py     #   调模型 → 抽代码 → 沙箱执行
-│   ├── selftest_policy.py     #   手工专家策略（地面真值）
+│   ├── selftest_policy.py     #   手工专家策略（单臂四任务的地面真值）
+│   ├── selftest_bimanual.py   #   双臂专家策略（NeedleRegrasp / BiPegTransfer）
+│   ├── trace_oracle_bimanual.py  # 双臂 oracle 的 waypoint 与逐步位姿
+│   ├── bimanual_probe.py      #   双臂交接机制的探针
 │   ├── selftest_motion.py     #   运动层自检
 │   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
 │   ├── diagnose_peg.py        #   PegTransfer 逐阶段诊断
 │   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
-│   └── knowledge/surrol.md    #   写进 prompt 的操作知识
+│   ├── knowledge/surrol.md    #   写进 prompt 的操作知识（单臂）
+│   └── knowledge/surrol_bimanual.md  # 同上（双臂）
 ├── docs/                      # 报告与路线图
 ├── scripts/                   # 上游拉取
 ├── runs/
@@ -101,6 +107,7 @@ envs/surrol-py311/bin/python -m repro.code_as_action.oracle_ceiling --seeds 0-9
 
 # 手工专家：现有 4 个原语足够完成任务
 envs/surrol-py311/bin/python -m repro.code_as_action.selftest_policy --seeds 0-9
+envs/surrol-py311/bin/python -m repro.code_as_action.selftest_bimanual --seeds 0-19
 
 # LLM 单发：需要模型凭证
 ANTHROPIC_AUTH_TOKEN=... ANTHROPIC_BASE_URL=... \

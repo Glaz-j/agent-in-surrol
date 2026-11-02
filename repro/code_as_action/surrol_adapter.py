@@ -57,15 +57,25 @@ GRASP_EEF_OFFSET_Z: dict[str, float] = {
 #: 工件的 link1 —— 两者相差一个恒定的 ``link1 - base`` 偏移（实测模长 0.025，
 #: 正好等于成功容差 0.025）。照 ``desired_goal`` 松手会稳定偏出容差：实测
 #: 0/10；加上偏移后 10/10。这些任务要瞄准 ``state().place_point``。
-PLACE_OFFSET_FROM_OBJECT: tuple[str, ...] = ("PegTransfer",)
+PLACE_OFFSET_FROM_OBJECT: tuple[str, ...] = ("PegTransfer", "BiPegTransfer")
 
-#: 本阶段支持的"单臂 PSM + 5 维动作"任务（其余任务动作维度/观测不同）。
+#: 放置点要用**抓着工件那只手的 tip** 相对 ``achieved_goal`` 修正的任务。
+#:
+#: NeedleRegrasp 的成功判据是针的 link1，而 ``move_to`` 伺服的是 tip；手就握在
+#: link1 上，两者差一个随姿态变化的偏移。所以放置点取
+#: ``desired_goal + (tip - achieved_goal)``：tip 到位时 achieved 正好压在 goal 上。
+PLACE_OFFSET_FROM_TIP: tuple[str, ...] = ("NeedleRegrasp",)
+
+#: 双臂任务：一条动作 10 维，前 5 维给 psm1、后 5 维给 psm2。
+BIMANUAL_TASKS: tuple[str, ...] = ("NeedleRegrasp", "BiPegTransfer")
+
+#: 本阶段支持的任务（单臂 5 维 + 双臂 10 维）。
 SUPPORTED_TASKS: tuple[str, ...] = (
     "NeedleReach",
     "NeedlePick",
     "GauzeRetrieve",
     "PegTransfer",
-)
+) + BIMANUAL_TASKS
 
 
 def _tuple3(value: Any) -> tuple[float, float, float] | None:
@@ -95,19 +105,20 @@ class State:
 
     step: simulator steps consumed in this episode so far (0 = untouched scene).
     steps_left: steps remaining before the episode is truncated.
-    tip_pos: [x, y, z] of the tool TIP (the point between the jaws, i.e. what
-        grasps) in world units.  This is the point ``move_to`` servos.
-    tip_euler: [roll, pitch, yaw] of the TOOL frame, radians.  Roll and pitch
-        are fixed by the arm's kinematics; only ``yaw`` (``tip_euler[2]``) is
-        controllable, via ``move_to(..., target_yaw=...)``.  SurRoL's yaw
-        channel turns the tool by up to 0.52 rad per full-scale action unit
-        (measured), i.e. about a quarter turn in 3 steps at full scale.
+    tip_pos: [x, y, z] of the TIP of arm ``arm`` (the point between the jaws,
+        i.e. what grasps) in world units.  This is the point ``move_to`` servos.
+    tip_euler: [roll, pitch, yaw] of that arm's TOOL frame, radians.  Roll is
+        fixed by the kinematics.  Exactly ONE of pitch / yaw is controllable
+        per task: yaw (``tip_euler[2]``) via ``move_to(..., target_yaw=...)``,
+        or pitch (``tip_euler[1]``) via ``move_to(..., target_pitch=...)``.
+        Measured channel gains: 0.52 rad of yaw, or 0.26 rad of pitch, per
+        full-scale action unit.
     jaw_opening: jaw angle in radians: 0.0 = fully closed, 0.698 = the standard
         open command.  It stays near 0.698 while the jaws hold nothing and
         freezes at whatever it closed to when they grip an object.
     object_pos: [x, y, z] base position of the movable object, world units, or
         None for a task without a movable object.
-    object_yaw: yaw of the object's GRASP POINT about the world z axis, radians.
+    object_yaw: yaw of arm ``arm``'s GRASP LINK about the world z axis, radians.
         Pass it as ``move_to(..., target_yaw=state.object_yaw)`` before closing
         the jaws so the jaw axis lines up with the object.  This decides the
         grasp on long thin objects (the needle): approach it with the jaws
@@ -132,6 +143,13 @@ class State:
         ``place_point`` and, because such a task wants the object to settle
         onto the fixture, release it at transport height instead of
         descending onto the goal - descending knocks it off the peg.
+        Read it from the arm that will do the placing.
+    arm: which arm this snapshot describes, 0-based.  Single-arm tasks only
+        have arm 0; bimanual tasks have 0 and 1, and ``state(arm=1)`` reports
+        the other arm's tip, jaw, grasp point and holding flag.
+    n_arms: 1 for a single-arm task, 2 for a bimanual one.  A bimanual task
+        still drives both arms with every action step: the arm you did not
+        name keeps its pose and its jaw.
     goal_dist: ``|achieved_goal - desired_goal|``, world units.  Success fires
         when it drops below the task's distance threshold.
     holding: the object is rigidly attached to the tool (the simulator's grasp
@@ -161,6 +179,8 @@ class State:
     truncated: bool
     world_scale: float
     place_point: tuple[float, float, float] | None = None
+    arm: int = 0
+    n_arms: int = 1
 
     @property
     def tip_to_goal(self) -> tuple[float, float, float]:
@@ -186,13 +206,16 @@ class Move:
         joint limit, workspace clip, or the step budget) - re-plan instead of
         assuming you arrived.
     steps_used / max_steps: simulator steps consumed / allowed.
-    final_yaw: tool yaw after the move, radians (= ``state().tip_euler[2]``).
-    yaw_error: residual ``target_yaw - final_yaw`` wrapped to [-pi, pi];
-        0.0 when no ``target_yaw`` was requested.
-    yaw_reached: the yaw servo converged.  False means this arm pose cannot
-        turn the tool (the inverse kinematics solves position only for some
-        workspace corners); the move still returns, it just did not rotate.
-    reached: the POSITION converged (independent of yaw).
+    final_angle: the controllable rotation after the move, radians: the tool
+        YAW (``rot_kind="yaw"``) or its PITCH (``rot_kind="pitch"``).
+        ``state().tip_euler`` carries both (index 2 = yaw, index 1 = pitch).
+    angle_error: residual ``target - final_angle`` wrapped to [-pi, pi]; 0.0
+        when no rotation was requested for this move.
+    angle_reached: the rotation servo converged.  False means this arm pose
+        cannot turn the tool (the inverse kinematics solves position only for
+        some workspace corners); the move still returns, it just did not turn.
+    rot_kind: which channel ``final_angle`` is: "yaw" or "pitch".
+    reached: the POSITION converged (independent of the rotation).
     terminated / truncated: episode flags after the move.
     """
 
@@ -205,9 +228,35 @@ class Move:
     max_steps: int
     terminated: bool
     truncated: bool
-    final_yaw: float = 0.0
-    yaw_error: float = 0.0
-    yaw_reached: bool = True
+    final_angle: float = 0.0
+    angle_error: float = 0.0
+    angle_reached: bool = True
+    rot_kind: str = "yaw"
+
+    #: 阶段 1 的旧名字，保留给已有脚本。
+    @property
+    def final_yaw(self) -> float:
+        return self.final_angle
+
+    @property
+    def yaw_error(self) -> float:
+        return self.angle_error
+
+    @property
+    def yaw_reached(self) -> bool:
+        return self.angle_reached
+
+
+@dataclass(frozen=True)
+class MovePair:
+    """Outcome of ``move_to_both``: one ``Move`` per arm.
+
+    first: arm 0.  second: arm 1.  Both moves share the same step budget, so
+        their ``steps_used`` are equal; check ``reached`` on each separately.
+    """
+
+    first: Move
+    second: Move
 
 
 @dataclass(frozen=True)
@@ -263,11 +312,12 @@ class SurrolBackend:
         self.base = self._env.unwrapped  # SurRoLGymEnv
 
         env = self.base._env  # 官方 SurRoL 任务实例
-        if int(getattr(env, "ACTION_SIZE", 0)) != 5:
+        action_size = int(getattr(env, "ACTION_SIZE", 0))
+        if action_size not in (5, 10):
             self._env.close()
             raise ValueError(
-                f"{task} has ACTION_SIZE={getattr(env, 'ACTION_SIZE', None)}; "
-                "stage 1 only supports the 5-D single-arm PSM tasks"
+                f"{task} has ACTION_SIZE={action_size}; only the 5-D single-arm and "
+                "10-D bimanual PSM tasks are supported"
             )
         self._inner = env
         self._scaling = float(getattr(env, "SCALING", 1.0))
@@ -275,9 +325,21 @@ class SurrolBackend:
         # move_to 的默认停止阈值。抓取的可用间隙只有 2 mm 量级，5 mm 的默认
         # 阈值会让末段停在抓取点上方、夹爪夹空，故收到 1 mm。
         self._default_tol = 0.02 * self._max_step
-        # yaw 通道：实测 action[3]=0.4 一步让 EEF 偏航角变化 0.208 rad，
-        # 即满幅一步 0.52 rad。作动器增益按实测值，不猜。
-        self._max_yaw_step = 0.52  # rad / 单位动作（实测）
+        # 旋转通道：yaw 模式实测 action[3]=0.4 → EEF 偏航 0.208 rad（满幅 0.52）；
+        # pitch 模式实测 0.4 → 俯仰 5.96°（满幅 15°）。增益按实测值，不猜。
+        self._action_mode = str(getattr(env, "ACTION_MODE", "yaw"))
+        if self._action_mode == "pitch":
+            self._max_rot_step = math.radians(15.0)
+            self._rot_index = 1
+        elif self._action_mode == "yaw":
+            self._max_rot_step = 0.52
+            self._rot_index = 2
+        else:
+            self._env.close()
+            raise ValueError(
+                f"{task} has unsupported ACTION_MODE={self._action_mode!r}"
+            )
+        self._max_yaw_step = self._max_rot_step  # 阶段 1 的旧名字
         # 临界增益的分母：cmd = err / yaw_step_clip，一步转 0.52*cmd，
         # 取 2*max_yaw_step 使误差每步减半、不会过冲。
         self._default_yaw_step_clip = 2.0 * self._max_yaw_step
@@ -285,14 +347,15 @@ class SurrolBackend:
         self._open_jaw = math.radians(40.0)  # SurRoL 的标准张开角
         # 默认单步位移对齐官方 oracle 的速度（0.4 * 单步上限）：太快会甩掉摩擦夹持
         self._default_step_clip = 0.4 * self._max_step
-        self._action_size = 5
+        self._action_size = action_size
+        self._n_arms = action_size // 5
 
         self._steps = 0
         self._total_steps = 0
         self._success = False
         self._truncated = False
         self._cancelled = False
-        self._home_tip: tuple[float, float, float] | None = None
+        self._home_tips: list[tuple[float, float, float] | None] = [None] * self._n_arms
         self._obs: dict[str, Any] = {}
         self._task_language = ""
         self._envelopes: list[dict[str, Any]] = []
@@ -313,7 +376,7 @@ class SurrolBackend:
         self._task_language = str(getattr(self._inner, "task_language", "") or "") or (
             f"{self.task}: drive the tool tip so the tracked point reaches the goal"
         )
-        self._home_tip = self._tip_pos()
+        self._home_tips = [self._tip_pos(i) for i in range(self._n_arms)]
         envelope = self._envelope({"step": 0})
         self._envelopes.append(envelope)
         return envelope
@@ -328,13 +391,18 @@ class SurrolBackend:
 
     def execute_tool(self, name: str, input_dict: dict[str, Any]) -> Any:
         if name == "view_env_state":
-            return self._envelope({"step": self._steps})
+            return self._envelope({"step": self._steps}, arm=input_dict.get("arm", 0))
         if name == "move_to":
-            return self._envelope(self._move_to(input_dict))
+            arm = input_dict.get("arm", 0)
+            return self._envelope(self._move_to(input_dict), arm=arm)
+        if name == "move_to_both":
+            return self._envelope(self._move_to_both(input_dict))
         if name == "set_gripper":
-            return self._envelope(self._set_gripper(input_dict))
+            arm = input_dict.get("arm", 0)
+            return self._envelope(self._set_gripper(input_dict), arm=arm)
         if name == "home":
-            return self._envelope(self._home(input_dict))
+            arm = input_dict.get("arm", 0)
+            return self._envelope(self._home(input_dict), arm=arm)
         raise ToolError(name, f"unknown tool {name!r}")
 
     def solved(self) -> bool:
@@ -351,77 +419,176 @@ class SurrolBackend:
 
     # -- observation -------------------------------------------------------- #
 
-    def _tip_pose(self) -> tuple[np.ndarray, np.ndarray]:
-        """``(tip position, tool euler)``.
+    def _psm(self, arm: int) -> Any:
+        return self._inner.psm1 if arm == 0 else self._inner.psm2
 
-        The position is the TIP link (what grasps).  The euler angles are those of
-        the TOOL frame (``EEF_LINK_INDEX``).  They come back constant for a whole
-        episode: SurRoL's ``action[3]`` (yaw) channel does not move any arm joint
-        in this build, so the tool keeps its initial orientation.
+    def _check_arm(self, arm: Any) -> int:
+        """把 ``arm`` 校验成 ``0 .. n_arms-1``。"""
+        try:
+            idx = int(arm)
+        except (TypeError, ValueError):
+            raise ToolError("arm", f"arm must be an integer, got {arm!r}") from None
+        if idx < 0 or idx >= self._n_arms:
+            raise ToolError(
+                "arm",
+                f"{self.task} has {self._n_arms} arm(s), so arm must be "
+                f"0..{self._n_arms - 1}; got {arm!r}",
+            )
+        return idx
+
+    def _grasp_link_attr(self, arm: int) -> str:
+        """这只手抓的是工件的哪个 link（各任务官方脚本里写死的）。"""
+        if self.task == "NeedleRegrasp":
+            return "obj_link2" if arm == 0 else "obj_link1"
+        if self.task == "BiPegTransfer":
+            return "obj_link1" if arm == 0 else "obj_link2"
+        return "obj_link1"
+
+    def _tip_pose(self, arm: int = 0) -> tuple[np.ndarray, np.ndarray]:
+        """``(tip position, tool euler)`` of one arm.
+
+        The position is the TIP link (what grasps); the euler angles are those of
+        the TOOL frame (``EEF_LINK_INDEX``) - index 1 is pitch, index 2 is yaw.
         """
-        psm = self._inner.psm1
+        psm = self._psm(arm)
         pos, _ = get_link_pose(psm.body, psm.TIP_LINK_INDEX)
         pose_world = psm.pose_rcm2world(psm.get_current_position())
         eul = get_euler_from_matrix(np.asarray(pose_world)[:3, :3])
         return np.asarray(pos, dtype=np.float64), np.asarray(eul, dtype=np.float64)
 
-    def _tip_pos(self) -> tuple[float, float, float]:
-        pos, _ = self._tip_pose()
+    def _tip_pos(self, arm: int = 0) -> tuple[float, float, float]:
+        pos, _ = self._tip_pose(arm)
         return tuple(float(v) for v in pos)  # type: ignore[return-value]
 
-    def _tip_minus_eef_z(self) -> float:
-        """``tip_z - eef_z``: a constant of the PSM's URDF (``0.0102 * SCALING``).
+    def _tip_minus_eef_z(self, arm: int = 0) -> float:
+        """``tip_z - eef_z``: how far the tip hangs below the EEF link.
 
-        The official SurRoL waypoints and ``_get_robot_state`` live in the EEF
-        frame; ``move_to`` servos the TIP.  Reading it from the simulator
-        instead of hard-coding it keeps this correct if the tool is swapped.
+        On a vertical tool this is a constant of the URDF (``-0.0102 * SCALING``).
+        The pitch-mode task tilts the tool, so it is measured live instead of
+        assumed.
         """
-        psm = self._inner.psm1
+        psm = self._psm(arm)
         tip_z = float(get_link_pose(psm.body, psm.TIP_LINK_INDEX)[0][2])
         eef_z = float(get_link_pose(psm.body, psm.EEF_LINK_INDEX)[0][2])
         return tip_z - eef_z
 
-    def _state_payload(self) -> dict[str, Any]:
-        tip_pos, tip_eul = self._tip_pose()
+    def _grasp_point(
+        self,
+        arm: int,
+        link_pos: Any,
+        base_pos: Any,
+        span: float,
+    ) -> list[float]:
+        """Where THIS arm's tip has to go in order to grip the object.
+
+        ``link_pos`` is the object's grip link for this arm, ``base_pos`` the
+        object's base, ``span`` the distance between the two grip links (0 when
+        the task has only one).
+        """
+        x = float(link_pos[0])
+        y = float(link_pos[1])
+        z = float(link_pos[2])
+        if self.task == "NeedleRegrasp":
+            # 交接发生在 y 的中线：psm1 把针拖到 base.y≈0（tip 到 +span/2 那侧），
+            # psm2 在 -span/2 那一端接住。
+            #
+            # x 偏移两条臂不一样，原因是实测出来的：
+            # * psm1 是 +0.002*SCALING —— 它本来就握着针，这个点只是拖拽目标，
+            #   偏多少针就跟多少，不影响成败。
+            # * psm2 只能用 +0.0008*SCALING（4 mm）。官方给 psm2 写 -0.002，那是
+            #   配着 orn_tip2 里 180° roll 用的；我们翻正成 +0.002（=+1 cm）能
+            #   夹住，但针会贴在**一根**手指上。`_activate` 要求 6/7 两根手指
+            #   同时有接触点，单侧接触时 psm2 永远拿不到 `_activated`，交接在
+            #   psm1 松手那一刻静默失败（针直接掉）。收到 4 mm 后针基本居中，
+            #   seed 0-39 共 40 次全部通过。
+            x_off = 0.002 * self._scaling if arm == 0 else 0.0008 * self._scaling
+            y = (span / 2.0) if arm == 0 else (-span / 2.0)
+            return [round(x + x_off, 5), round(y, 5), round(z, 5)]
+        if self.task == "BiPegTransfer":
+            # 两条臂抓的是同一个方块的两个 link（1 和 2），都取**当前**实际位姿：
+            # tip 落在抓取 link 之上 0.003*S。这个量是实测出来的：官方 wp5 的
+            # 目标是 EEF 空间的 ``link1.z + 0.043*S``，换算到 tip 空间再减去
+            # 方块被吊住时相对目标的下沉，落在 ``link1.z + 0.0138``，和这里
+            # 的 0.015 只差 1 mm —— 和单臂 PegTransfer 的抓取偏移是同一个数。
+            #
+            # 关键：不要用开局算好的常量当抓取点。方块在爪里会滑 1-4 cm，
+            # 中途重新读一次 ``state(arm).grasp_point`` 才是它此刻的位置。
+            dz = 0.003 * self._scaling
+            return [round(x, 5), round(y, 5), round(z + dz, 5)]
+        dz = GRASP_EEF_OFFSET_Z.get(self.task, 0.0) * self._scaling
+        dz += self._tip_minus_eef_z(arm)
+        return [round(x, 5), round(y, 5), round(z + dz, 5)]
+
+    def _place_point(
+        self,
+        arm: int,
+        desired: np.ndarray,
+        achieved: np.ndarray,
+        link_pos: Any,
+        obj_pos: Any,
+    ) -> list[float]:
+        """``desired_goal`` 修正成"这只手的 tip 该去哪"（世界单位）。"""
+        place = [round(float(v), 5) for v in desired[:3]]
+        if self.task in PLACE_OFFSET_FROM_TIP and achieved.size >= 3:
+            # 手还抓着工件：把 tip 与 achieved 的当前偏差补到 goal 上。
+            # 谁抓着就算谁的 tip（没抓着时退回查询的那条臂）。
+            holder = int(getattr(self._inner, "_activated", -1))
+            tip = np.asarray(self._tip_pos(holder if holder >= 0 else arm), dtype=float)
+            for i in range(3):
+                place[i] = round(place[i] + float(tip[i]) - float(achieved[i]), 5)
+        elif self.task in PLACE_OFFSET_FROM_OBJECT and link_pos is not None and obj_pos is not None:
+            # 工件要落到夹具上：成功判据读的是工件自己的 link，不是销钉。
+            # 偏移必须固定取 obj_link1（成功判据看的就是它）；双臂任务里 arm1
+            # 的 link_pos 是 obj_link2，用它会把 put-down 点算偏 2 cm。
+            place[0] = round(place[0] + float(link_pos[0]) - float(obj_pos[0]), 5)
+            place[1] = round(place[1] + float(link_pos[1]) - float(obj_pos[1]), 5)
+        return place
+
+    def _state_payload(self, arm: int = 0) -> dict[str, Any]:
+        arm = self._check_arm(arm)
+        tip_pos, tip_eul = self._tip_pose(arm)
         obs = self._inner._get_obs()
         achieved = np.asarray(obs["achieved_goal"], dtype=np.float64).ravel()
         desired = np.asarray(obs["desired_goal"], dtype=np.float64).ravel()
         obj_pos = None
         obj_yaw = None
         grasp_point = None
+        link_pos = None
         if bool(getattr(self._inner, "has_object", False)):
             base_pos, _ = get_link_pose(self._inner.obj_id, -1)
             obj_pos = _round3(base_pos)
-            # 抓取点取 obj_link1（工件自己的抓取坐标系），不是 base link：
-            # 二者在 PegTransfer 上差 2 mm，足以让夹爪夹空。
-            link_id = int(getattr(self._inner, "obj_link1", -1))
-            link_pos, orn1 = get_link_pose(self._inner.obj_id, link_id)
+            # 抓取点取"这只手对应的那个 link"，不是 base：PegTransfer 上两者差
+            # 2 mm，足以让夹爪夹空。
+            link_attr = self._grasp_link_attr(arm)
+            link_pos, orn1 = get_link_pose(self._inner.obj_id, int(getattr(self._inner, link_attr)))
             obj_yaw = round(float(p.getEulerFromQuaternion(orn1)[2]), 5)
-            dz = GRASP_EEF_OFFSET_Z.get(self.task, 0.0) * self._scaling
-            # 官方 waypoint 是 EEF 高度，换算成 move_to 的 tip 目标高度
-            dz += self._tip_minus_eef_z()
-            grasp_point = [
-                round(float(link_pos[0]), 5),
-                round(float(link_pos[1]), 5),
-                round(float(link_pos[2] + dz), 5),
-            ]
-        place_point = [round(float(v), 5) for v in desired[:3]]
-        if (
-            self._task_language.split(":")[0].strip() in PLACE_OFFSET_FROM_OBJECT
-            and grasp_point is not None
-            and obj_pos is not None
-        ):
-            # 把工件自己的抓取点偏移补到目标上：工件落到销钉上时，
-            # link1 会在 goal + (link1 - base)，而 success 判的是 link1。
-            place_point[0] = round(place_point[0] + grasp_point[0] - obj_pos[0], 5)
-            place_point[1] = round(place_point[1] + grasp_point[1] - obj_pos[1], 5)
+            span = 0.0
+            other_attr = "obj_link2" if link_attr == "obj_link1" else "obj_link1"
+            other = getattr(self._inner, other_attr, None)
+            if other is not None:
+                other_pos = np.asarray(
+                    get_link_pose(self._inner.obj_id, int(other))[0], dtype=float
+                )
+                span = float(np.linalg.norm(np.asarray(link_pos, dtype=float) - other_pos))
+            grasp_point = self._grasp_point(arm, link_pos, base_pos, span)
+        # 放置点的偏移固定以 obj_link1 为基准（成功判据看的就是它），与查询的
+        # 是哪条臂无关；否则 BiPegTransfer 的 arm1 会拿到 obj_link2 的偏移。
+        place_link = link_pos
+        if self.task in PLACE_OFFSET_FROM_OBJECT and hasattr(self._inner, "obj_link1"):
+            place_link, _ = get_link_pose(
+                self._inner.obj_id, int(self._inner.obj_link1)
+            )
+        place_point = self._place_point(arm, desired, achieved, place_link, obj_pos)
+        psm = self._psm(arm)
 
         return {
+            "arm": int(arm),
+            "n_arms": int(self._n_arms),
             "step": int(self._steps),
             "steps_left": int(max(0, self._max_steps - self._steps)),
             "tip_pos": [round(float(v), 5) for v in tip_pos],
             "tip_euler": [round(float(v), 5) for v in tip_eul],
-            "jaw_opening": round(float(self._inner.psm1.get_current_jaw_position()), 5),
+            "jaw_opening": round(float(psm.get_current_jaw_position()), 5),
             "object_pos": obj_pos,
             "object_yaw": obj_yaw,
             "grasp_point": grasp_point,
@@ -429,22 +596,26 @@ class SurrolBackend:
             "desired_goal": [round(float(v), 5) for v in desired[:3]],
             "place_point": place_point,
             "goal_dist": round(float(np.linalg.norm(achieved[:3] - desired[:3])), 5),
-            "holding": bool(self._grasp_constraint()),
+            "holding": bool(self._grasp_constraint(arm)),
             "success": bool(self._success),
             "terminated": bool(self._success),
             "truncated": bool(self._truncated),
             "world_scale": self._scaling,
         }
 
-    def _envelope(self, result: dict[str, Any]) -> dict[str, Any]:
+    def _envelope(self, result: dict[str, Any], arm: int = 0) -> dict[str, Any]:
+        arm = self._check_arm(arm)
+        states = [self._state_payload(i) for i in range(self._n_arms)]
         envelope = {
             "step": int(self._steps),
             "task_language": self._task_language,
-            "state": self._state_payload(),
+            "state": states[arm],
             "terminated": bool(self._success),
             "truncated": bool(self._truncated),
             "log": {"result": dict(result, step=int(self._steps))},
         }
+        if self._n_arms > 1:
+            envelope["states"] = states
         return envelope
 
     # -- simulation --------------------------------------------------------- #
@@ -463,25 +634,133 @@ class SurrolBackend:
         if bool(truncated) or self._steps >= self._max_steps:
             self._truncated = True
 
+    def _apply_many(
+        self,
+        deltas: dict[int, np.ndarray | None],
+        grips: dict[int, float],
+        angles: dict[int, float],
+    ) -> None:
+        """把"每条臂各自的目标"打包成一条 SurRoL 动作。
+
+        SurRoL 的一条动作同时驱动两条臂，而且 ``action[4] >= 0`` 会被解释成
+        "张开 + 松开"（``_release``）。所以没被点名的那条臂必须**镜像它当前的
+        夹爪状态**，否则手里抓着的东西会直接掉。
+        """
+        action = np.zeros(self._action_size, dtype=np.float64)
+        for a in range(self._n_arms):
+            base = a * 5
+            delta = deltas.get(a)
+            if delta is not None:
+                action[base: base + 3] = delta
+            action[base + 3] = float(angles.get(a, 0.0))
+            action[base + 4] = float(grips[a]) if a in grips else self._mirror_grip(a)
+        self._step(action)
+
     def _apply(
         self,
         delta: np.ndarray | None = None,
         *,
         gripper: float = 1.0,
         yaw: float = 0.0,
+        arm: int = 0,
     ) -> None:
-        """送一个 5 维动作：``action[3]`` 是工具偏航角速度指令（±1 → ±0.52 rad/步）。"""
-        action = np.zeros(self._action_size, dtype=np.float64)
-        if delta is not None:
-            action[:3] = delta
-        action[3] = float(yaw)
-        action[4] = float(gripper)
-        self._step(action)
+        """送一条单臂动作；另一条臂保持原位、保持夹爪。"""
+        self._apply_many({arm: delta}, {arm: float(gripper)}, {arm: float(yaw)})
 
-    def _grasp_constraint(self) -> bool:
-        return getattr(self._inner, "_contact_constraint", None) is not None# -- tools -------------------------------------------------------------- #
+    def _mirror_grip(self, arm: int) -> float:
+        jaw = float(self._psm(arm).get_current_jaw_position())
+        return -1.0 if jaw < 0.5 * self._open_jaw else 1.0
+
+    def _grasp_constraint(self, arm: int = 0) -> bool:
+        if self._n_arms == 1:
+            return getattr(self._inner, "_contact_constraint", None) is not None
+        # 双臂只有一个 _contact_constraint + 一个 _activated 下标
+        return (
+            int(getattr(self._inner, "_activated", -1)) == arm
+            and getattr(self._inner, "_contact_constraint", None) is not None
+        )
+
+    # -- tools -------------------------------------------------------------- #
+
+    def _servo(
+        self,
+        targets: dict[int, np.ndarray],
+        grips: dict[int, float],
+        angles: dict[int, float | None],
+        *,
+        tol: float,
+        max_steps: int,
+        step_clip: float,
+        angle_tol: float,
+        angle_step_clip: float,
+    ) -> dict[int, dict[str, Any]]:
+        """比例伺服：一条动作同时把 ``targets`` 里的每条臂推向自己的目标。"""
+        gain = step_clip / self._max_step
+        starts = {a: self._tip_pose(a)[0] for a in targets}
+        start_step = self._steps
+        prev = {a: math.inf for a in targets}
+        stall = {a: 0 for a in targets}
+        for _ in range(max_steps):
+            if self._cancelled or self._success or self._truncated:
+                break
+            deltas: dict[int, np.ndarray | None] = {}
+            cmds: dict[int, float] = {}
+            busy = False
+            for a, target in targets.items():
+                tip, eul = self._tip_pose(a)
+                err = target - tip
+                pos_ok = float(np.linalg.norm(err)) <= tol
+                angle = angles.get(a)
+                if angle is None:
+                    a_err, a_ok = 0.0, True
+                else:
+                    a_err = float(wrap_angle(angle - float(eul[self._rot_index])))
+                    a_ok = abs(a_err) <= angle_tol
+                # 该姿态下旋转通道可能整个失效（IK 只解位置）。连续 3 步没有
+                # 改善就判定转不动，退出 —— 不烧预算。
+                improved = abs(a_err) < abs(prev[a]) - 1e-4
+                stall[a] = 0 if improved else stall[a] + 1
+                prev[a] = a_err
+                if pos_ok and not a_ok and stall[a] > 2:
+                    a_ok = True
+                if pos_ok and a_ok:
+                    deltas[a] = None
+                    cmds[a] = 0.0
+                    continue
+                busy = True
+                deltas[a] = None if pos_ok else np.clip(err / step_clip, -1.0, 1.0) * gain
+                cmds[a] = 0.0 if a_ok else float(np.clip(a_err / angle_step_clip, -1.0, 1.0))
+            if not busy:
+                break
+            self._apply_many(deltas, grips, cmds)
+
+        out: dict[int, dict[str, Any]] = {}
+        for a, target in targets.items():
+            final_tip, final_eul = self._tip_pose(a)
+            final_dist = float(np.linalg.norm(target - final_tip))
+            angle = angles.get(a)
+            final_angle = float(final_eul[self._rot_index])
+            angle_err = 0.0 if angle is None else float(wrap_angle(angle - final_angle))
+            out[a] = {
+                "arm": int(a),
+                "target_xyz": [float(v) for v in target],
+                "start_xyz": [float(v) for v in starts[a]],
+                "final_xyz": [float(v) for v in final_tip],
+                "final_dist": final_dist,
+                "reached": bool(final_dist <= tol),
+                "steps_used": int(self._steps - start_step),
+                "max_steps": max_steps,
+                "terminated": bool(self._success),
+                "truncated": bool(self._truncated),
+                "rot_kind": self._action_mode,
+                "final_angle": final_angle,
+                "angle_error": angle_err,
+                "angle_reached": bool(abs(angle_err) <= angle_tol),
+            }
+        return out
 
     def _move_to(self, req: dict[str, Any]) -> dict[str, Any]:
+        arm = self._check_arm(req.get("arm", 0))
         target = _tuple3(req.get("xyz"))
         if target is None:
             raise ToolError("move_to", "xyz must be three finite numbers")
@@ -502,120 +781,122 @@ class SurrolBackend:
         max_steps = int(req.get("max_steps", 40))
         grip_req = req.get("gripper")
         if grip_req is None:
-            jaw_now = float(self._inner.psm1.get_current_jaw_position())
-            grip = -1.0 if jaw_now < 0.5 * self._open_jaw else 1.0
+            grip = self._mirror_grip(arm)
         else:
             grip = -1.0 if float(grip_req) < 0.0 else 1.0
-        start_tip, start_eul = self._tip_pose()
-        start_step = self._steps
-        gain = step_clip / self._max_step
-
-        target_yaw = req.get("target_yaw")
-        target_yaw = None if target_yaw is None else float(target_yaw)
-        yaw_tol = req.get("yaw_tol")
-        yaw_tol = self._default_yaw_tol if yaw_tol is None else float(yaw_tol)
-        yaw_step_clip = req.get("yaw_step_clip")
-        yaw_step_clip = (
-            self._default_yaw_step_clip if yaw_step_clip is None else float(yaw_step_clip)
+        angle = req.get("target_angle")
+        angle = None if angle is None else float(angle)
+        angle_tol = req.get("angle_tol")
+        angle_tol = self._default_yaw_tol if angle_tol is None else float(angle_tol)
+        angle_step_clip = req.get("angle_step_clip")
+        angle_step_clip = (
+            self._default_yaw_step_clip if angle_step_clip is None else float(angle_step_clip)
         )
-        if yaw_step_clip <= 0.0:
-            raise ToolError("move_to", "yaw_step_clip must be positive")
-        prev_yaw_err = math.inf
-        n_yaw_stall = 0
+        if angle_step_clip <= 0.0:
+            raise ToolError("move_to", "angle_step_clip must be positive")
 
-        for _ in range(max_steps):
-            if self._cancelled or self._success or self._truncated:
-                break
-            tip, eul = self._tip_pose()
-            err = target_arr - tip
-            dist = float(np.linalg.norm(err))
-            pos_ok = dist <= tol
-            if target_yaw is None:
-                yaw_err, yaw_ok = 0.0, True
-            else:
-                yaw_err = float(wrap_angle(target_yaw - float(eul[2])))
-                yaw_ok = abs(yaw_err) <= yaw_tol
-            if pos_ok and yaw_ok:
-                break
-            # 该姿态下 yaw 通道可能整个失效（IK 只解位置）。位置已到位而
-            # yaw 连续 3 步没有改善，就判定转不动，退出 —— 不烧预算。
-            improved = abs(yaw_err) < abs(prev_yaw_err) - 1e-4
-            n_yaw_stall = 0 if improved else n_yaw_stall + 1
-            prev_yaw_err = yaw_err
-            if pos_ok and not yaw_ok and n_yaw_stall > 2:
-                break
-            delta = None if pos_ok else np.clip(err / step_clip, -1.0, 1.0) * gain
-            yaw_cmd = (
-                0.0
-                if yaw_ok
-                else float(np.clip(yaw_err / yaw_step_clip, -1.0, 1.0))
+        return self._servo(
+            {arm: target_arr},
+            {arm: grip},
+            {arm: angle},
+            tol=tol,
+            max_steps=max_steps,
+            step_clip=step_clip,
+            angle_tol=angle_tol,
+            angle_step_clip=angle_step_clip,
+        )[arm]
+
+    def _move_to_both(self, req: dict[str, Any]) -> dict[str, Any]:
+        if self._n_arms < 2:
+            raise ToolError(
+                "move_to_both", f"{self.task} has a single arm; use move_to"
             )
-            self._apply(delta, gripper=grip, yaw=yaw_cmd)
-
-        final_tip, final_eul = self._tip_pose()
-        final_dist = float(np.linalg.norm(target_arr - final_tip))
-        final_yaw = float(final_eul[2])
-        final_yaw_err = (
-            0.0
-            if target_yaw is None
-            else float(wrap_angle(target_yaw - final_yaw))
+        targets: dict[int, np.ndarray] = {}
+        grips: dict[int, float] = {}
+        angles: dict[int, float | None] = {}
+        for arm in (0, 1):
+            xyz = _tuple3(req.get(f"xyz{arm}"))
+            if xyz is None:
+                raise ToolError("move_to_both", f"xyz{arm} must be three finite numbers")
+            arr = np.asarray(xyz, dtype=np.float64)
+            if not np.all(np.isfinite(arr)):
+                raise ToolError("move_to_both", f"xyz{arm} must be finite")
+            targets[arm] = arr
+            grip = req.get(f"gripper{arm}")
+            if grip is None:
+                grips[arm] = self._mirror_grip(arm)
+            else:
+                grips[arm] = -1.0 if float(grip) < 0.0 else 1.0
+            angle = req.get(f"target_angle{arm}")
+            angles[arm] = None if angle is None else float(angle)
+        step_clip = req.get("step_clip")
+        step_clip = self._default_step_clip if step_clip is None else float(step_clip)
+        if not 0.0 < step_clip <= self._max_step:
+            raise ToolError(
+                "move_to_both",
+                f"step_clip must be in (0, {self._max_step:.5f}] world units, got {step_clip!r}",
+            )
+        tol = req.get("tol")
+        tol = self._default_tol if tol is None else float(tol)
+        max_steps = int(req.get("max_steps", 40))
+        out = self._servo(
+            targets,
+            grips,
+            angles,
+            tol=tol,
+            max_steps=max_steps,
+            step_clip=step_clip,
+            angle_tol=self._default_yaw_tol,
+            angle_step_clip=self._default_yaw_step_clip,
         )
-        return {
-            "target_xyz": [float(v) for v in target],
-            "start_xyz": [float(v) for v in start_tip],
-            "final_xyz": [float(v) for v in final_tip],
-            "final_dist": final_dist,
-            "reached": bool(final_dist <= tol),
-            "steps_used": int(self._steps - start_step),
-            "max_steps": max_steps,
-            "terminated": bool(self._success),
-            "truncated": bool(self._truncated),
-            "final_yaw": final_yaw,
-            "yaw_error": final_yaw_err,
-            "yaw_reached": bool(abs(final_yaw_err) <= yaw_tol),
-        }
+        return {"first": out[0], "second": out[1]}
 
     def _set_gripper(self, req: dict[str, Any]) -> dict[str, Any]:
+        arm = self._check_arm(req.get("arm", 0))
         close = bool(req.get("close", True))
         steps = int(req.get("steps", 4))
         if steps < 1:
             raise ToolError("set_gripper", f"steps must be >= 1, got {steps}")
         steps = min(steps, 20)
-        start_open = float(self._inner.psm1.get_current_jaw_position())
+        psm = self._psm(arm)
+        start_open = float(psm.get_current_jaw_position())
         start_step = self._steps
         command = -1.0 if close else 1.0
         for _ in range(steps):
             if self._cancelled or self._success or self._truncated:
                 break
-            self._apply(None, gripper=command)
-        final_open = float(self._inner.psm1.get_current_jaw_position())
+            self._apply(None, gripper=command, arm=arm)
+        final_open = float(psm.get_current_jaw_position())
         return {
             "close": close,
+            "arm": int(arm),
             "steps_used": int(self._steps - start_step),
             "jaw_opening_start": round(start_open, 5),
             "jaw_opening_final": round(final_open, 5),
             "jaws_blocked": bool(final_open > 0.03),
-            "grasp_constraint": bool(self._grasp_constraint()),
+            "grasp_constraint": bool(self._grasp_constraint(arm)),
             "terminated": bool(self._success),
             "truncated": bool(self._truncated),
         }
 
     def _home(self, req: dict[str, Any]) -> dict[str, Any]:
-        if self._home_tip is None:
-            raise ToolError("home", "no home pose recorded for this episode")
+        arm = self._check_arm(req.get("arm", 0))
+        home = self._home_tips[arm]
+        if home is None:
+            raise ToolError("home", f"no home pose recorded for arm {arm}")
         max_steps = int(req.get("max_steps", 40))
         return self._move_to(
             {
-                "xyz": list(self._home_tip),
+                "xyz": list(home),
                 "gripper": 1.0,
                 "max_steps": max_steps,
                 "tol": None,
                 "step_clip": None,
+                "arm": arm,
             }
         )
 
 
-# --------------------------------------------------------------------------- #
 # 机器人：模型唯一能看到的对象
 # --------------------------------------------------------------------------- #
 
@@ -623,10 +904,16 @@ class SurrolBackend:
 class SurrolRobot(RobotBase):
     """A dVRK patient-side manipulator (PSM) in the SurRoL simulator.
 
-    The robot has ONE tool with two jaws.  ``move_to`` servos the tool TIP
+    Every arm carries ONE tool with two jaws.  ``move_to`` servos a tool TIP
     (the point between the jaws) to a world position while holding the tool
-    orientation; ``set_gripper`` opens or closes the jaws.  There is no image:
-    every geometric fact you need is a number in ``state()``.
+    orientation; ``set_gripper`` opens or closes that arm's jaws.  There is no
+    image: every geometric fact you need is a number in ``state()``.
+
+    A task has ``state().n_arms`` arms: 1 for the single-arm tasks, 2 for
+    ``NeedleRegrasp`` and ``BiPegTransfer``.  On a bimanual task every tool
+    takes ``arm=`` (0 or 1) and ``state(arm=1)`` reads the other arm;
+    ``move_to_both`` drives both arms in the same simulator steps.  The arm you
+    do not name keeps its pose and its grip, so you can work one arm at a time.
 
     All positions are in WORLD UNITS, not metres: SurRoL scales the whole
     scene by ``state().world_scale`` (e.g. 5).  One action step moves the tip at
@@ -637,8 +924,8 @@ class SurrolRobot(RobotBase):
     """
 
     NAME = "surrol"
-    RESULT_TYPES = (State, Move, Gripper)
-    STATEFUL_TOOLS = frozenset({"move_to", "set_gripper", "home"})
+    RESULT_TYPES = (State, Move, MovePair, Gripper)
+    STATEFUL_TOOLS = frozenset({"move_to", "move_to_both", "set_gripper", "home"})
     ABSENT_MEMBERS = frozenset({"image", "world_map", "show", "artifact"})
     SUMMARY_KEYS = (
         "step",
@@ -663,12 +950,24 @@ class SurrolRobot(RobotBase):
         """The task instruction given by the simulator (authoritative)."""
         return str(getattr(self._backend, "_task_language", ""))
 
-    def state(self, step: int = -1) -> State:
-        """Read the proprioceptive state of step ``step`` (``-1`` = latest).
+    @property
+    def n_arms(self) -> int:
+        """How many arms this task has: 1, or 2 for the bimanual tasks."""
+        return int(getattr(self._backend, "_n_arms", 1))
 
-        Cheap and always allowed, even after the episode has ended.
+    def state(self, arm: int = 0, step: int = -1) -> State:
+        """Read the proprioceptive state of one arm at ``step`` (``-1`` = latest).
+
+        Cheap and always allowed, even after the episode has ended.  On a
+        single-arm task only ``arm=0`` exists; on a bimanual task ``arm=1``
+        reports the other arm's tip, jaw, grasp point and ``holding`` flag,
+        while the object and the goals are shared.
         """
-        return super().state(step=step)
+        payload = self._readonly(self.STATE_TOOL, {"step": int(step), "arm": int(arm)})
+        state = self._state_from_envelope(payload)
+        if step == -1:
+            self._last_state = state
+        return state
 
     # -- tools -------------------------------------------------------------- #
 
@@ -677,25 +976,26 @@ class SurrolRobot(RobotBase):
         xyz: list[float],
         gripper: float,
         *,
+        arm: int = 0,
         target_yaw: float | None = None,
+        target_pitch: float | None = None,
         tol: float | None = None,
         step_clip: float | None = None,
         max_steps: int = 40,
     ) -> Move:
-        """Servo the tool tip to a world position, optionally turning the tool.
+        """Servo one arm's tool tip to a world position, optionally turning the tool.
 
-        The tool's ROLL and PITCH are fixed; its YAW is controllable through
-        ``target_yaw``.  The yaw channel is slow but real: about 0.52 rad per
-        full-scale action unit, so a quarter turn costs ~3 steps.  Pass
-        ``target_yaw=state.object_yaw`` whenever you grasp something long and
-        thin - the jaws must straddle its axis, not cross it.
+        The tool's ROLL is fixed by the kinematics and ONE of pitch / yaw is
+        controllable, depending on the task: pass ``target_yaw=`` on the
+        yaw-mode tasks and ``target_pitch=`` on ``NeedleRegrasp``.  Passing the
+        channel the task does not have is an error, not a silent no-op.
 
         A proportional servo: each simulator step moves the tip by at most
         ``step_clip`` (world units) toward ``xyz`` and stops inside ``tol``.
         It is closed-loop on the measured tip pose, so it converges even
         though the arm lags; no need to split long moves by hand.  Position and
-        yaw are servoed together; ``reached`` reports the position and
-        ``yaw_reached`` the orientation.
+        rotation are servoed together; ``reached`` reports the position and
+        ``angle_reached`` the rotation.
 
         Args:
             xyz: target [x, y, z] in WORLD UNITS (same frame as
@@ -705,8 +1005,10 @@ class SurrolRobot(RobotBase):
                 is re-issued on every simulator step of the move.  SurRoL has
                 no "hold" action, so a move that must keep an object in the
                 jaws ALWAYS needs ``gripper=-1``: passing +1 releases it at
-                once.  Pass +1 for approach moves.  Note the jaws start the
-                episode CLOSED.
+                once.  Pass +1 for approach moves.  On a bimanual task the
+                other arm's jaw is left alone either way.
+            arm: which arm moves (0, or 1 on a bimanual task).  The other arm
+                holds its pose and its grip.
             tol: stop when within this distance (world units).  Default
                 ``0.02 * 0.01 * world_scale`` (1 mm): the jaw clearance is only a
                 couple of millimetres, so loosening this makes grasps miss.
@@ -716,24 +1018,41 @@ class SurrolRobot(RobotBase):
                 expert uses: fast enough, and slow enough that a grasped object
                 does not slip.  Raise it (up to the single-step limit) only for
                 long empty-handed traversals; lower it for a fine approach.
-            target_yaw: desired tool yaw in radians; None leaves the yaw alone.
-                Use ``state().object_yaw`` to align the jaws with the object.
-                The servo takes the shortest way round (``object_yaw + pi`` is
-                the same grasp), and it costs steps, so do it while you are
-                still far away rather than at the grasp point.  At some arm
-                poses the simulator cannot turn the tool at all; the move then
-                returns with ``yaw_reached=False`` instead of burning steps.
+            target_yaw: desired tool yaw, radians (yaw-mode tasks).  Use
+                ``state().object_yaw`` to align the jaws with the object; the
+                servo takes the shortest way round (``object_yaw + pi`` is the
+                same grasp) and costs steps, so turn while you are still far
+                away rather than at the grasp point.  At some arm poses the
+                simulator cannot turn the tool at all; the move then returns
+                with ``angle_reached=False`` instead of burning steps.
+            target_pitch: same, for the tool PITCH on a pitch-mode task.
             max_steps: simulator step budget for this call.
         Returns:
-            Move; check ``reached`` — a stalled servo returns normally.
+            Move; check ``reached`` - a stalled servo returns normally.
         """
         target = _tuple3(xyz)
         if target is None:
             raise ValueError(f"xyz must be three numbers, got {xyz!r}")
+        if target_yaw is not None and target_pitch is not None:
+            raise ValueError("pass target_yaw or target_pitch, not both")
+        mode = str(getattr(self._backend, "_action_mode", "yaw"))
+        if mode == "pitch":
+            if target_yaw is not None:
+                raise ValueError(
+                    f"{self.task} controls the tool PITCH; use target_pitch="
+                )
+            angle = target_pitch
+        else:
+            if target_pitch is not None:
+                raise ValueError(
+                    f"{self.task} controls the tool YAW; use target_yaw="
+                )
+            angle = target_yaw
         kwargs: dict[str, Any] = {
+            "arm": int(arm),
             "xyz": list(target),
             "gripper": float(gripper),
-            "target_yaw": None if target_yaw is None else float(target_yaw),
+            "target_angle": None if angle is None else float(angle),
             "tol": None if tol is None else float(tol),
             "step_clip": None if step_clip is None else float(step_clip),
             "max_steps": int(max_steps),
@@ -752,29 +1071,108 @@ class SurrolRobot(RobotBase):
                 max_steps=int(payload.get("max_steps", max_steps)),
                 terminated=bool(payload.get("terminated")),
                 truncated=bool(payload.get("truncated")),
-                final_yaw=float(payload.get("final_yaw", 0.0)),
-                yaw_error=float(payload.get("yaw_error", 0.0)),
-                yaw_reached=bool(payload.get("yaw_reached", True)),
+                final_angle=float(payload.get("final_angle", 0.0)),
+                angle_error=float(payload.get("angle_error", 0.0)),
+                angle_reached=bool(payload.get("angle_reached", True)),
+                rot_kind=str(payload.get("rot_kind", "yaw")),
             )
 
         return self._stateful("move_to", kwargs, build)
 
-    def set_gripper(self, close: bool = True, *, steps: int = 4) -> Gripper:
-        """Close or open the jaws, holding the command for ``steps`` steps.
+    def move_to_both(
+        self,
+        xyz0: list[float],
+        gripper0: float,
+        xyz1: list[float],
+        gripper1: float,
+        *,
+        target_angle0: float | None = None,
+        target_angle1: float | None = None,
+        tol: float | None = None,
+        step_clip: float | None = None,
+        max_steps: int = 40,
+    ) -> MovePair:
+        """Move BOTH arms at once (bimanual tasks only).
+
+        One simulator step drives both arms in SurRoL, so this is the only way
+        to make two long traversals cost one traversal's worth of budget - and
+        on these tasks the 50-step budget does not survive serialising two
+        arms per waypoint.  Both arms stop independently: each stops when its
+        own target is within ``tol``, and the call ends when both are there (or
+        the budget runs out).  Check ``first.reached`` and ``second.reached``.
+
+        Args:
+            xyz0 / xyz1: target [x, y, z] of arm 0 / arm 1, world units.
+            gripper0 / gripper1: -1 closes that arm, +1 opens it, for the whole
+                move (same semantics as ``move_to``).  Required: there is no
+                "do not touch" value.
+            target_angle0 / target_angle1: optional rotation target for each
+                arm, radians - yaw on a yaw-mode task, pitch on a pitch-mode
+                task (the same channel ``move_to`` takes).
+            tol / step_clip / max_steps: as in ``move_to``; shared by both arms.
+        Returns:
+            MovePair (``first`` = arm 0, ``second`` = arm 1).
+        """
+        kwargs: dict[str, Any] = {
+            "xyz0": list(xyz0),
+            "gripper0": float(gripper0),
+            "xyz1": list(xyz1),
+            "gripper1": float(gripper1),
+            "target_angle0": None if target_angle0 is None else float(target_angle0),
+            "target_angle1": None if target_angle1 is None else float(target_angle1),
+            "tol": None if tol is None else float(tol),
+            "step_clip": None if step_clip is None else float(step_clip),
+            "max_steps": int(max_steps),
+        }
+
+        def to_move(payload: dict[str, Any], target: list[float]) -> Move:
+            final = _tuple3(payload.get("final_xyz")) or tuple(target)
+            start = _tuple3(payload.get("start_xyz")) or final
+            return Move(
+                target_xyz=_tuple3(payload.get("target_xyz")) or tuple(target),
+                start_xyz=start,
+                final_xyz=final,
+                final_dist=float(payload.get("final_dist", math.inf)),
+                reached=bool(payload.get("reached", False)),
+                steps_used=int(payload.get("steps_used", 0)),
+                max_steps=int(payload.get("max_steps", max_steps)),
+                terminated=bool(payload.get("terminated")),
+                truncated=bool(payload.get("truncated")),
+                final_angle=float(payload.get("final_angle", 0.0)),
+                angle_error=float(payload.get("angle_error", 0.0)),
+                angle_reached=bool(payload.get("angle_reached", True)),
+                rot_kind=str(payload.get("rot_kind", "yaw")),
+            )
+
+        def build(payload: dict[str, Any]) -> MovePair:
+            first = payload.get("first") or {}
+            second = payload.get("second") or {}
+            return MovePair(
+                first=to_move(first, list(xyz0)),
+                second=to_move(second, list(xyz1)),
+            )
+
+        return self._stateful("move_to_both", kwargs, build)
+
+    def set_gripper(
+        self, close: bool = True, *, arm: int = 0, steps: int = 4
+    ) -> Gripper:
+        """Close or open one arm's jaws, holding the command for ``steps`` steps.
 
         Closing takes a few simulator steps: the jaws have to travel and find
         the object.  4-5 steps is enough for a normal grasp.  A closed jaw does
         NOT hold anything by itself: SurRoL locks the object to the tool only
-        once a closed grip has lifted it clear of the tray.  So the recipe is
+        once a closed grip has LIFTED it clear of the tray.  So the recipe is
         close -> ``move_to(..., gripper=-1)`` upward -> ``state().holding``.
 
         Args:
             close: True to close, False to open.
+            arm: which arm's jaws (0, or 1 on a bimanual task).
             steps: simulator steps to hold the command (1..20).
         Returns:
-            Gripper; ``grasp_constraint`` is the "you are holding it" signal.
+            Gripper; ``grasp_constraint`` is the "this arm is holding it" signal.
         """
-        kwargs: dict[str, Any] = {"close": bool(close), "steps": int(steps)}
+        kwargs: dict[str, Any] = {"close": bool(close), "arm": int(arm), "steps": int(steps)}
 
         def build(payload: dict[str, Any]) -> Gripper:
             return Gripper(
@@ -790,12 +1188,12 @@ class SurrolRobot(RobotBase):
 
         return self._stateful("set_gripper", kwargs, build)
 
-    def home(self, *, max_steps: int = 40) -> Move:
-        """Return the tool tip to the pose it had at the start of the episode.
+    def home(self, *, arm: int = 0, max_steps: int = 40) -> Move:
+        """Return one arm's tool tip to the pose it had at the start of the episode.
 
         The jaws are opened and held open.  Useful after a failed grasp.
         """
-        kwargs: dict[str, Any] = {"max_steps": int(max_steps)}
+        kwargs: dict[str, Any] = {"arm": int(arm), "max_steps": int(max_steps)}
 
         def build(payload: dict[str, Any]) -> Move:
             final = _tuple3(payload.get("final_xyz")) or (0.0, 0.0, 0.0)
@@ -810,6 +1208,10 @@ class SurrolRobot(RobotBase):
                 max_steps=int(payload.get("max_steps", max_steps)),
                 terminated=bool(payload.get("terminated")),
                 truncated=bool(payload.get("truncated")),
+                final_angle=float(payload.get("final_angle", 0.0)),
+                angle_error=float(payload.get("angle_error", 0.0)),
+                angle_reached=bool(payload.get("angle_reached", True)),
+                rot_kind=str(payload.get("rot_kind", "yaw")),
             )
 
         return self._stateful("home", kwargs, build)
@@ -856,6 +1258,8 @@ class SurrolRobot(RobotBase):
             terminated=bool(envelope.get("terminated", raw.get("terminated", False))),
             truncated=bool(envelope.get("truncated", raw.get("truncated", False))),
             world_scale=float(raw.get("world_scale", 1.0)),
+            arm=int(raw.get("arm", 0)),
+            n_arms=int(raw.get("n_arms", 1)),
         )
 
     def _summary_dict(self) -> dict[str, Any]:
