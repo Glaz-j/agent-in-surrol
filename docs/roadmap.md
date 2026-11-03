@@ -232,6 +232,7 @@ ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更
 | 10 任务 × 10 seeds 真实 LLM | `python -m repro.code_as_action.play_suite --seeds 0-9` | **84/100**（单臂 39/40 · ECM 40/40 · 双臂 **5/20**）。见 [play-runs.md](play-runs.md) |
 | 分任务成功率 + 区间 | `python -m repro.code_as_action.play_stats` | 每任务 10 局，Wilson 95% CI；最窄 [0.72, 1.00]，双臂 [0.11, 0.60] / [0.06, 0.51] |
 | 补测 RL/BC 覆盖 | `python -m repro.train_sac_her --task GauzeRetrieve --steps 100000 --run-tag 1e5` | 三个长时序单臂任务：SAC+HER 25k 与 **1e5** 均 **0/50**，BC **0/30**（训练 MSE 低 → 闭环失效）。诊断与口径见 [surrol-baselines.md](surrol-baselines.md) |
+| 补测官方 HER+DEMO 配方 | `python -m repro.train_her_demo --task NeedlePick --algo ddpg --demo-mode bc` | NeedlePick / PegTransfer 各四种变体、1e5 步，全部 **0/50**；官方论文同任务 **81.3±1.5%**。差的四处口径见 [surrol-baselines.md](surrol-baselines.md) 的「三·二」 |
 | 配对比较 | `compare_metric_files([...])` | 能解析我们写出的 episode（`unmatched_keys` 列出它们）；缺 rpent 一侧时按设计判 `pairing.valid=false` |
 
 **注意**：`play.py` **没有** `--max-attempts` 这个 CLI 参数 —— `play_episode()` 的

@@ -11,6 +11,10 @@
 > 10 seeds/任务，成绩见 [play-runs.md](play-runs.md)。RL 与 BC 覆盖了 **5 个
 > 任务**（NeedleReach、ECMReach 与三个长时序单臂任务），**双臂那 4 个格子
 > 仍然空着** —— 空着就说空着，不拿 LLM 的数字去填。
+>
+> 更要紧的是：覆盖到的 5 个里，**只有 NeedleReach 与 ECMReach 是真正的强对比**
+> （一边接近满分、另一边很低）。另外三个任务是「RL 一边 0、LLM 一边满分」，
+> 中间隔着算力这一层，见「三·二」。
 
 ---
 
@@ -51,9 +55,10 @@
 * **#4 和 #5 不是「方法」，是上界参照。** 前者是任务作者的白盒脚本，后者是我们
   读了源码之后手写的。它们的作用是证明「环境可解、原语够用」，不能拿来和
   RL/BC 比样本效率。
-* **#2 只复现了 SurRoL 官方 `run/` 里的 SAC+HER 一支。** 官方还提供了
-  `herdemo_needlepick.sh`（HER + 示范）与 `ddpg_activetrack.sh`（DDPG），
-  这两支**本仓库没做**，表里也就没有对应行。
+* **#2 复现了官方三支里的两支**：`her_ecmreach.sh` 的纯 HER，以及
+  `herdemo_needlepick.sh` 的 **HER + 示范 + Q-filtered BC**（DDPG 与 SAC 两个
+  算法口径都跑了）。只剩 `ddpg_activetrack.sh`（DDPG × ActiveTrack）没做 ——
+  那一个是稠密奖励，HER 那套配置直接套不上。
 
 ---
 
@@ -64,6 +69,7 @@
 | 随机 | 0/50 | — | — | — | — | — |
 | SAC+HER（25k 步） | **45/50** | 0/50 | 0/50 | 0/50 | — | — |
 | SAC+HER（1e5 步） | — | 0/50 | 0/50 | 0/50 | — | — |
+| HER+DEMO（100 示范，1e5 步） | — | **0/50** | — | **0/50** | — | — |
 | BC（100 demos） | **30/30** | 0/30 | 0/30 | 0/30 | — | — |
 | 官方 oracle | 10/10 | 10/10 | 10/10 | 10/10 | 18/20 | 18/20 |
 | 手工专家 | 10/10 | 10/10 | 10/10 | 10/10 | 59/60 | 39/40 |
@@ -92,6 +98,11 @@
   实现不同（SB3 vs OpenAI baselines）、批量不同（256 vs 1024）、
   官方对 NeedlePick 本来就用 HER+示范而不是纯 HER。
   这一行能支撑的结论只有一条：**在 CPU 可承受的纯 HER 预算内，这三个任务没有解出来。**
+* **HER+DEMO 也救不回来，而且这不是「官方配方不管用」。** 这是 SurRoL 官方
+  三个脚本里唯一在 PSM 上跑通的一支（论文 NeedlePick **81.3±1.5%**），我们在
+  SB3 上按同一语义重实现了四种变体，1e5 步全是 0/50。差的是算力与实现
+  （batch 1024 vs 256、官方**修改版** baselines、GPU），不是思路 —— 详见
+  下面「三·二」。
 * **BC 同样三个 0/30，但原因不是拟合失败。** 训练 MSE 只有 0.006–0.022
   （拟合得很好），闭环却是 0/30。逐维拆开后是两个不同的失效模式，
   见下面「三·一」：NeedlePick 死在 yaw 通道，
@@ -163,6 +174,84 @@ MSE 回归在双峰上会输出**均值**，于是需要猛转时只给出 -0.09
 
 ---
 
+## 三·二、官方跑得最好的一支，以及我们为什么还没复现出来
+
+SurRoL 官方 `run/` 下只有三个脚本，方法各不相同：
+
+| 脚本 | 方法 | 任务 | 步数 |
+|---|---|---|---|
+| `her_ecmreach.sh` | HER（纯） | ECMReach | 1e5 |
+| `herdemo_needlepick.sh` | **HER + 100 示范 + Q-filtered BC** | NeedlePick | 1e5 |
+| `ddpg_activetrack.sh` | DDPG | ActiveTrack | 1e5 |
+
+论文对这三支的结论很不客气：
+
+* **ECM 任务纯 HER 就够** —— "the agent can successfully capture the
+  complicated action-observation relationship using HER"；
+* **PSM 任务纯 HER 不够** —— "**HER alone cannot solve all tasks within the
+  given time horizon**"，必须上 "HER+DEMO with Q-filtered behavior cloning"；
+* 论文给 PSM 的**唯一精确数字**是 NeedlePick：**81.3±1.5%**
+  （Table III，Interact 设置，3 个训练策略 × 每策略 200 局）；
+* 正文另说 HER+DEMO 能在 "50 epochs of training" 内解出 PegTransfer 等任务；
+* 真机：GauzeRetrieve 96%（25 局）、NeedlePick 86%（43/50）、StaticTrack 90%。
+
+**这正好解释了我们此前的 0/50**：纯 HER 在三个长时序单臂任务上是 0，和论文
+说的「纯 HER 解不了 PSM」是同一个结论 —— 不是我们的 wrapper 坏了。
+
+那 HER+DEMO 呢？我们在 SB3 上把官方配方重实现了一遍
+（[train_her_demo.py](../repro/train_her_demo.py)），1e5 步、100 条 oracle 成功示范。
+四种变体，两个任务：
+
+| 变体 | NeedlePick | PegTransfer | NeedlePick 训练时长 |
+|---|---|---|---|
+| SAC + HER + DEMO + Q-filtered BC | 0/50 | 0/50 | 2.9 h |
+| DDPG + HER + DEMO + Q-filtered BC | 0/50 | 0/50 | 0.9 / 1.1 h |
+| DDPG + HER + DEMO（示范只进 buffer，不加 BC） | 0/50 | — | 0.8 h |
+| DDPG + HER + DEMO + BC（修掉广播 bug 后） | 0/50 | — | 0.8 h |
+
+**八组数字全是 0/50，`mean_return` 精确 -50.0** —— 一次都没成功，连"接近"都没有。
+训练全程 `ep_rew_mean` 也恒为 -50，说明连探索都没碰到过成功。
+
+### 为什么是 0，而官方是 81.3%
+
+四处口径差，按重要性排：
+
+| 项 | 本仓库 | SurRoL 官方 |
+|---|---|---|
+| 实现 | SB3 `DDPG` / `SAC` + `HerReplayBuffer` | **修改版** OpenAI baselines（README 原文 "baselines (modified)"） |
+| batch size | 256 | **1024** |
+| 并行环境 | 1（PyBullet 单 client） | 2（`--num_env=2`） |
+| 示范 | 100 条 oracle 成功轨迹（现场采） | 100 条同脚本采的 `.npz` —— **仓库里没提供** |
+| 硬件 | CPU（~23 步/秒） | NVIDIA TITAN RTX |
+
+最要命的是 batch：demo 一共 3967 条 transition，占 1e5 步总 buffer 的 4%；
+batch=256 时一个 batch 平均只抽到 **10 条示范**，batch=1024 时是 41 条。
+而 BC 项自身权重只有 `prm_loss_weight=0.001` —— 这个量级下 demo 信号基本被
+在线数据淹没。官方还额外有 `--random_eps=0.1 --noise_eps=0.1` 的探索噪声配比，
+我们只能用一个 `sigma=0.1` 的高斯噪声近似。
+
+**所以这八组数字能支撑的结论只有一条**：
+
+> 在 CPU、单环境、batch 256、1e5 步的预算内，SB3 上复现不出官方的
+> HER+DEMO 效果。
+
+它 **不能** 支撑「HER+DEMO 不管用」，也 **不能** 支撑「SurRoL 的 NeedlePick
+不可解」—— 同一个 wrapper 上 oracle 10/10、手工专家 10/10、零样本 LLM 10/10。
+
+要真正复现 81.3%，缺的是算力不是想法：GPU + 官方修改版 baselines，
+或者 SB3 上把 batch 提到 1024、并行环境开到 2（CPU 单核下约 4 h/任务）。
+
+### 一个值得记下来的实现坑
+
+Q-filter 的 mask 与逐样本 BC 误差如果形状不一致（`(B,1)` vs `(B,)`），
+torch 会广播成 `(B,B)`：`bc_loss` 被放大 `demo_batch_size` 倍，同时
+**Q-filter 完全失效**（退化成「对所有示范无差别回归」）。第一版 DDPG 就栽在
+这里 —— `bc_loss` 显示 137，正好 ≈ 128 × 1.07；修复后是 1.11。
+所以看训练曲线时，`bc_loss` 的量级本身就是个检查项：单维动作 MSE 的上界是
+`(2)^2 = 4`，超过 4 一定是归一化或形状出了问题。
+
+---
+
 ## 四、表 B：ECM 四任务
 
 ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是同一种机器人，
@@ -227,8 +316,9 @@ ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是
 | SAC+HER × 双臂两任务 | 10 维动作；HER 的 goal 语义要先确认（goal 在杆上还是销钉上） | 高 |
 | SAC+HER × 3 个 ECM/跟踪任务 | `ActiveTrack` 用稠密奖励，得改 `her` 配置，不是直接套 | 高 |
 | BC × 双臂 | 先要有 oracle 示范；双臂 oracle 本身不是满分（18/20） | 中 |
-| **GPU 规模下的 SAC（1e6+ 步、官方配方）** | 本项目只在 CPU 上跑过；这是目前最大的一个缺口 | **需要 GPU** |
-| HER+示范、DDPG（官方另两支） | 官方脚本存在，但没接进本仓库的评估口径 | 中 |
+| ~~HER+示范、DDPG（官方另两支）~~ | ✅ 已补：HER+DEMO 四种变体、1e5 步，均 0/50（见「三·二」） | 已完成 |
+| **官方配方的忠实复现（batch 1024 + 2 环境）** | 本仓库只做到 batch 256 / 1 环境；这是「三·二」里 0/50 与官方 81.3% 之间**唯一还没排除**的口径差 | **需要 GPU**，或 CPU 上 ~4 h/任务 |
+| **GPU 规模下的 SAC（1e6+ 步）** | 本项目只在 CPU 上跑过 | **需要 GPU** |
 | **所有任务的「不同模型」对比** | 换 `--model` 重跑 `play_suite` | **卡在平台侧**（见下） |
 
 ### 五·一、为什么不能把 0/50 读成「SAC 不行」
@@ -238,7 +328,7 @@ ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是
 
 | 项 | 本仓库 | SurRoL 官方 `run/` |
 |---|---|---|
-| 实现 | SB3 `SAC` + `HerReplayBuffer` | OpenAI baselines `--alg=her` |
+| 实现 | SB3 `SAC` + `HerReplayBuffer` | OpenAI baselines `--alg=her` —— 注意它底层是 **DDPG + HER**，不是 SAC（本仓库在「三·二」里补了 DDPG 口径，仍是 0/50） |
 | 并行环境 | 1（PyBullet 单 client） | 2（`--num_env=2`） |
 | batch size | 256 | 1024 |
 | 步数 | 25k / **1e5** | 1e5 |
@@ -247,7 +337,8 @@ ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是
 
 最关键的是倒数第二行：**官方对 NeedlePick 自己就没打算用纯 HER 解**，
 而是 HER + 示范 + BC loss + Q filter。所以「纯 HER 在 NeedlePick 上 0/50」
-并不与官方结果矛盾 —— 它只说明纯 HER 不够。
+并不与官方结果矛盾 —— 它只说明纯 HER 不够。而加上示范之后我们**仍然**是 0/50，
+那一层差在哪，见「三·二」。
 
 因此这一行的正确读法是：
 
@@ -299,6 +390,22 @@ for t in NeedlePick GauzeRetrieve PegTransfer; do
   envs/surrol-py311/bin/python -m repro.code_as_action.diagnose_bc \
       --tasks "$t" --episodes 3
 done
+
+# 官方那一支：HER + 100 示范 + Q-filtered BC（对应 run/herdemo_needlepick.sh）
+# 官方 --alg=her 在 baselines 里是 DDPG+HER，所以 --algo ddpg 才是原配方
+for t in NeedlePick PegTransfer; do
+  envs/surrol-py311/bin/python -m repro.train_her_demo \
+      --task "$t" --algo ddpg --demo-mode bc --demos 100 \
+      --steps 100000 --eval-episodes 50 --run-tag 1e5
+done
+# 消融：示范只进 replay buffer，不加 BC 正则
+envs/surrol-py311/bin/python -m repro.train_her_demo \
+    --task NeedlePick --algo ddpg --demo-mode buffer --demos 100 \
+    --steps 100000 --eval-episodes 50 --run-tag buf1e5
+# 换算法口径：SAC + HER + DEMO + BC
+envs/surrol-py311/bin/python -m repro.train_her_demo \
+    --task NeedlePick --algo sac --demo-mode bc --demos 100 \
+    --steps 100000 --eval-episodes 50 --run-tag 1e5
 
 # #4 官方 oracle
 envs/surrol-py311/bin/python -m repro.code_as_action.oracle_ceiling --seeds 0-9

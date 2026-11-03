@@ -48,6 +48,7 @@ SurRoL 正好是这套前提的压力测试场：
 | 标准 PyRUA-Lean 接入（`--robot surrol` / `--robot surrol_ecm`） | ✅ | `selftest_plugin` 3/3；`play.py` 真实 LLM 跑局见下一行 |
 | 标准 agent loop：10 个任务 × 10 seeds = 100 局 | ⚠️ | **84/100**（单臂 39/40 · ECM 运动 20/20 · ECM 跟踪 20/20 · **双臂 5/20**）。见 [docs/play-runs.md](docs/play-runs.md) |
 | 补测：三个长时序单臂任务的 RL/BC | ⚠️ | SAC+HER 25k 与 **1e5** 步均 **0/50**；BC 100 demos **0/30**（训练 MSE 低，是闭环失效）。同任务 LLM 是 29/30。见 [docs/surrol-baselines.md](docs/surrol-baselines.md) |
+| 补测：官方 HER+DEMO 配方 | ⚠️ | 官方 `herdemo_needlepick.sh` 的语义重实现（DEMO 进 buffer + Q-filtered BC），SAC/DDPG × 四种变体 × 1e5 步，NeedlePick 与 PegTransfer **全部 0/50**；官方论文同任务 **81.3±1.5%**。差在 batch 1024 / 2 环境 / 修改版 baselines。见 [docs/surrol-baselines.md](docs/surrol-baselines.md) |
 | 与 SurRoL 其它方法的分层对照 | ✅ | 随机 / SAC+HER / BC / oracle / 专家 / LLM 六层，每个格子带分母。见 [docs/surrol-baselines.md](docs/surrol-baselines.md) |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
@@ -90,6 +91,7 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
 │   ├── diagnose_peg.py        #   PegTransfer 逐阶段诊断
 │   ├── diagnose_bc.py         #   BC 失效模式诊断：逐维拆开 BC 与 oracle 的动作差
+│   ├── train_her_demo.py      #   官方 HER+DEMO 配方：演示进 replay buffer + Q-filtered BC
 │   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
 │   ├── knowledge/surrol.md    #   写进 prompt 的操作知识（单臂）
 │   ├── knowledge/surrol_bimanual.md  # 同上（双臂）
