@@ -229,10 +229,15 @@ ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更
 | 真实 LLM · ECM | `python -m pyrualean.play --robot surrol_ecm --arm cells --task ECMReach --runtime claude` | `completed`，`environment_success=true`，3 tool turns，4 env steps |
 | 真实 LLM · PSM | `python -m pyrualean.play --robot surrol --arm cells --task NeedleReach --runtime claude` | `completed`，`environment_success=true`，6 步 |
 | 三种后端形态 | `python -m repro.code_as_action.selftest_plugin` | NeedleReach / ECMReach / StaticTrack **3/3**；`summarize()` → `native_sr=1.0`，`mean_env_steps=12.7` |
+| 10 任务 × 1 局真实 LLM | `python -m repro.code_as_action.play_suite` | **一次通过 8/10**（单臂 4/4 · ECM 4/4 · 双臂 0/2）；NeedleRegrasp 1200 s 重跑通过 → 9/10。见 [play-runs.md](play-runs.md) |
 | 配对比较 | `compare_metric_files([...])` | 能解析我们写出的 episode（`unmatched_keys` 列出它们）；缺 rpent 一侧时按设计判 `pairing.valid=false` |
 
 **注意**：`play.py` **没有** `--max-attempts` 这个 CLI 参数 —— `play_episode()` 的
 `max_attempts` 关键字默认就是 3。验收命令里不要写它。
+
+**跑量结论**：标准 loop 在 10 个任务上都能跑通，没有一局因接口/host/评估链路崩掉。
+短板是双臂（0/2，放宽预算后 1/2）：不是原语不够，是模型对双臂时序的把握不足。
+详见 [play-runs.md](play-runs.md)。
 
 **顺带做**：把 `repro/code_as_action/` 提升为 `src/surrol_ca/` 包 —— 仍未做，
 理由同上（不打断已验证的 29/30 流水线）。

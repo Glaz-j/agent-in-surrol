@@ -1,0 +1,13 @@
+s = robo.state()
+print("task:", robo.task)
+print("n_arms:", robo.n_arms, "world_scale:", robo.world_scale)
+print("step:", s.step, "steps_left:", s.steps_left)
+print("tip_pos:", s.tip_pos, "tip_euler:", s.tip_euler)
+print("jaw_opening:", s.jaw_opening)
+print("object_pos:", s.object_pos, "object_yaw:", s.object_yaw)
+print("grasp_point:", s.grasp_point)
+print("achieved_goal:", s.achieved_goal, "desired_goal:", s.desired_goal)
+print("place_point:", s.place_point)
+print("goal_dist:", s.goal_dist, "holding:", s.holding)
+u = 0.01 * s.world_scale
+print("u =", u)

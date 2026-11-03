@@ -44,7 +44,8 @@ SurRoL 正好是这套前提的压力测试场：
 | LLM 单发，修复前基线 | ⚠️ | **22/30**（GauzeRetrieve 4/10）—— `runs/stage1` |
 | LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
 | 覆盖 SurRoL 全部 10 个任务 | ✅ | **10/10** |
-| 标准 PyRUA-Lean 接入（`--robot surrol` / `--robot surrol_ecm`） | ✅ | `play.py` 真实 LLM 跑局：ECMReach / NeedleReach 均 `environment_success`；`selftest_plugin` 3/3 |
+| 标准 PyRUA-Lean 接入（`--robot surrol` / `--robot surrol_ecm`） | ✅ | `selftest_plugin` 3/3；`play.py` 真实 LLM 跑局见下一行 |
+| 标准 agent loop：10 个任务 × 1 局真实 LLM | ⚠️ | **一次通过 8/10**（单臂 4/4 · ECM 4/4 · 双臂 0/2）；NeedleRegrasp 1200 s 重跑通过 → 9/10。见 [docs/play-runs.md](docs/play-runs.md) |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
 
@@ -82,6 +83,7 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── ecm_probe.py           #   ECM 动作语义与 roll/misorientation 关系的探针
 │   ├── selftest_motion.py     #   运动层自检
 │   ├── selftest_plugin.py     #   阶段 5 自检：安装 → host → metrics 三种后端形态
+│   ├── play_suite.py          #   批量跑标准 agent loop，产物落 runs/play/ 并汇总
 │   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
 │   ├── diagnose_peg.py        #   PegTransfer 逐阶段诊断
 │   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
@@ -93,7 +95,8 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 ├── scripts/                   # 上游拉取
 ├── runs/
 │   ├── stage1/                # 30 个 cell，修复前（22/30）
-│   └── stage1b/               # 30 个 cell，修复后（29/30）
+│   ├── stage1b/               # 30 个 cell，修复后（29/30）
+│   └── play/                  # 标准 agent loop：10 个任务 × 1 局（11 局含重跑）
 └── results/                   # Stage 0 的 RL / BC 评估数据
 ```
 
@@ -164,6 +167,7 @@ envs/surrol-py311/bin/python -m pyrualean.play --robot surrol_ecm --arm cells \
 |---|---|
 | [docs/roadmap.md](docs/roadmap.md) | Stage 2 的五个步骤与验收标准 |
 | [docs/gap-analysis.md](docs/gap-analysis.md) | 10 个任务的动作接口盘点 + 距离标准 PyRUA-Lean 的差距 |
+| [docs/play-runs.md](docs/play-runs.md) | 10 个任务 × 1 局真实 LLM 的标准 loop 跑局与失败分析 |
 | [docs/stage1-feasibility.md](docs/stage1-feasibility.md) | Stage 1 可行性报告 |
 | [docs/stage0-surrol-cpu.md](docs/stage0-surrol-cpu.md) | 无 GPU 环境下的 SurRoL 复现（Stage 0） |
 | [docs/stage0-summary.md](docs/stage0-summary.md) | Stage 0 完整数据 |

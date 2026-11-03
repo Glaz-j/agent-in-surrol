@@ -20,8 +20,10 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -81,10 +83,12 @@ def _command(task: str, seed: int, out_dir: Path, args: argparse.Namespace) -> l
 
 
 def run_one(task: str, seed: int, args: argparse.Namespace) -> dict[str, Any]:
-    out_dir = args.out / f"{task}_s{seed}"
-    log_path = args.out / f"{task}_s{seed}.log"
+    stem = f"{task}_s{seed}{args.tag}"
+    out_dir = args.out / stem
+    log_path = args.out / f"{stem}.log"
     if args.resume and (out_dir / "result.json").exists():
         print(f"skip {task} s{seed}: result.json exists", flush=True)
+        _compress_events(out_dir)
         return _row(task, seed, out_dir, log_path)
 
     out_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -107,10 +111,25 @@ def run_one(task: str, seed: int, args: argparse.Namespace) -> dict[str, Any]:
         except subprocess.TimeoutExpired:
             log.write(f"\n[play_suite] wall clock {args.timeout_s:.0f}s expired\n")
             code = None
+    _compress_events(out_dir)
     row = _row(task, seed, out_dir, log_path)
     row["exit_code"] = code
     row["wall_s"] = round(time.perf_counter() - started, 1)
     return row
+
+
+def _compress_events(out_dir: Path) -> None:
+    """把 ``*_events.jsonl`` 压成 ``.gz``。
+
+    SDK 的流式事件是 token 级的：一局 PSM 任务能写 3 万行 SystemMessage、
+    接近 10 MB，而真正的信息（AssistantMessage / UserMessage）只占几行。
+    压缩是无损的，10 MB → 1.2 MB，仓库里还留得住原始记录。
+    """
+    for path in out_dir.glob("*_events.jsonl"):
+        gz = path.with_name(path.name + ".gz")
+        with path.open("rb") as src, gzip.open(gz, "wb", compresslevel=9) as dst:
+            shutil.copyfileobj(src, dst)
+        path.unlink()
 
 
 def _row(task: str, seed: int, out_dir: Path, log_path: Path) -> dict[str, Any]:
@@ -129,6 +148,9 @@ def _row(task: str, seed: int, out_dir: Path, log_path: Path) -> dict[str, Any]:
     generation = result.get("generation") or {}
     finish = result.get("finish") or {}
     row.update(
+        budget_s=result.get("timeout_s"),
+        budget_mode=result.get("budget_mode"),
+        max_turns=result.get("max_turns"),
         status=result.get("status"),
         success=bool(result.get("environment_success")),
         calls=result.get("calls"),
@@ -164,6 +186,31 @@ def _summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+_DIR_RE = None
+
+
+def _scan_rows(out_dir: Path) -> list[dict[str, Any]]:
+    """Rebuild the row list from what is on disk (``--summary-only``)."""
+    import re
+
+    global _DIR_RE
+    if _DIR_RE is None:
+        _DIR_RE = re.compile(r"^(?P<task>.+)_s(?P<seed>\d+)(?P<tag>.*)$")
+    order = {name: i for i, name in enumerate(ALL_TASKS)}
+    rows: list[dict[str, Any]] = []
+    for path in sorted(out_dir.iterdir()):
+        if not path.is_dir() or not (path / "result.json").exists():
+            continue
+        match = _DIR_RE.match(path.name)
+        if not match:
+            continue
+        task = match.group("task")
+        rows.append(_row(task, int(match.group("seed")), path, out_dir / f"{path.name}.log"))
+        rows[-1]["tag"] = match.group("tag")
+    rows.sort(key=lambda r: (order.get(r["task"], 99), r["seed"], r.get("tag") or ""))
+    return rows
+
+
 def _write_summary(rows: list[dict[str, Any]], out_dir: Path) -> dict[str, Any]:
     summary = _summarise(rows)
     payload = {"summary": summary, "episodes": rows}
@@ -177,16 +224,18 @@ def _write_summary(rows: list[dict[str, Any]], out_dir: Path) -> dict[str, Any]:
         f"共 {summary['episodes']} 局，判定的 {summary['judged']} 局里成功 {summary['successes']} 局"
         f"（native_sr = {summary['native_sr']}）。",
         "",
-        "| 任务 | robot | status | 环境成功 | tool turns | env steps | 修复次数 | tokens |",
+        "| 任务 | robot | 预算 | status | 环境成功 | tool turns | env steps | tokens |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for r in rows:
+        budget = r.get("budget_s")
+        budget_txt = f"{budget:.0f}s / {r.get('max_turns')} turns" if budget else "—"
+        name = r["task"] + (r.get("tag") or "")
         lines.append(
-            f"| {r['task']} | {r['robot']} | {r.get('status')} | "
+            f"| {name} | {r['robot']} | {budget_txt} | {r.get('status')} | "
             f"{'✅' if r.get('success') else ('—' if r.get('success') is None else '❌')} | "
             f"{r.get('tool_turns') if r.get('tool_turns') is not None else '—'} | "
             f"{r.get('env_steps') if r.get('env_steps') is not None else '—'} | "
-            f"{r.get('planner_attempts') if r.get('planner_attempts') is not None else '—'} | "
             f"{r.get('total_tokens') if r.get('total_tokens') is not None else '—'} |"
         )
     lines.append("")
@@ -208,6 +257,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-turns", type=int, default=40)
     parser.add_argument("--timeout-s", type=float, default=1500.0,
                         help="子进程兜底超时（play 自己的 budget-s 到不了这里时可以强杀）")
+    parser.add_argument(
+        "--tag",
+        default="",
+        help="目录名后缀，给重跑用（如 _b1200 → NeedleRegrasp_s0_b1200），不覆盖上一轮",
+    )
     parser.add_argument("--resume", action="store_true", help="跳过已有 result.json 的 cell")
     parser.add_argument("--summary-only", action="store_true", help="只重写汇总，不跑新局")
     args = parser.parse_args(argv)
@@ -230,9 +284,7 @@ def main(argv: list[str] | None = None) -> int:
                     flush=True,
                 )
     else:
-        for task in tasks:
-            for seed in seeds:
-                rows.append(_row(task, seed, args.out / f"{task}_s{seed}", args.out / f"{task}_s{seed}.log"))
+        rows = _scan_rows(args.out)
 
     summary = _write_summary(rows, args.out)
     print()

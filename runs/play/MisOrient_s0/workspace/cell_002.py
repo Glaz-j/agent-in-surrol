@@ -1,0 +1,5 @@
+res = robo.roll_to(-0.6598, max_steps=30)
+print(res)
+st = robo.state()
+print("final", st.roll_deg, st.misorientation, st.goal_dist, st.success, st.terminated, st.steps_left)
+print("done:", robo.done)
