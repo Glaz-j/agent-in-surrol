@@ -157,6 +157,66 @@
 
 ---
 
+## 模型接入路径与可用性
+
+跑量之外，有两件事对复现很关键，写在这里以免误解。
+
+### 调用链
+
+```
+play_suite.py ──subprocess──> python -m pyrualean.play --runtime claude
+                                   --model deepseek/deepseek-v4.1-flash
+   └─ pyrualean/play.py::play_episode
+        └─ _agent_environment(runtime="claude")   # 白名单放行 7 个变量
+             └─ claude_runtime.build_options      # ClaudeAgentOptions(model=…, env=…)
+                  └─ claude_agent_sdk.query()     # PATH 无 claude → 用 SDK 自带二进制
+                       └─ <site-packages>/claude_agent_sdk/_bundled/claude  (v2.1.316)
+                            └─ HTTPS → https://wisusage.atominnolab.com
+```
+
+* `result.json → host.claude_cli` 记的就是 `"bundled"`，版本由
+  `claude_agent_sdk==0.2.176` 钉住，不随机器 PATH 变化。
+* 机器人一侧不出网：`claude` 通过 `127.0.0.1:<随机端口>/mcp/` 调同进程里的
+  `pyrualean.mcp_server`（uvicorn 后台线程，`host="127.0.0.1", port=0`），
+  再由 toolkit 驱动本机 PyBullet。外发的只有 prompt、知识卡片、tool 返回文本
+  和 ECM 相机帧。
+
+### 凭证与计费
+
+平台网关（`https://wisusage.atominnolab.com`）用一枚 **平台签发的 JWT** 认证
+（`ANTHROPIC_AUTH_TOKEN` 与 `WISMODEL_API_KEY` 同值），头上带
+`x-wisusage-context: <会话 id>`。所以请求记在平台这一侧的 usage 上，
+不落任何个人账户。
+
+`generation.model_usage` 里的 **`costUSD` 不是账单**：那是 Claude Code CLI
+本地查价目表算出来的估计值，而 `deepseek/deepseek-v4.1-flash` 在它的表里没有
+对应行 —— 同一份记录写着 `"costBasis": "unknown"`（102 局全部如此）。
+引用成本请看 token 数，不要引用美元数。
+
+### 可用模型只有这一个
+
+网关**不提供模型目录**：`/v1/models`、`/v1/openrouter/models` 全部 404；
+直接在 shell 里 POST `/v1/messages` 会被 `409 no open gateway turn for this
+context` 挡住 —— 请求只能从 agent runtime 里发出。
+
+模型可用性由平台侧的价目/白名单决定，不在名单里的模型返回
+`400 unknown or unpriced model`。实测 8 个候选（`runs/model-probe/`）：
+
+| 模型 id | 结果 |
+|---|---|
+| `deepseek/deepseek-v4.1-flash` | ✅ 100 局全部正常 |
+| `deepseek/deepseek-v4.1` · `-v4.1-pro` · `-v4` · `-chat` · `-reasoner` | ❌ 400 |
+| `openai/gpt-5.5` · `qwen/qwen3.8-27b` | ❌ 400 |
+| `deepseek-v4.1-flash`（去掉 vendor 前缀） | ❌ 400 |
+
+最后一行说明是**精确字符串白名单**，不是前缀匹配。所以要换更强的模型重跑，
+代码层面确实只需改 `--model`，但**能否换成取决于平台侧先开通** —— 这一项
+不是本仓库能决定的。
+
+本环境里还能看到 `openai/gpt-5.4-image-2`、`google/gemini-3.1-flash-image`
+（走 `/v1/openrouter/image` 图像通道）和 `qlm/*`（web search 的匹配模式），
+它们都不是 `/v1/messages` 的对话模型，与本文的实验无关。
+
 ## 复现
 
 ```bash

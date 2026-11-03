@@ -150,11 +150,17 @@ ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是
 | SAC+HER × 3 个 ECM/跟踪任务 | `ActiveTrack` 用稠密奖励，得改 `her` 配置，不是直接套 | 高 |
 | BC × 其余任务 | 先要有 oracle 示范；双臂/跟踪的 oracle 本身不满分 | 中 |
 | HER+示范、DDPG（官方另两支） | 官方脚本存在，但没接进本仓库的评估口径 | 中 |
-| **所有任务的「不同模型」对比** | 换 `--model` 重跑 `play_suite` | 低（脚本已参数化） |
+| **所有任务的「不同模型」对比** | 换 `--model` 重跑 `play_suite` | **卡在平台侧**（见下） |
 
 最后一行值得单独说：**本仓库的 LLM 数字只代表 `deepseek/deepseek-v4.1-flash`
-一个模型**。要变成「LLM 方法」的一般结论，至少得跑 2–3 个模型。`play_suite.py`
-的 `--model` 已经是参数，换模型不需要改代码，只需要重跑预算。
+一个模型**。要变成「LLM 方法」的一般结论，至少得跑 2–3 个模型。
+
+`play_suite.py` 的 `--model` 已经是参数，换模型不需要改代码 —— **但当前环境里
+只有这一个模型被开通**。实测 8 个候选（`runs/model-probe/`），除
+`deepseek/deepseek-v4.1-flash` 外全部返回 `400 unknown or unpriced model`，
+连去掉 vendor 前缀的同名模型也不行，说明是精确字符串白名单。要换模型，
+得先在平台侧开通；调用链与凭证归属见
+[play-runs.md](play-runs.md#模型接入路径与可用性)。
 
 ---
 
