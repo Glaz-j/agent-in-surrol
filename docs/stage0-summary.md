@@ -265,6 +265,14 @@ NeedleReach 最终模型的 `mean_return = -47.44`，而每步奖励是 -1、成
 BC 只训练约 2 分钟。这说明观测、动作、成功判定这条链路完整可学；
 ECMReach 的 BC 只有 33%，也侧面说明这个任务本身更难（相机臂 3 自由度、动作幅度受限）。
 
+> **后续补充（不在 Stage 0 范围内）**：同样的 BC（100 demos、同一网络）在三个
+> 长时序单臂任务上是 **0/30**，而训练 MSE 只有 0.006–0.022 —— 拟合没问题，
+> 是闭环失效。逐维诊断显示 NeedlePick 死在 yaw 通道（稀疏双峰被 MSE 平均），
+> GauzeRetrieve / PegTransfer 是误差累积。见
+> [surrol-baselines.md](surrol-baselines.md) 的「三·一」。
+> 所以上表的 100% **只在 7 步的 NeedleReach 上成立，不能外推到长时序任务**；
+> 它在这里的作用仍然只是验证链路，不是「BC 可用」的证据。
+
 **对"CPU 上做 RL"的判断**：
 
 - **流程层面**：完全可行。训练、checkpoint、加载、评估全链路在 CPU 上跑通；
