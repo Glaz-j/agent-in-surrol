@@ -206,7 +206,7 @@ ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更
 |---|---|
 | 包内注册 | `pyrualean/surrol.py`（PSM）、`pyrualean/surrol_ecm.py`（ECM）各定义 `ADAPTER`，`robots.ROBOTS` 追加两项 |
 | host 契约 | `pyrualean/hosts/surrol_native.py`：`Cell` / `add_cell_args` / `add_boot_args` / `cell_from_args` / `boot_options` / `boot` / `make_backend` / `dump_card` / `run_episode` / `card_only` / `main` |
-| agent loop | `boot()` 返回 `(backend, [])`，`play.py::_make_backend` 优先用 `make_backend`；`finish(status, summary)` 是 toolkit 自带原语；`play_episode(max_attempts=3)` 默认开启修复循环 |
+| agent loop | `boot()` 返回 `(backend, [])`，`play.py::_make_backend` 优先用 `make_backend`；`finish(status, summary)` 是 toolkit 自带原语；`play_episode(max_attempts=3)` 是 **provider 崩溃重试**，不是多轮修复 |
 | 评估口径 | `run_episode` 写 `pyrualean-episode-v2` 的 `result.json`，`load_episode_result` / `summarize` / `compare_metric_files` 直接可读 |
 | 生成重试 | 由 agent loop 承担：每次重试都是新的一轮 LLM 调用，不需要另写 `_retries()` 等价物 |
 
@@ -231,10 +231,12 @@ ActiveTrack 不可复现，所以上面两组是**各自独立**的 10 次。更
 | 三种后端形态 | `python -m repro.code_as_action.selftest_plugin` | NeedleReach / ECMReach / StaticTrack **3/3**；`summarize()` → `native_sr=1.0`，`mean_env_steps=12.7` |
 | 10 任务 × 10 seeds 真实 LLM | `python -m repro.code_as_action.play_suite --seeds 0-9` | **84/100**（单臂 39/40 · ECM 40/40 · 双臂 **5/20**）。见 [play-runs.md](play-runs.md) |
 | 分任务成功率 + 区间 | `python -m repro.code_as_action.play_stats` | 每任务 10 局，Wilson 95% CI；最窄 [0.72, 1.00]，双臂 [0.11, 0.60] / [0.06, 0.51] |
+| 补测 RL/BC 覆盖 | `python -m repro.train_sac_her --task GauzeRetrieve --steps 100000 --run-tag 1e5` | 三个长时序单臂任务：SAC+HER 25k 与 **1e5** 均 **0/50**，BC **0/30**（训练 MSE 低 → 闭环失效）。诊断与口径见 [surrol-baselines.md](surrol-baselines.md) |
 | 配对比较 | `compare_metric_files([...])` | 能解析我们写出的 episode（`unmatched_keys` 列出它们）；缺 rpent 一侧时按设计判 `pairing.valid=false` |
 
 **注意**：`play.py` **没有** `--max-attempts` 这个 CLI 参数 —— `play_episode()` 的
-`max_attempts` 关键字默认就是 3。验收命令里不要写它。
+`max_attempts` 关键字默认就是 3；它只处理「provider 在第一次 tool call 之前
+就崩」这一种情况，本期 104 局一次都没触发。
 
 **跑量结论**（100 局）：标准 loop 在 10 个任务上都能跑通，没有一局因接口/host/
 评估链路崩掉。分三层：

@@ -22,7 +22,7 @@
 | 预算 | 单臂与 ECM **600 s / 40 tool turns**；双臂 **1200 s**（由上一轮的 1 局数据标定） |
 | 反馈模式 | `--feedback rich`（原语状态 + ledger 一起返回） |
 | 图像 | `--images on-motion`（ECM 任务在动作后附当前帧，PSM 无相机） |
-| 修复循环 | `play_episode(max_attempts=3)`，默认开启 |
+| 重试保护 | `max_attempts=3`，但只在 **provider 在触碰机器人之前就崩溃**（429/传输错误）时触发，**不是**给模型三次解题机会。本期 104 局一次都没触发（`planner_attempts` 全为 1），所以口径与 RL 一致：一次尝试、50 步 |
 | seeds | **0–9，每个任务 10 局**，共 **100 局** |
 | 并行 | `--jobs 2`（4 核 CPU，两局一组） |
 

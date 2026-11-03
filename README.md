@@ -47,6 +47,7 @@ SurRoL 正好是这套前提的压力测试场：
 | 覆盖 SurRoL 全部 10 个任务 | ✅ | **10/10** |
 | 标准 PyRUA-Lean 接入（`--robot surrol` / `--robot surrol_ecm`） | ✅ | `selftest_plugin` 3/3；`play.py` 真实 LLM 跑局见下一行 |
 | 标准 agent loop：10 个任务 × 10 seeds = 100 局 | ⚠️ | **84/100**（单臂 39/40 · ECM 运动 20/20 · ECM 跟踪 20/20 · **双臂 5/20**）。见 [docs/play-runs.md](docs/play-runs.md) |
+| 补测：三个长时序单臂任务的 RL/BC | ⚠️ | SAC+HER 25k 与 **1e5** 步均 **0/50**；BC 100 demos **0/30**（训练 MSE 低，是闭环失效）。同任务 LLM 是 29/30。见 [docs/surrol-baselines.md](docs/surrol-baselines.md) |
 | 与 SurRoL 其它方法的分层对照 | ✅ | 随机 / SAC+HER / BC / oracle / 专家 / LLM 六层，每个格子带分母。见 [docs/surrol-baselines.md](docs/surrol-baselines.md) |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
@@ -88,6 +89,7 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 │   ├── play_suite.py          #   批量跑标准 agent loop，产物落 runs/play/ 并汇总
 │   ├── oracle_ceiling.py      #   官方 get_oracle_action 上限
 │   ├── diagnose_peg.py        #   PegTransfer 逐阶段诊断
+│   ├── diagnose_bc.py         #   BC 失效模式诊断：逐维拆开 BC 与 oracle 的动作差
 │   ├── peg_search.py          #   PegTransfer 松手点/高度对照实验
 │   ├── knowledge/surrol.md    #   写进 prompt 的操作知识（单臂）
 │   ├── knowledge/surrol_bimanual.md  # 同上（双臂）
