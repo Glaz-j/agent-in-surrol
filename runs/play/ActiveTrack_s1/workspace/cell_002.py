@@ -1,0 +1,6 @@
+res = robo.track(steps=st.steps_left)
+print(res)
+print("lost:", res.lost, "steps_used:", res.steps_used, "mean_px:", res.mean_px, "worst_px:", res.worst_px)
+print("done:", robo.done)
+s2 = robo.state()
+print(s2.steps_left, s2.lost, s2.in_view, s2.target_ndc, s2.image_err_px)

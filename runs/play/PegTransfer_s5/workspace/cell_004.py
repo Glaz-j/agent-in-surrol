@@ -1,0 +1,11 @@
+p = list(sB.place_point)
+high = sB.tip_pos[2]
+print('transport to', [round(p[0],4), round(p[1],4), round(high,4)], 'from', tuple(round(v,4) for v in sB.tip_pos))
+m4 = robo.move_to([p[0], p[1], high], -1.0, step_clip=0.7*u, max_steps=12)
+print('transport: reached', m4.reached, 'dist', round(m4.final_dist,4), 'steps', m4.steps_used, 'final', tuple(round(v,4) for v in m4.final_xyz))
+gr2 = robo.set_gripper(False, steps=6)
+print('release: jaw', round(gr2.jaw_opening_start,3), '->', round(gr2.jaw_opening_final,3), 'steps', gr2.steps_used)
+sC = robo.state()
+print('after release: holding', sC.holding, 'goal_dist', round(sC.goal_dist,4), 'success', sC.success, 'terminated', sC.terminated, 'left', sC.steps_left)
+print('tip', tuple(round(v,4) for v in sC.tip_pos))
+print('obj', tuple(round(v,4) for v in sC.object_pos), 'ach', tuple(round(v,4) for v in sC.achieved_goal), 'des', tuple(round(v,4) for v in sC.desired_goal))

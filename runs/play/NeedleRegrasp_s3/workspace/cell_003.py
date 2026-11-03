@@ -1,0 +1,17 @@
+E = np.array(robo.state(0).achieved_goal)          # needle far end (live)
+gt = E + np.array([0.004, 0.0, 0.0])               # prescribed small +x offset for psm2
+above = np.array([gt[0], gt[1], gt[2] + 0.05])     # high above, clear of the needle
+hover = np.array([gt[0], gt[1], gt[2] + 0.008])
+print("E", E, "grasp target", gt, "above", above)
+r1 = robo.move_to(list(above), +1.0, arm=1, target_pitch=-0.5289, step_clip=0.05, max_steps=10)
+print("rise/translate:", r1)
+r2 = robo.move_to(list(hover), +1.0, arm=1, step_clip=0.025, max_steps=6)
+print("to hover:", r2)
+r3 = robo.move_to(list(gt), +1.0, arm=1, step_clip=0.012, max_steps=5)
+print("descend:", r3)
+s1 = robo.state(1)
+print("pre-close tip1", s1.tip_pos, "euler", s1.tip_euler, "steps_left", s1.steps_left)
+g = robo.set_gripper(True, arm=1, steps=4)
+print("close:", g)
+s1 = robo.state(1); s0 = robo.state(0)
+print("post-close holding0", s0.holding, "holding1", s1.holding, "jaw0", s0.jaw_opening, "jaw1", s1.jaw_opening, "steps_left", s1.steps_left, "done", robo.done)

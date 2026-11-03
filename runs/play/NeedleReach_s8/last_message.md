@@ -1,0 +1,1 @@
+Task complete. NeedleReach succeeded in a single motion call: the tool tip moved from `(2.5, 0.25, 3.725)` to `(2.758, -0.048, 3.436)`, landing 0.0075 world units from the goal — inside the 5 mm (`0.005·world_scale`) success threshold — with the episode terminating after 6 of 50 steps.

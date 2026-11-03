@@ -1,0 +1,6 @@
+st = robo.state()
+print(st.mode, st.roll_deg, st.misorientation, st.steps_left, st.success_radius)
+probe = robo.roll_by(6.0)
+print(probe)
+after = robo.state()
+print(after.roll_deg, after.misorientation, after.terminated, after.truncated)

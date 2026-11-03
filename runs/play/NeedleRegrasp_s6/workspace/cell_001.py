@@ -1,0 +1,17 @@
+s0 = robo.state(0)
+s1 = robo.state(1)
+def fmt(v):
+    return None if v is None else tuple(round(x,4) for x in v)
+for tag,s in (('A0',s0),('A1',s1)):
+    print(tag,'tip',fmt(s.tip_pos),'eul',tuple(round(x,4) for x in s.tip_euler),'jaw',round(s.jaw_opening,4))
+    print('   obj',fmt(s.object_pos),'oyaw',None if s.object_yaw is None else round(s.object_yaw,4),'grasp',fmt(s.grasp_point))
+    print('   ach',fmt(s.achieved_goal),'des',fmt(s.desired_goal),'place',fmt(s.place_point),'dist',round(s.goal_dist,5))
+    print('   hold',s.holding,'step',s.step,'left',s.steps_left,'arm',s.arm,'narms',s.n_arms)
+print('task',robo.task,'scale',robo.world_scale,'done',robo.done)
+print('u',0.01*robo.world_scale)
+print('g0 =grasp0-ach',None if s0.grasp_point is None else tuple(round(a-b,5) for a,b in zip(s0.grasp_point,s0.achieved_goal)))
+print('g1 =grasp1-ach',None if s1.grasp_point is None else tuple(round(a-b,5) for a,b in zip(s1.grasp_point,s1.achieved_goal)))
+print('tip0-ach',tuple(round(a-b,5) for a,b in zip(s0.tip_pos,s0.achieved_goal)))
+print('tip1-ach',tuple(round(a-b,5) for a,b in zip(s1.tip_pos,s1.achieved_goal)))
+print('obj-ach',None if s0.object_pos is None else tuple(round(a-b,5) for a,b in zip(s0.object_pos,s0.achieved_goal)))
+print('ach-obj',None if s0.object_pos is None else tuple(round(a-b,5) for a,b in zip(s0.achieved_goal,s0.object_pos)))

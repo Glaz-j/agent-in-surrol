@@ -1,0 +1,15 @@
+u = 0.01*robo.world_scale
+pre_ag = np.array(robo.state().achieved_goal, dtype=float)
+g0 = robo.set_gripper(False, arm=0, steps=3)
+s0 = robo.state(0); s1 = robo.state(1); sn = robo.state()
+ag = np.array(sn.achieved_goal, dtype=float)
+print("OPEN0: steps", g0.steps_used, "jaw0", round(s0.jaw_opening,3), "holding0", s0.holding, "holding1", s1.holding, "constraint", g0.grasp_constraint)
+print("  ag", np.round(ag,4), "drift", np.round(ag-pre_ag,4), "left", sn.steps_left, "term", sn.terminated)
+# retreat psm1 along -x and lift psm2 together
+tgt0 = np.array(s0.tip_pos, dtype=float) + np.array([-0.10, 0.0, 0.0])
+tgt1 = np.array(s1.tip_pos, dtype=float) + np.array([0.0, 0.0, 0.10])
+r = robo.move_to_both(list(tgt0), +1.0, list(tgt1), -1.0, step_clip=0.5*u, max_steps=10)
+print("RET+LIFT: A0", r.first.reached, r.first.steps_used, np.round(r.first.final_xyz,4), "| A1", r.second.reached, r.second.steps_used, np.round(r.second.final_xyz,4))
+s0 = robo.state(0); s1 = robo.state(1); sn = robo.state()
+print("  holding1", s1.holding, "holding0", s0.holding, "tip1", np.round(s1.tip_pos,4))
+print("  ag", np.round(sn.achieved_goal,4), "gd", round(sn.goal_dist,4), "left", sn.steps_left, "term", sn.terminated, "trunc", sn.truncated)

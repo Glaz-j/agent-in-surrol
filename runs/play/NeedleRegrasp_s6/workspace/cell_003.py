@@ -1,0 +1,17 @@
+u = 0.01*robo.world_scale
+a1 = robo.state(1)
+g = tuple(a1.grasp_point); pitch_now = a1.tip_euler[1]
+print('grasp target', tuple(round(v,4) for v in g), 'pitch', round(pitch_now,4))
+r1 = robo.move_to([g[0], g[1], 3.7160], gripper=1.0, arm=1, target_pitch=pitch_now, step_clip=0.4*u, max_steps=6)
+print('lateral reached', r1.reached, 'dist', round(r1.final_dist,4), 'steps', r1.steps_used, 'final', tuple(round(v,4) for v in r1.final_xyz), 'ang_ok', r1.angle_reached, round(r1.final_angle,4))
+g2 = tuple(robo.state(1).grasp_point)
+print('grasp now', tuple(round(v,4) for v in g2))
+r2 = robo.move_to([g2[0], g2[1], g2[2]], gripper=1.0, arm=1, target_pitch=pitch_now, step_clip=0.4*u, max_steps=8)
+print('descend reached', r2.reached, 'dist', round(r2.final_dist,4), 'steps', r2.steps_used, 'final', tuple(round(v,4) for v in r2.final_xyz))
+gr = robo.set_gripper(True, arm=1, steps=4)
+print('grip', gr)
+a0 = robo.state(0); a1 = robo.state(1)
+print('A0 jaw', round(a0.jaw_opening,3), 'hold', a0.holding, 'tip', tuple(round(v,4) for v in a0.tip_pos))
+print('A1 jaw', round(a1.jaw_opening,3), 'hold', a1.holding, 'tip', tuple(round(v,4) for v in a1.tip_pos))
+print('A1 grasp', tuple(round(v,4) for v in a1.grasp_point), 'ach', tuple(round(v,4) for v in a1.achieved_goal))
+print('dist', round(a1.goal_dist,5), 'left', a1.steps_left, 'done', robo.done)

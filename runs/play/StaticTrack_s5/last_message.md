@@ -1,0 +1,1 @@
+Task complete. The target cube's centroid was 40.35 px off-centre at step 0; a single closed-loop `track()` call centered it to 0.084 px in 8 simulator steps (well under the 1.28 px success radius), and the benchmark's success predicate fired (`terminated=True`).

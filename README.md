@@ -7,7 +7,8 @@
 > 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个
 > + ECM 跟踪两个）。每个任务都有"官方 oracle 上限 + 手工专家策略"两条基线，
 > 专家策略在全部 10 个任务上达到或超过同 seed 区间的 oracle，双臂、ECM 与跟踪
-> 六个任务是明显超过。见 [docs/roadmap.md](docs/roadmap.md)。
+> 六个任务是明显超过。零样本 LLM 在 10 个任务 × 10 seeds 上做到 **84/100**，
+> 其中 8 个任务 79/80、双臂 5/20。见 [docs/roadmap.md](docs/roadmap.md)。
 
 ---
 
@@ -45,7 +46,8 @@ SurRoL 正好是这套前提的压力测试场：
 | LLM 单发，修复 yaw 伺服后 | ✅ | **29/30**（10/10 · 9/10 · 10/10）—— `runs/stage1b` |
 | 覆盖 SurRoL 全部 10 个任务 | ✅ | **10/10** |
 | 标准 PyRUA-Lean 接入（`--robot surrol` / `--robot surrol_ecm`） | ✅ | `selftest_plugin` 3/3；`play.py` 真实 LLM 跑局见下一行 |
-| 标准 agent loop：10 个任务 × 1 局真实 LLM | ⚠️ | **一次通过 8/10**（单臂 4/4 · ECM 4/4 · 双臂 0/2）；NeedleRegrasp 1200 s 重跑通过 → 9/10。见 [docs/play-runs.md](docs/play-runs.md) |
+| 标准 agent loop：10 个任务 × 10 seeds = 100 局 | ⚠️ | **84/100**（单臂 39/40 · ECM 运动 20/20 · ECM 跟踪 20/20 · **双臂 5/20**）。见 [docs/play-runs.md](docs/play-runs.md) |
+| 与 SurRoL 其它方法的分层对照 | ✅ | 随机 / SAC+HER / BC / oracle / 专家 / LLM 六层，每个格子带分母。见 [docs/surrol-baselines.md](docs/surrol-baselines.md) |
 
 两次 LLM 运行都完整保留在仓库里，用来对照"改了什么、涨了多少"：
 
@@ -96,7 +98,7 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 ├── runs/
 │   ├── stage1/                # 30 个 cell，修复前（22/30）
 │   ├── stage1b/               # 30 个 cell，修复后（29/30）
-│   └── play/                  # 标准 agent loop：10 个任务 × 1 局（11 局含重跑）
+│   └── play/                  # 标准 agent loop：10 个任务 × 10 seeds = 100 局
 └── results/                   # Stage 0 的 RL / BC 评估数据
 ```
 
@@ -167,7 +169,8 @@ envs/surrol-py311/bin/python -m pyrualean.play --robot surrol_ecm --arm cells \
 |---|---|
 | [docs/roadmap.md](docs/roadmap.md) | Stage 2 的五个步骤与验收标准 |
 | [docs/gap-analysis.md](docs/gap-analysis.md) | 10 个任务的动作接口盘点 + 距离标准 PyRUA-Lean 的差距 |
-| [docs/play-runs.md](docs/play-runs.md) | 10 个任务 × 1 局真实 LLM 的标准 loop 跑局与失败分析 |
+| [docs/play-runs.md](docs/play-runs.md) | 10 个任务 × 10 seeds（100 局）的标准 loop 跑局、失败模式与统计口径 |
+| [docs/surrol-baselines.md](docs/surrol-baselines.md) | 分层对照表：随机 / SAC+HER / BC / 官方 oracle / 手工专家 / LLM，每格带分母 |
 | [docs/stage1-feasibility.md](docs/stage1-feasibility.md) | Stage 1 可行性报告 |
 | [docs/stage0-surrol-cpu.md](docs/stage0-surrol-cpu.md) | 无 GPU 环境下的 SurRoL 复现（Stage 0） |
 | [docs/stage0-summary.md](docs/stage0-summary.md) | Stage 0 完整数据 |

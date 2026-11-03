@@ -1,0 +1,1 @@
+Done. The ECMReach task was completed on the first motion attempt: the endoscope tip moved from `[0.4994, 0.0000, 0.7002]` to within 2.7 mm of the goal `[0.53734, 0.04685, 0.68692]`, well inside the 5 mm success radius, in 5 of 50 allowed steps. The simulator's success predicate fired (`terminated=True`).

@@ -1,0 +1,12 @@
+s0 = robo.state()
+print('task:', robo.task, 'n_arms:', robo.n_arms)
+print('ws:', s0.world_scale, 'step:', s0.step, 'left:', s0.steps_left)
+print('tip:', s0.tip_pos, 'euler:', s0.tip_euler, 'jaw:', s0.jaw_opening)
+print('object:', s0.object_pos, 'obj_yaw:', s0.object_yaw)
+print('grasp:', s0.grasp_point)
+print('achieved:', s0.achieved_goal, 'desired:', s0.desired_goal)
+print('place:', s0.place_point, 'goal_dist:', s0.goal_dist, 'holding:', s0.holding)
+if robo.n_arms > 1:
+    s1 = robo.state(arm=1)
+    print('--- arm1 ---')
+    print('tip:', s1.tip_pos, 'yaw:', s1.object_yaw, 'grasp:', s1.grasp_point, 'holding:', s1.holding)

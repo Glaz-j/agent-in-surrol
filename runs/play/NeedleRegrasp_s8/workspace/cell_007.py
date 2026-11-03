@@ -1,0 +1,17 @@
+u = 0.01*robo.world_scale
+s0=robo.state(0); s1=robo.state(1)
+g = s1.grasp_point
+print("grasp1", g, "tip1", s1.tip_pos, "step", s0.step, "left", s0.steps_left)
+a = robo.move_to([g[0], g[1], g[2]+0.008], 1.0, arm=1, step_clip=1.0*u, max_steps=5)
+print("hover", a.reached, round(a.final_dist,4), a.steps_used)
+b = robo.move_to([g[0], g[1], g[2]], 1.0, arm=1, step_clip=0.3*u, max_steps=4)
+print("desc", b.reached, round(b.final_dist,4), b.steps_used)
+c = robo.set_gripper(True, arm=1, steps=3)
+print("close", round(c.jaw_opening_start,3), "->", round(c.jaw_opening_final,3), "blocked", c.jaws_blocked, "constraint", c.grasp_constraint)
+s = robo.state(1); print("holding1", s.holding, "jaw", round(s.jaw_opening,3))
+d = robo.move_to([g[0], g[1], g[2]+0.10], -1.0, arm=1, step_clip=0.8*u, max_steps=3)
+print("lift", d.reached, d.steps_used)
+s = robo.state(1); s0b=robo.state(0)
+print("holding1 after lift", s.holding, "tip1", tuple(round(v,4) for v in s.tip_pos))
+print("ach", tuple(round(v,4) for v in s0b.achieved_goal), "objz", round(s0b.object_pos[2],4))
+print("step", s0b.step, "left", s0b.steps_left)

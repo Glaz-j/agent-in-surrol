@@ -1,17 +1,19 @@
-u = 0.01 * robo.world_scale
-s0 = robo.state(0); s1 = robo.state(1)
-print("start: tip1", np.round(s1.tip_pos,4), "euler1", np.round(s1.tip_euler,4), "jaw1", round(s1.jaw_opening,4), "ach", np.round(s1.achieved_goal,4), "step", s1.step, "left", s1.steps_left)
-cur = np.array(s1.tip_pos, dtype=float)
-up = np.array([cur[0], cur[1], min(cur[2] + 0.07, 3.720)])
-r1 = robo.move_to(list(up), +1.0, arm=1, step_clip=0.8*u, max_steps=5)
-print("retract ->", np.round(up,4), "reached", r1.reached, "dist", round(r1.final_dist,4), "steps", r1.steps_used, "final", np.round(r1.final_xyz,4))
-s0 = robo.state(0); s1 = robo.state(1)
-print("after retract: tip1", np.round(s1.tip_pos,4), "jaw1", round(s1.jaw_opening,4), "ach", np.round(s1.achieved_goal,4), "holding0", s0.holding, "step", s1.step)
-g1 = np.array(s1.grasp_point, dtype=float)
-hover = np.array([g1[0], g1[1], min(g1[2] + 0.05, 3.722)])
-print("grasp1 new", np.round(g1,4), "hover", np.round(hover,4))
-r2 = robo.move_to(list(hover), +1.0, arm=1, target_pitch=-0.5467, step_clip=0.5*u, max_steps=12)
-print("rotate+hover: reached", r2.reached, "dist", round(r2.final_dist,4), "steps", r2.steps_used, "final", np.round(r2.final_xyz,4))
-print("  rot: final_angle", round(r2.final_angle,4), "angle_err", round(r2.angle_error,4), "angle_reached", r2.angle_reached, "kind", r2.rot_kind)
+u = 0.01*robo.world_scale
 s1 = robo.state(1)
-print("after rotate: tip1", np.round(s1.tip_pos,4), "euler1", np.round(s1.tip_euler,4), "jaw", round(s1.jaw_opening,4), "step", s1.step, "left", s1.steps_left, "term", s1.terminated)
+gp = s1.grasp_point
+print('grasp_point(1)=', gp, ' tip1=', s1.tip_pos, ' pitch1=', s1.tip_euler[1])
+tx, ty, tz = gp[0] + 0.004, gp[1], gp[2]
+print('target grasp xyz =', (tx, ty, tz))
+r1 = robo.move_to([tx, ty, tz+0.03], +1.0, arm=1, target_pitch=-0.5236,
+                  step_clip=0.6*u, max_steps=5, tol=0.002)
+print('approach:', r1)
+r2 = robo.move_to([tx, ty, tz], +1.0, arm=1, target_pitch=-0.5236,
+                  step_clip=0.3*u, max_steps=4, tol=0.002)
+print('descend:', r2)
+g = robo.set_gripper(True, arm=1, steps=4)
+print('close:', g)
+for a in (0,1):
+    s = robo.state(a)
+    print(a, 'tip', s.tip_pos, 'euler', s.tip_euler, 'jaw', s.jaw_opening, 'holding', s.holding,
+          'ach', s.achieved_goal, 'dist', s.goal_dist, 'left', s.steps_left)
+print('done', robo.done)

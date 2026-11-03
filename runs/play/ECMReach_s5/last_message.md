@@ -1,0 +1,1 @@
+Task complete. The endoscope tip reached the goal `[0.472199, 0.037073, 0.620672]` in 10 steps with a final residual of 0.0006 world units — well inside the 0.005 success radius — and the simulator's success predicate fired (`terminated=True`).

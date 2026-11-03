@@ -110,13 +110,19 @@ Three failure modes, all measured:
   grasp.
 * **Closing while still descending from far above** also works, but only if the
   last approach leg is short. Use the hover-then-slow-descent above.
+* **A held object's `grasp_point` rises with it.** It tracks the object's link 1,
+  not the table, so re-reading `state()` after the lift gives you a z that is
+  already `3.5*u` higher. Adding `3.5*u` to *that* overshoots: on PegTransfer it
+  produced z = 3.888 against a reachable ceiling of about 3.725, and the arm
+  stalled at the limit for the remaining 21 steps (seed 4, the one failure in
+  10). **Read `grasp_point` once, before the grasp, and carry that number.**
 
 ## 4. Transport
 
 Lift straight up first, translate at that height, then descend vertically:
 
 ```python
-high = g[2] + 3.5*u
+high = g[2] + 3.5*u          # g is the PRE-grasp reading; do not re-read
 robo.move_to([g[0], g[1], high], gripper=-1.0)                 # lift
 dx, dy, dz = robo.state().place_point or robo.state().desired_goal
 robo.move_to([dx, dy, high], gripper=-1.0, step_clip=0.8*u)     # translate high

@@ -1,27 +1,17 @@
-u = 0.01 * robo.world_scale
-s1 = robo.state(1)
-g1 = np.array(s1.grasp_point, dtype=float)
-print("descend to", np.round(g1,4), "from", np.round(s1.tip_pos,4), "dist", round(float(np.linalg.norm(g1-np.array(s1.tip_pos))),4))
-r = robo.move_to(list(g1), +1.0, arm=1, step_clip=0.3*u, max_steps=8)
-print("descend: reached", r.reached, "dist", round(r.final_dist,4), "steps", r.steps_used, "final", np.round(r.final_xyz,4))
-s1 = robo.state(1)
-print("pre-close: tip1", np.round(s1.tip_pos,4), "jaw", round(s1.jaw_opening,4), "ach", np.round(s1.achieved_goal,4), "step", s1.step)
-gr = robo.set_gripper(True, arm=1, steps=3)
-print("close1: jaw_start", round(gr.jaw_opening_start,4), "jaw_final", round(gr.jaw_opening_final,4), "blocked", gr.jaws_blocked, "constraint", gr.grasp_constraint, "steps", gr.steps_used)
-s1 = robo.state(1)
-print("after close: tip1", np.round(s1.tip_pos,4), "jaw", round(s1.jaw_opening,4), "holding1", s1.holding, "ach", np.round(s1.achieved_goal,4), "step", s1.step, "left", s1.steps_left)
-
-if gr.jaw_opening_final > 0.08:
-    s0 = robo.state(0)
-    tgt0 = np.array(s0.tip_pos, dtype=float) + np.array([-0.09, 0.0, 0.0])
-    print("psm1 release+retreat to", np.round(tgt0,4))
-    r0 = robo.move_to(list(tgt0), +1.0, arm=0, step_clip=0.8*u, max_steps=10)
-    print("retreat: reached", r0.reached, "dist", round(r0.final_dist,4), "steps", r0.steps_used, "final", np.round(r0.final_xyz,4))
-    s0 = robo.state(0); s1 = robo.state(1)
-    print("post-handoff: tip0", np.round(s0.tip_pos,4), "holding0", s0.holding, "jaw0", round(s0.jaw_opening,4))
-    print("post-handoff: tip1", np.round(s1.tip_pos,4), "holding1", s1.holding, "jaw1", round(s1.jaw_opening,4))
-    print("ach", np.round(s1.achieved_goal,4), "goal_dist", round(s1.goal_dist,4), "step", s1.step, "left", s1.steps_left)
-    print("grasp1", np.round(s1.grasp_point,4), "place1", np.round(s1.place_point,4))
-    print("term", s1.terminated, "trunc", s1.truncated)
-else:
-    print("CLOSE LOOKS BAD - not releasing arm0")
+u = 0.01*robo.world_scale  # 0.05
+s0 = robo.state(0); s1 = robo.state(1)
+pp = list(s0.place_point)
+print('place_point', pp, 'u', u)
+r = robo.move_to_both(pp, -1.0, [2.926, -0.12, 3.70], +1.0,
+                      step_clip=1.0*u, max_steps=9, tol=0.002)
+print('arm0:', r.first)
+print('arm1:', r.second)
+def dump(a):
+    s = robo.state(a)
+    print(f"--- arm {a} --- step {s.step} left {s.steps_left}")
+    for f in ['tip_pos','tip_euler','jaw_opening','object_pos','object_yaw','grasp_point',
+              'achieved_goal','desired_goal','goal_dist','holding','success','terminated','truncated','place_point']:
+        print(f"  {f}: {getattr(s,f)}")
+    return s
+a0 = dump(0); a1 = dump(1)
+print('done', robo.done)

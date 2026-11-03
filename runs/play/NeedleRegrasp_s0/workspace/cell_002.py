@@ -1,17 +1,20 @@
-u = 0.01 * robo.world_scale
-s0 = robo.state(0); s1 = robo.state(1)
-g0 = np.array(s0.grasp_point, dtype=float)
-g1 = np.array(s1.grasp_point, dtype=float)
-hover1 = g1 + np.array([0.0, 0.0, 0.040])
-print("g0", np.round(g0,4), "g1", np.round(g1,4), "hover1", np.round(hover1,4))
-r = robo.move_to_both(list(g0), -1.0, list(hover1), +1.0, step_clip=0.5*u, max_steps=20)
-print("arm0: reached", r.first.reached, "dist", round(r.first.final_dist,4), "steps", r.first.steps_used, "final", np.round(r.first.final_xyz,4))
-print("arm1: reached", r.second.reached, "dist", round(r.second.final_dist,4), "steps", r.second.steps_used, "final", np.round(r.second.final_xyz,4))
-s0 = robo.state(0); s1 = robo.state(1)
-print("after: step", s0.step, "left", s0.steps_left)
-print("tip0", np.round(s0.tip_pos,4), "holding0", s0.holding, "jaw0", round(s0.jaw_opening,4))
-print("tip1", np.round(s1.tip_pos,4), "holding1", s1.holding, "jaw1", round(s1.jaw_opening,4))
-print("ach", np.round(s0.achieved_goal,4), "goal_dist", round(s0.goal_dist,4))
-print("grasp0 now", np.round(s0.grasp_point,4), "grasp1 now", np.round(s1.grasp_point,4))
-print("place1 now", np.round(s1.place_point,4))
-print("term", s0.terminated, "trunc", s0.truncated)
+import traceback
+for name in ['STATE_TOOL','VLA_PRIMITIVES','SUMMARY_KEYS','NAME','WORLD_MAP_ARTIFACTS','IMAGE_ARTIFACTS',
+             'RESULT_TYPES','CAMERAS','STATEFUL_TOOLS','ABSENT_MEMBERS','VLA_REFERENCE_EDITS','SHOW_RESOLUTION']:
+    try:
+        v = getattr(robo, name, '<missing>')
+        print(name, '::', type(v).__name__, '::', repr(v)[:500])
+    except Exception as e:
+        print(name, 'ERR', repr(e))
+try:
+    print('world_map attr:', type(robo.world_map).__name__, repr(robo.world_map)[:1500])
+except Exception as e:
+    print('world_map ERR', repr(e))
+print('privates:', [a for a in dir(robo) if a.startswith('_') and not a.startswith('__')])
+for cand in ['_env','env','_robot','robot','_sim','sim','_task','task_env','_task_env']:
+    try:
+        v = getattr(robo, cand, '<missing>')
+        print('cand', cand, type(v).__name__, repr(v)[:200])
+    except Exception as e:
+        print('cand', cand, 'ERR', repr(e))
+print('state dir:', [a for a in dir(robo.state(0)) if not a.startswith('__')])

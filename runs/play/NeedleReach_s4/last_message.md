@@ -1,0 +1,1 @@
+Task complete. NeedleReach was a pure reaching task (`grasp_point = None`), so a single closed-loop `move_to` to `desired_goal` at maximum free-space speed reached the goal in 6 simulator steps with a final distance of 0.0044 world units — inside the 5 mm success threshold. The simulator's success predicate fired with 44 of 50 steps remaining.

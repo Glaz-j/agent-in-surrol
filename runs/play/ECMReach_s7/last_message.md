@@ -1,0 +1,1 @@
+Task complete. The ECMReach goal was reached in a single `move_to` call — the endoscope tip traveled from [0.4994, 0.0000, 0.7002] to within 0.66 mm of the target [0.4576, 0.0280, 0.6438] in 8 simulator steps, and the success predicate fired (`terminated=True`).

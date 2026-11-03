@@ -1,0 +1,793 @@
+# How you control the robot
+
+You control a dVRK endoscope (ECM) with a camera instead of jaws, inside the SurRoL surgical-robot simulator through ONE tool,
+`python(code)`.  Each call executes your code in a persistent Python session
+(like a notebook): `robo` (a `EcmRobot` bound to the live simulator), `np`, `math`, `time`,
+`log(value)` and `display(image)` are predefined, and every variable,
+function or import you create stays
+available in later calls: helpers you define once can be called directly in
+any later call, without re-defining or re-importing them.  The tool returns stdout, stderr, the exception if any, the value of a trailing expression, the ledger of primitive calls made during the call and the robot state.
+Whenever the robot moved during the call, the current image of `endoscope` is attached as well.  Write short cells when you need to look before deciding, and loops when you do not.
+The session is sandboxed: you may import `numpy`, `math`, `time`, `json`,
+`re`, `PIL` and other pure-computation modules, but not `os`, `sys`,
+`subprocess`, `pathlib` or networking, and `open` only works inside your
+workspace; code that reaches for Python internals (`__globals__`,
+`__subclasses__`, ...) is refused.
+
+# How the episode is scored
+
+- Success = the benchmark's own task predicate fires (`terminated`) at any
+  moment.  The simulator checks it, not you; motion results carry a
+  `terminated` field and `robo.done` reports it.
+- The number of `python` calls in an episode is limited (every call counts,
+  including calls that only look, print or display); the episode also ends
+  after 500 simulator steps.  Reaching either limit counts as a
+  failure, so make every call do purposeful work and verify results in code.
+- Once the task terminates, motion calls raise `EpisodeFinished`: call
+  `finish(status="success", ...)` and stop.  If you cannot make progress, call
+  `finish` with `failure` or `stuck`.
+
+Your working directory is a scratch workspace: you may keep notes or helper
+files there.  Do not read files outside it and do not use the shell to reach
+the simulator; every action goes through `python`.
+
+# API reference (the `robo` object)
+
+class EcmRobot
+    A dVRK endoscope (ECM) in the SurRoL simulator.
+
+    The endoscope has NO jaws and NO image you can look at: every geometric
+    fact is a number in ``state()``.  It has four joints; what you can command
+    depends on the task, and ``state().mode`` says which:
+
+    * ``mode="move"`` (``ECMReach``): ``move_to`` drives the end effector to a
+      world position.  The task tracks that same point.
+    * ``mode="roll"`` (``MisOrient``): only the roll joint can move, so
+      ``roll_to`` / ``roll_by`` turn the endoscope and the task tracks
+      ``state().misorientation``, the in-plane rotation of the view.  Rolling
+      by +d degrees changes the misorientation by about -d degrees, but the
+      offset between the two is unknown, so one probe plus one interpolated
+      target is the reliable recipe - see ``roll_by``.
+    * ``mode="track"`` (``StaticTrack``, ``ActiveTrack``): the arm is driven by
+      camera velocity, and the task scores the TARGET CUBE'S PIXEL CENTROID.
+      There the camera is your only sense: ``look()`` returns the centroid in
+      normalised image coordinates (free - no simulator step), ``image()``
+      returns the pixels, and ``track`` closes the loop until the target sits
+      at the image centre.  On ``StaticTrack`` the target is still; on
+      ``ActiveTrack`` it moves the whole 500-step episode, and losing it ends
+      the run.
+
+    Positions are WORLD UNITS.  The ECM's ``SCALING`` is 1, so they happen to
+    be metres; read ``state().world_scale`` instead of assuming.  One action
+    step moves the end effector at most ``0.01 * world_scale`` world units and
+    rolls at most 3 degrees.  The episode ends when the simulator's success
+    predicate fires (``terminated``) or the step budget runs out
+    (``truncated``).
+
+Methods and attributes of `robo`:
+
+robo.task -> str  (read-only attribute)
+    The task instruction given by the simulator (authoritative).
+
+robo.done -> bool  (read-only attribute)
+    True once the benchmark's success predicate has fired (sticky).
+
+robo.state(step: int = -1) -> EcmState
+    Read the endoscope state at ``step`` (``-1`` = latest).
+
+    Cheap and always allowed, even after the episode has ended.
+
+robo.image(
+    camera: str = 'endoscope',
+    *,
+    resolution: str = 'high',
+    step: int = -1,
+) -> Any
+    Load the current endoscope frame as a uint8 array (256, 256, 3), RGB.
+
+    Args:
+        camera: ``"endoscope"``, the only camera.
+        resolution: ``"high"`` for the RGB image, ``"mask"`` for the
+            segmentation image (every visible object in its own flat
+            colour - handy when the target and the scenery look alike).
+        step: only ``-1`` (latest) is kept; earlier frames are not stored.
+
+robo.show(camera: str) -> None
+    Attach the current image of ``camera`` to the feedback of this turn.
+
+    Images are not returned automatically: call ``show(<camera>)`` when
+    *you* (the author) need to look at the scene before writing the next
+    turn.  Costs tokens: look only when a decision depends on it.
+
+robo.artifact(name: str, *, step: int = -1) -> bytes
+    Return the raw bytes of a recorded artifact by name (advanced).
+
+robo.world_scale -> float  (read-only attribute)
+    How many world units make one metre (the ECM's ``SCALING``).
+
+robo.mode -> str  (read-only attribute)
+    ``"move"`` (``move_to``), ``"roll"`` (``roll_to``) or ``"track"`` (``cvc`` / ``track``).
+
+robo.move_to(
+    xyz: list[float],
+    *,
+    tol: float | None = None,
+    step_clip: float | None = None,
+    max_steps: int = 40,
+) -> EcmMove
+    Servo the endoscope end effector to a world position.
+
+    Only available on the ``mode="move"`` task (``ECMReach``).
+
+    A proportional servo: each simulator step moves the end effector by at
+    most ``step_clip`` toward ``xyz`` and stops inside ``tol``.  It is
+    closed-loop on the measured position, so it converges even though the
+    arm lags; no need to split long moves by hand.
+
+    The endoscope pivots about a fixed remote centre, so the path between
+    two points is an ARC, not a straight line - but that is the controller's
+    problem, not yours: just name the target.
+
+    Args:
+        xyz: target [x, y, z] in WORLD UNITS, same frame as
+            ``state().eef_pos`` and ``state().desired_goal``.  On
+            ``ECMReach`` the answer is usually just ``state().desired_goal``.
+            Targets outside the reachable cone stall; they do not drift.
+        tol: stop when within this distance (world units).  Default is
+            a fifth of ``state().success_radius`` (1 mm), which leaves
+            margin for the arm to settle.
+        step_clip: per-step travel cap (world units), in
+            ``(0, 0.01 * world_scale]``.  Default ``0.4 * 0.01 * world_scale``:
+            the official scripted expert's pace.  There is nothing to drop
+            here, so raising it to the single-step limit just saves steps.
+        max_steps: simulator step budget for this call.
+    Returns:
+        EcmMove; check ``reached`` - a stalled servo returns normally.
+
+robo.roll_to(deg: float, *, tol_deg: float | None = None, max_steps: int = 40) -> Roll
+    Servo the roll joint to an ABSOLUTE angle in degrees.
+
+    Only available on the ``mode="roll"`` task (``MisOrient``).
+
+    How to use it: ``state().misorientation`` is the quantity the task
+    scores, not the roll angle, and the two differ by an unknown constant.
+    Measure it, turn a known amount, measure again (that is
+    ``roll_by``), then aim at the roll angle that interpolates
+    ``misorientation == 0``.  One probe is enough: the relation is linear
+    with slope about -1 and does not change during the episode.
+
+    The joint stops at +-90 degrees, so the target is clipped to +-85.
+
+    Args:
+        deg: target roll joint angle, degrees.
+        tol_deg: stop when within this many degrees of the target.  Default
+            0.1 degree - far below the task's own tolerance (0.57 degree),
+            so the servo, not this, decides when you are done.
+        max_steps: simulator step budget for this call.
+    Returns:
+        Roll; check ``reached`` and ``misorientation_after``.
+
+robo.roll_by(deg: float, *, tol_deg: float | None = None, max_steps: int = 40) -> Roll
+    Turn the roll joint by a RELATIVE angle in degrees.
+
+    Only available on the ``mode="roll"`` task (``MisOrient``).
+
+    This is the calibration primitive: ``roll_by(6.0)`` then compare
+    ``Roll.misorientation_before`` with ``misorientation_after`` to learn
+    how roll moves the score, and solve for the roll angle that zeroes it.
+    A positive roll change lowers ``misorientation`` by about the same
+    amount (slope -1).
+
+    Args:
+        deg: relative roll change, degrees.  Negative turns the other way.
+        tol_deg: stop when within this many degrees of the goal angle.
+        max_steps: simulator step budget for this call.
+    Returns:
+        Roll; ``misorientation_before`` / ``_after`` bracket the probe.
+
+robo.look() -> View
+    Read what the endoscope sees: where the target is, in px and NDC.
+
+    Only available on the tracking tasks (``state().mode == "track"``).
+
+    This costs NO simulator step: those tasks render the camera on every
+    step anyway, and the frame is cached.  Call it as often as you like.
+
+    The number that decides the task is ``target_ndc``: the tracked
+    target's centroid in normalised image coordinates - ``(0, 0)`` is the
+    centre of the frame, ``(+-1, +-1)`` the corners, one unit = 128 px.
+    ``StaticTrack`` succeeds once ``|target_ndc| < 0.01`` (1.28 px), i.e.
+    the target has to sit within about a pixel of the centre; read the
+    numbers, do not eyeball the picture.  When the target has left the
+    frame ``in_view`` is False and the numbers come from projecting its
+    world position instead, so they can exceed 1 - that is the direction to
+    turn, not an error.
+
+robo.cvc(
+    pan: float = 0.0,
+    tilt: float = 0.0,
+    dolly: float = 0.0,
+    *,
+    steps: int = 1,
+) -> Cvc
+    Send a raw camera-velocity command - the tracking tasks' native action.
+
+    Only available on the tracking tasks (``state().mode == "track"``).
+
+    ``pan`` sweeps the view sideways, ``tilt`` up and down, ``dolly``
+    pushes the camera in and out (that one scales the picture about its
+    centre and barely moves a centroid).  Each is in ``[-1, 1]`` and one
+    unit shifts the centroid by about 0.045 NDC = 5.8 px - which is also
+    the per-step maximum, so a target further away than that cannot be
+    caught in one step.
+
+    Most programs want ``track`` instead; reach for ``cvc`` when you want
+    to measure the response yourself (compare ``error_px_before`` with
+    ``error_px_after``) or to move the camera with no target in view.
+
+    Args:
+        pan / tilt / dolly: command components, each in ``[-1, 1]``.
+        steps: repeat the same command this many simulator steps.
+    Returns:
+        Cvc; ``lost`` means the target left the frame and the run is over.
+
+robo.track(
+    *,
+    steps: int = 200,
+    tol_px: float = 1.0,
+    target_ndc: list[float] | None = None,
+) -> Track
+    Servo the camera so the target's centroid sits at an image point.
+
+    Only available on the tracking tasks (``state().mode == "track"``).
+
+    A closed loop, one simulator step per iteration: measure the centroid
+    with ``look``, command ``cvc`` toward the target point, repeat.  It
+    re-measures every step, so the fixed gain inside is enough even though
+    the gain varies by about 10% with depth and off-axis angle.
+
+    Two terms: a proportional term ``damp * err / 0.045`` and, for moving
+    targets, a velocity feedforward that estimates the target's own image
+    velocity from the residual of the last step and cancels it.  On a still
+    target the residual is ~0, so it costs ``StaticTrack`` nothing.
+
+    Use it for BOTH tracking tasks:
+
+    * ``StaticTrack`` (target still): call ``track(steps=state().steps_left)``
+      once.  It stops as soon as the episode succeeds, typically 15-25
+      steps, and returns ``success=True``.
+    * ``ActiveTrack`` (target moving, 500 steps): call
+      ``track(steps=state().steps_left)`` once as well.  It does NOT stop
+      early - the target never stops - and returns when the budget runs out
+      with ``lost=False``.  ``lost=True`` means the target left the frame
+      and the run is over.
+
+    Do not script the loop yourself with ``cvc`` unless you want to study
+    the response; the per-step gain is small (5.8 px) and a hand-written
+    loop is just this one with worse bookkeeping.
+
+    Args:
+        steps: simulator step budget.  ``state().steps_left`` runs the rest
+            of the episode.
+        tol_px: image distance that counts as "centred", pixels.  Default
+            1 px, tighter than ``StaticTrack``'s 1.28 px success radius.
+        target_ndc: image point to hold, default ``[0, 0]`` (the frame
+            centre).  Anything else parks the target off-centre.
+    Returns:
+        Track with ``ok``, ``success``, ``lost``, ``steps_used`` and the
+        error statistics in pixels.
+
+Result types (frozen dataclasses; access fields as attributes):
+
+class EcmState(
+    step: int,
+    steps_left: int,
+    eef_pos: tuple[float, float, float],
+    misorientation: float | None,
+    roll_deg: float,
+    achieved_goal: tuple[float, ...],
+    desired_goal: tuple[float, ...],
+    goal_dist: float,
+    success_radius: float,
+    success: bool,
+    terminated: bool,
+    truncated: bool,
+    mode: str,
+    world_scale: float,
+    in_view: bool | None,
+    target_ndc: tuple[float, float] | None,
+    image_err_px: float | None,
+    wz: float | None,
+    lost: bool,
+)
+    Proprioceptive snapshot of the endoscope at the latest step.
+
+    step: simulator steps consumed in this episode so far (0 = untouched scene).
+    steps_left: steps remaining before the episode is truncated.
+    eef_pos: [x, y, z] of the endoscope's end effector in WORLD UNITS.  This
+        is the point ``move_to`` servos, and on ``ECMReach`` it is also the
+        point the task tracks.
+    misorientation: signed in-plane rotation of the endoscope image against the
+        target view, RADIANS.  Only ``MisOrient`` reports it (``None`` on
+        ``ECMReach``).  The task succeeds once ``|misorientation|`` drops below
+        ``success_radius``.  Sign convention: rolling the joint by +d degrees
+        changes it by about -d degrees, so to zero it you roll by
+        ``+misorientation`` (in degrees).
+    roll_deg: the roll joint angle, DEGREES.  This is the only joint
+        ``roll_to`` / ``roll_by`` move, and the only one that changes
+        ``misorientation``.  Joint limits are +-90 degrees.
+    achieved_goal: the task's own tracked quantity, as a tuple.  ``ECMReach``
+        reports the eef position (3 numbers); ``MisOrient`` reports the
+        misorientation (1 number, radians).
+    desired_goal: where ``achieved_goal`` has to end up.
+    goal_dist: ``|achieved_goal - desired_goal|``.  Success fires when it drops
+        below ``success_radius``.
+    success_radius: the task's distance threshold.  ``ECMReach`` 0.005 world
+        units, ``MisOrient`` 0.01 rad.  Aim comfortably inside it: the servo's
+        ``tol`` should be a fraction of this.
+    success: the simulator's own success predicate has fired (sticky).
+    terminated: alias of ``success`` (the episode is over when it is True).
+    truncated: the step budget is exhausted (the episode is over).
+    mode: ``"move"`` when the task is driven by ``move_to`` (``ECMReach``),
+        ``"roll"`` when it is driven by ``roll_to`` (``MisOrient``), ``"track"``
+        when it is driven by ``cvc`` / ``track`` (``StaticTrack``,
+        ``ActiveTrack``).  Calling a primitive the mode does not own is an
+        error, not a no-op - check ``mode`` before you plan.
+    world_scale: how many world units make one metre (ECM's ``SCALING``).
+    in_view / target_ndc / image_err_px / wz: the camera view, only on the
+        ``mode="track"`` tasks (``None`` elsewhere).  ``target_ndc`` is the
+        tracked target's centroid in normalised image coordinates, ``(0,0)``
+        being the image centre; ``image_err_px`` is its distance from that
+        centre in pixels.  Exactly the quantity ``track`` drives to zero.
+    lost: the target left the camera frame and the episode ended (``ActiveTrack``
+        only).  That is a failure - the run is over either way.
+
+class EcmMove(
+    target_xyz: tuple[float, float, float],
+    start_xyz: tuple[float, float, float],
+    final_xyz: tuple[float, float, float],
+    final_dist: float,
+    reached: bool,
+    steps_used: int,
+    max_steps: int,
+    terminated: bool,
+    truncated: bool,
+)
+    Outcome of ``move_to`` on the endoscope.
+
+    target_xyz: the commanded target, world units.
+    start_xyz / final_xyz: eef position before / after the servo.
+    final_dist: residual ``|target_xyz - final_xyz|``, world units.
+    reached: ``final_dist <= tol``, OR the task succeeded first.  The
+        success radius (0.005) is wider than the default ``tol`` (0.001), so a
+        winning run normally ends before the servo settles and still reports
+        ``reached=True`` with ``terminated=True``.  False means the servo
+        stalled - the target is outside the RCM workspace or the inverse
+        kinematics gave up there.  Re-plan; the arm does not drift past the
+        limit.
+    steps_used / max_steps: simulator steps consumed / allowed.
+    terminated / truncated: episode flags after the move.
+
+class Roll(
+    target_deg: float,
+    start_deg: float,
+    final_deg: float,
+    error_deg: float,
+    reached: bool,
+    misorientation_before: float | None,
+    misorientation_after: float | None,
+    steps_used: int,
+    max_steps: int,
+    terminated: bool,
+    truncated: bool,
+)
+    Outcome of ``roll_to`` / ``roll_by``.
+
+    target_deg: the commanded roll joint angle, degrees.
+    start_deg / final_deg: roll joint angle before / after the servo.
+    error_deg: residual ``target_deg - final_deg``.
+    reached: ``|error_deg| <= tol_deg``, OR the task succeeded first.  The
+        task's success radius (0.01 rad = 0.57 degree) is wider than the
+        default ``tol_deg`` (0.1 degree), so a winning run normally ends
+        before the joint settles - check ``terminated`` too.
+    misorientation_before / misorientation_after: the task's own signal before
+        and after, radians.  Use the pair to calibrate how roll maps to
+        misorientation (one probe is enough: the slope is about -1).
+    steps_used / max_steps: simulator steps consumed / allowed.
+    terminated / truncated: episode flags after the call.
+
+class View(
+    in_view: bool,
+    target_ndc: tuple[float, float],
+    target_px: tuple[float, float],
+    error_px: float,
+    wz: float,
+    objects: tuple[tuple[int, float, float], ...],
+    step: int,
+    artifact_name: str,
+)
+    What the endoscope camera sees at the latest step.
+
+    The tracking tasks render a 256x256 RGB image and a matching segmentation
+    mask on EVERY simulator step (that is how they compute their own
+    observation), so reading this costs no simulator step.
+
+    in_view: whether the tracked target is inside the frame.  When it is not,
+        the numbers below come from projecting the target's world position
+        through the camera matrices instead of from the mask - still useful,
+        and they may be well outside [-1, 1].
+    target_ndc: [u, v] of the tracked target's pixel centroid in NORMALISED
+        DEVICE COORDINATES: (0, 0) is the image centre and (+-1, +-1) the
+        corners.  One NDC unit = 128 pixels.  THE TRACKING TASKS SCORE EXACTLY
+        THIS POINT: distance from the centre below 0.01 NDC (1.28 px) wins.
+    target_px: the same point as pixel offsets from the centre,
+        [x right, y down].
+    error_px: ``|target_px|``, the distance from the image centre in pixels.
+    wz: the simulator's camera-roll correction term.  ``ActiveTrack`` rewards
+        keeping it near 0; ``StaticTrack`` never looks at it.
+    objects: every object visible in the frame as ``(body_id, u, v)``, largest
+        area first.  ``body_id`` 0 or negative is background and is dropped.
+    step: the recorded step this view belongs to.
+    artifact_name: artifact holding the RGB image, for ``artifact(...)``.
+
+class Cvc(
+    action: tuple[float, float, float],
+    steps_used: int,
+    start_ndc: tuple[float, float],
+    final_ndc: tuple[float, float],
+    error_px_before: float,
+    error_px_after: float,
+    terminated: bool,
+    lost: bool,
+    truncated: bool,
+)
+    Outcome of one raw ``cvc`` command (the tracking task's native action).
+
+    action: the [pan, tilt, dolly] command that was sent, each in [-1, 1].
+    steps_used: simulator steps consumed.
+    start_ndc / final_ndc: target centroid before and after the command.
+    error_px_before / error_px_after: distance from the image centre, pixels.
+        Divide the change by the command to measure the live gain; it is about
+        ``0.045`` NDC per unit on pan and tilt (5.8 px), and much weaker on
+        dolly, which only scales the image about its centre.
+    terminated: the episode ended because the task succeeded.
+    lost: the episode ended because the target left the frame (``ActiveTrack``
+        only) - a failure, not a success.
+    truncated: the step budget ran out.
+
+class Track(
+    ok: bool,
+    steps_used: int,
+    steps_left: int,
+    start_px: float,
+    final_px: float,
+    mean_px: float,
+    worst_px: float,
+    lost: bool,
+    success: bool,
+    terminated: bool,
+    truncated: bool,
+)
+    Outcome of the closed-loop ``track`` servo.
+
+    ok: the target was at some point within ``tol_px`` of the requested image
+        point, or the task reported success.  On a STATIC target this is the
+        thing to check.  On a MOVING target it only means "locked on at least
+        once" - the target never stops, so read ``mean_px`` / ``worst_px``.
+    steps_used / steps_left: simulator steps consumed by this call, and the
+        budget remaining afterwards.  ``steps_used`` is smaller than asked when
+        the episode ended first.
+    start_px / final_px: image error at the ends, pixels.
+    mean_px / worst_px: image error over the whole call, pixels.  This is the
+        tracking quality number - compare it against the official controller,
+        which averages about 11 px on ``ActiveTrack``.
+    lost: the target left the frame and the episode ended (``ActiveTrack``).
+        The task is over and failed; do not plan further motion.
+    success: the task's own success predicate fired (``StaticTrack``).
+    terminated / truncated: episode flags after the call.
+
+Exceptions:
+    ToolError(RuntimeError): a call was rejected or a service failed; catch it if you have a fallback.
+    ValueError: an argument was invalid (e.g. a planar move over 0.30 m) - nothing was executed.
+    EpisodeFinished(BaseException): the episode is over (reason: terminated | truncated | timeout | cancelled); return.
+
+# Operating knowledge: SurRoL ECM (the endoscope arm)
+
+The ECM is **not** a PSM. It is a 4-joint endoscope with a camera on the end:
+no jaws, no `set_gripper`, no `holding`, no object. It is modelled by its own
+class, `EcmRobot`, with its own primitives. `state()` has different fields too.
+
+`state().mode` tells you which half of the API the task uses:
+
+| mode | task | primitive | what the task scores |
+|---|---|---|---|
+| `"move"` | `ECMReach` | `move_to(xyz)` | `achieved_goal` = the end-effector position |
+| `"roll"` | `MisOrient` | `roll_to(deg)` / `roll_by(deg)` | `achieved_goal` = `misorientation`, radians |
+
+Calling the primitive of the other mode is an error, not a silent no-op.
+
+Everything below was measured against the official oracle on the same seeds.
+
+## 1. Units and speed
+
+`SCALING = 1` for every ECM task, so world units *are* metres here (the PSM
+tasks use 5). Read `state().world_scale` rather than assuming.
+
+| channel | full-scale step | note |
+|---|---|---|
+| `move_to` (ECMReach) | `0.01 * world_scale` = 1 cm | realised ≈ 0.87 cm/step |
+| `roll_to` / `roll_by` | 3 degrees | realised ≈ 2.76 deg/step |
+
+`step_clip` on `move_to` is capped at the single-step limit. The official
+oracle only uses 20 % of it, which is why it needs 10–49 steps for a task that
+takes 2–12 at full speed.
+
+## 2. `ECMReach` — one call, then stop
+
+```python
+st = robo.state()
+robo.move_to(list(st.desired_goal), step_clip=0.01 * st.world_scale,
+             tol=0.2 * st.success_radius, max_steps=40)
+```
+
+That is the whole task (measured 40/40, 2–12 steps).
+
+* `state().achieved_goal` **is** the end-effector position and
+  `state().desired_goal` **is** the target, both already in world units. There
+  is nothing to convert and no offset to add — unlike the PSM tasks, where
+  `desired_goal` may be a fixture rather than the object.
+* The success radius is `0.005`. A `tol` of 1 mm leaves margin. Do not chase
+  `reached=True` on a run that ended in success: the episode stops as soon as
+  the success predicate fires, which is 5× looser than `tol`, so a winning run
+  reports `terminated=True` and `reached=True` together.
+* The arm pivots about a fixed remote centre, so the real path between two
+  points is an arc. Ignore that: `move_to` re-solves the inverse kinematics
+  every step, so you name a straight-line target and it works.
+* A target outside the reachable cone is **not** clamped: the servo pushes at
+  its limit for 3 steps, notices the lack of progress, and returns
+  `reached=False`. It does not drift.
+
+## 3. `MisOrient` — calibrate, then extrapolate
+
+Only the roll joint can move, and the joint limits are +-90 degrees.
+
+The trap: the task scores `misorientation` (the in-plane rotation of the view),
+**not** the roll angle. The two differ by a constant that is different on every
+seed, because the other three joints are randomised:
+
+| seed | initial roll | initial `misorientation` | roll angle that scores 0 |
+|---|---|---|---|
+| 0 | 4.0° | −4.7° | −0.7° |
+| 4 | 19.3° | −23.8° | −4.5° |
+| 5 | 37.7° | −32.2° | +5.5° |
+| 6 | −41.2° | +41.4° | +0.2° |
+
+So `roll_to(0)` is wrong. Write the constant out of the data instead:
+
+```python
+before = robo.state()
+probe  = robo.roll_by(6.0)          # Roll carries misorientation_before/_after
+after  = robo.state()
+
+d_mis  = math.degrees(after.misorientation - before.misorientation)   # degrees!
+d_roll = after.roll_deg - before.roll_deg
+slope  = d_mis / d_roll             # measured −0.999; a pure roll joint gives exactly −1
+target = after.roll_deg - math.degrees(after.misorientation) / slope
+robo.roll_to(target, max_steps=30)
+```
+
+Measured 40/40, 4–20 steps. The official oracle walks 0.9 deg/step in whatever
+direction shrinks `|mis|` and manages only 16/20 — it runs out of budget on the
+seeds whose initial roll is far from the answer.
+
+Three details that matter:
+
+1. **Convert to a common unit before dividing.** `misorientation` is radians and
+   `roll_deg` is degrees. Dividing them raw gives a "slope" of 0.017, and using
+   that turns the arm 57× too far. This is the single most likely bug here.
+2. **The slope is −1, always, and it does not drift during an episode.** One
+   probe at +6 degrees is enough; a second round is only insurance. Sign
+   convention: a *positive* roll change *lowers* `misorientation` by the same
+   amount.
+3. **Stop when `terminated` fires, not when `reached` does.** The success radius
+   is 0.01 rad = 0.57 deg; the servo's `tol_deg` default is 0.1 deg, so the
+   episode usually ends before the joint settles. `reached` accounts for this
+   (`reached` is true when the task succeeded first), but `terminated` is the
+   signal to trust.
+
+## 4. What a good ECM program looks like
+
+```
+1. st = robo.state()                  # mode, eef_pos, misorientation, roll_deg, goal_dist
+2. if st.mode == "move":  move_to(st.desired_goal)   -> done, no loop needed
+3. if st.mode == "roll":  probe with roll_by, read the slope, roll_to(target)
+```
+
+Budget: 50 steps. The measured experts use 2–12 (`ECMReach`) and 4–20
+(`MisOrient`). There is a lot of slack — spending 3 steps on a calibration
+probe is always cheaper than guessing.
+
+---
+
+# Operating knowledge: SurRoL endoscope tracking (StaticTrack / ActiveTrack)
+
+Read `surrol_ecm.md` first for the ECM arm itself. This document covers the two
+tasks whose observation is **an image**, not a coordinate.
+
+## 1. The observation is a mask centroid, not a pose
+
+Both tasks rebuild `achieved_goal` on every step from the segmentation mask:
+
+```python
+_, mask = self.ecm.render_image()
+in_view, centroids = get_centroid(mask, self.obj_id)     # normalised image coords
+achieved_goal = np.array([centroids[0], centroids[1], self.ecm.wz])
+```
+
+* Frames are 256x256 and `centroids` are `(u - W/2) / (W/2)`, so they run -1..+1
+  with `(0, 0)` at the centre. **1 NDC unit = 128 px.**
+* Careful with units: SurRoL's own `homo_delta` (and the `Pixel error: ...` line
+  the official code prints) multiplies the centroid by **256**, i.e. it counts
+  half-pixels. Everything in this repo (`image_err_px`, `tol_px`, `mean_px`) uses
+  true pixels, so the official number is 2x ours.
+* `desired_goal` is `[0, 0, 0]` for both tasks: the job is to put the target's
+  centroid at the frame centre.
+* `in_view = False` means the target left the frame. The official code then
+  replaces the centroid with a projection of the object's world position. Those
+  numbers stay usable as a *direction*, and can exceed +-1 - that is not an
+  error.
+* `achieved_goal[2]` is `ecm.wz`, a roll correction. `_is_success` computes
+  `misori = |ag[2] - ag[2]|`, which is 0 by construction, so **wz never affects
+  success**. Never include it in a distance: `|achieved - desired|` with the
+  third component gives a constant >= 0.05 that has nothing to do with the task.
+  `state().goal_dist` already drops it.
+
+`look()` returns the same numbers without spending a simulator step (the tasks
+render every step anyway; the frame is cached), and `image()` returns the RGB
+frame itself, also free.
+
+## 2. The action is a camera velocity in image space
+
+`cvc(pan, tilt, dolly)`, each in [-1, 1]. Measured on `StaticTrack` seed 0, one
+step, magnitude 0.5:
+
+| axis | name | delta (u, v) NDC | delta px | NDC per unit |
+|---|---|---|---|---|
+| `a[0]` | pan | +0.0236, -0.0019 | +3.02, -0.24 | **0.0473** |
+| `a[1]` | tilt | -0.0005, +0.0210 | -0.07, +2.69 | **0.0420** |
+| `a[2]` | dolly | -0.0002, +0.0001 | -0.02, +0.01 | 0.0004 |
+
+* Both useful axes are **positive**: a positive value moves the centroid toward
+  +u / +v. If the target is at `u = +0.6`, you want `pan = -0.6 / 0.045`, not
+  `+`. (This is a normalised centroid, so it moves *with* the command; it is not
+  "the scene slides the other way".)
+* The axes are almost decoupled: the cross term is about 8% of the main one.
+* `dolly` does not move the centroid at all - it translates along the optical
+  axis, and a centroid is scale invariant. Leave it at 0; it only burns depth.
+* Full stick is 0.047 NDC = **6 px per step**. Anything that needs more than 6 px
+  needs more than one step.
+* The gain drifts about +-10% with depth and off-axis angle. With a closed loop
+  that does not matter; with an open-loop plan it does.
+
+## 3. StaticTrack - the target does not move (50 steps)
+
+Success is `norm((u, v)) < 0.01` (1.28 px), checked every step, and the episode
+ends the moment it holds.
+
+```python
+st = robo.state()
+robo.track(steps=st.steps_left, tol_px=0.6)
+```
+
+`tol_px=0.6` is deliberately tighter than the task's 1.28 px: `track` stops
+proportional, so it stops with a small residual, and you want the success test
+to fire a step or two before the loop gives up.
+
+* Measured: **40/40**, seeds 0-39, **3-22 steps** (median 14), final error
+  0.03-1.24 px. The official oracle manages 9/10 on seeds 0-9 (seed 6 fails).
+  The whole 40-seed sweep runs in about 36 s on CPU.
+* The target can start **outside the frame** (seed 4 sits at |centroid| = 1.28 at
+  reset). `look().in_view` is then `False` and the numbers come from the world
+  projection. That is still enough to turn towards; do not report "no target".
+
+## 4. ActiveTrack - the target keeps moving (500 steps)
+
+It is **not** a `GoalEnv`: `_get_obs` returns a flat array, there is no
+`achieved_goal` dict, and `info['is_success']` is **always 0**. `done=True`
+means the target left the frame, i.e. **failure**. The reward is dense,
+`1 - (|centroid| + 0.1*|wz|)`, but the only terminating event is losing it.
+
+The target is advanced 10 physics steps per env step along a B-spline, which is
+about **3.9 px per step** on the image, against a camera limit of 6 px per step.
+It can be caught, but not comfortably.
+
+**The task is not reproducible.** `Trajectory(self.workspace_limits, seed=None)`
+calls `np.random.seed(None)`, i.e. it reseeds the *global* RNG from system
+entropy. Three resets with `seed=0` gave initial errors 45.5 px, 103.8 px and
+56.7 px. (`generate_trajectory` restores the RNG state at the end, so the 18
+distractor cubes are reproducible; only the trajectory and the target's start
+are not.) Consequence: the seed is nominal, and a result has to be reported as
+"k repetitions", not "n/10".
+
+```python
+robo.track(steps=robo.state().steps_left)     # runs until the budget is gone
+```
+
+`lost=False` at the end is the pass criterion; `mean_px` is a quality score.
+
+Measured over 10 independent runs (500 steps each): the expert **never loses
+the target** and averages **2.07 px** (0.72-3.63). The official oracle, on the
+same protocol, also never loses it and averages **5.61 px** (4.12-7.52). On four
+*identical* trajectories (pinned RNG, `track_probe.py`) it is 4.90 px vs
+**1.60 px** - a clean 3x.
+
+## 5. The control law inside `track()`
+
+```
+err   = target - c
+v_hat = (c - c_prev) - 0.045 * a_prev      # the target's own image velocity
+a     = clip(0.9 * err / 0.045 - v_hat / 0.045, -1, 1)
+```
+
+The first term is proportional. The second is a velocity feedforward: the
+centroid moves by `0.045*a + v_target` per step, so subtracting what the last
+command should have produced leaves the target's own motion, and cancelling it
+removes the one-step lag that a pure P loop always has.
+
+Measured on four pinned trajectories, 200 steps each, `mean_px`:
+
+| `ff` | 0.0 | 0.5 | **1.0** | 1.5 |
+|---|---|---|---|---|
+| mean px | 6.59 | 4.71 | **3.19** | 4.53 |
+
+1.5 overshoots (the velocity is estimated one step late). On `StaticTrack` the
+target is still, the feedforward is ~0, and the result is unchanged (40/40).
+
+`cvc` is for probing this response by hand; `track` is the same loop with the
+bookkeeping done. Do not script it yourself.
+
+## 6. Budget and pitfalls
+
+* `look()` and `image()` cost **no** steps. `cvc` costs one step per unit of
+  `steps`; `track` spends the whole budget it is given.
+* `track(steps=state().steps_left)` is the right call in both tasks. In
+  `StaticTrack` it returns early on success.
+* `StaticTrack` ends with `terminated=True` (success). `ActiveTrack` ends with
+  `truncated=True` (budget) or `terminated=True` + `lost=True` (failure).
+* `state().success` is only meaningful in `StaticTrack`. In `ActiveTrack` it
+  stays `False` forever - read `lost` instead.
+* After the episode ends every stateful tool raises; read `state()` once, then
+  stop.
+
+## 7. What a good program looks like
+
+```
+1. st = state()                       # mode must be "track"
+2. if this is StaticTrack and st.success: return
+3. track(steps=st.steps_left, tol_px=0.6 if static else 1.0)
+4. report ok/success/lost and the px errors; do not retry after lost
+```
+
+There is nothing to plan and nothing to sequence. The whole difficulty of these
+two tasks is (a) knowing that the observation is a centroid in NDC and
+(b) knowing that the command sign is positive. Both are above.
+
+# Task card
+- robot: surrol_ecm
+- task: ActiveTrack
+- variant: surrol_ecm
+- seed: 7
+- task instruction (authoritative): 'ActiveTrack: follow the moving target cube and keep it centred'
+- objects named by the benchmark: target cube
+- action space: 3-D camera velocity [pan, tilt, dolly], each in [-1, 1]
+- world scale: 1 world unit = 1 m; every position on this card is in world units
+- endoscope tip position [x, y, z]: [0.5210, 0.0000, 0.7662]
+- roll (deg): 0.000
+- target centroid (NDC, 1 unit = 128 px): [0.59487, -0.12921]
+- image error at step 0 (px): 77.919
+- target in view at step 0: True
+- goal (desired_goal): [0.00000, 0.00000]
+- initial distance to goal: 0.60874
+- success means: the target stays in view for the full 500-step budget
+- simulator step budget: 500
+- attached images: endoscope (endoscope_high.png). They are step 0 of your run, exactly what `robo.image('endoscope')` return before any motion.

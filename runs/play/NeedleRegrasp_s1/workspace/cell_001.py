@@ -1,0 +1,16 @@
+s0 = robo.state(0)
+s1 = robo.state(1)
+print("task", robo.task, "| done", robo.done, "| n_arms", robo.n_arms, "| ws", robo.world_scale)
+for nm, s in (("A0", s0), ("A1", s1)):
+    print("==", nm, "step", s.step, "left", s.steps_left, "arm", s.arm, "n_arms", s.n_arms)
+    print("  tip", np.round(s.tip_pos,4), "euler", np.round(s.tip_euler,4), "jaw", round(s.jaw_opening,4))
+    print("  obj", None if s.object_pos is None else np.round(s.object_pos,4), "obj_yaw", None if s.object_yaw is None else round(s.object_yaw,4))
+    print("  grasp", None if s.grasp_point is None else np.round(s.grasp_point,4))
+    print("  ag", np.round(s.achieved_goal,4), "dg", np.round(s.desired_goal,4))
+    print("  place", None if s.place_point is None else np.round(s.place_point,4))
+    print("  holding", s.holding, "goal_dist", round(s.goal_dist,4), "success", s.success)
+u = 0.01 * s0.world_scale
+print("u =", u)
+print("A0 tip->ag", np.round(np.array(s0.achieved_goal)-np.array(s0.tip_pos),4))
+print("A1 tip->ag", np.round(np.array(s0.achieved_goal)-np.array(s1.tip_pos),4))
+print("ag->dg", np.round(np.array(s0.desired_goal)-np.array(s0.achieved_goal),4))

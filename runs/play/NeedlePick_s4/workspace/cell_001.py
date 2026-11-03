@@ -1,0 +1,6 @@
+s = robo.state()
+print(s)
+print("u =", 0.01 * s.world_scale)
+print("tip", s.tip_pos, "yaw", s.tip_euler[2])
+print("grasp", s.grasp_point, "place", s.place_point, "goal", s.desired_goal)
+print("object_yaw", s.object_yaw)

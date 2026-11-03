@@ -1,0 +1,1 @@
+Task complete. The endoscope tracked the moving target cube for the entire 500-step ActiveTrack episode — the target never left the frame (`lost=False`), with a mean centroid error of **1.99 px** and a final error of **0.85 px**, far inside the ±6 px/step camera limit. Success condition (target in view for the full budget) met.

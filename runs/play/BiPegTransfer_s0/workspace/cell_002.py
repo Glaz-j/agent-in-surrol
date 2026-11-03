@@ -1,24 +1,19 @@
 import math
 u = 0.01 * robo.world_scale
-
-def neq(cur, tgt):
-    return tgt + math.pi * round((cur - tgt) / math.pi)
-
 s0 = robo.state(0); s1 = robo.state(1)
-g1 = list(s1.grasp_point)
-hover1 = [g1[0], g1[1], g1[2] + 1.0*u]
-hand0 = [2.80541, 0.03, 3.72]
-yaw0 = neq(s0.tip_euler[2], s0.object_yaw)
-yaw1 = neq(s1.tip_euler[2], s1.object_yaw)
-print('P1 targets arm0', hand0, 'yaw', yaw0, '| arm1', hover1, 'yaw', yaw1)
-
-r1 = robo.move_to_both(hand0, 1.0, hover1, 1.0, target_angle0=yaw0, target_angle1=yaw1,
-                       step_clip=1.0*u, max_steps=15)
-print('P1 steps', r1.first.steps_used,
-      '| arm0 reached', r1.first.reached, 'dist', round(r1.first.final_dist,4), 'ang_err', round(r1.first.angle_error,3), r1.first.angle_reached,
-      '| arm1 reached', r1.second.reached, 'dist', round(r1.second.final_dist,4), 'ang_err', round(r1.second.angle_error,3), r1.second.angle_reached)
-print('P1 tips', robo.state(0).tip_pos, robo.state(1).tip_pos, 'yaws', round(robo.state(0).tip_euler[2],3), round(robo.state(1).tip_euler[2],3))
-
-r2 = robo.move_to(g1, 1.0, arm=1, step_clip=0.5*u, max_steps=8)
-print('P2 arm1 descend: reached', r2.reached, 'steps', r2.steps_used, 'dist', round(r2.final_dist,4), 'final', r2.final_xyz)
-print('steps_left', robo.state().steps_left)
+A1G = list(s1.grasp_point)
+A0G = list(s0.grasp_point)
+yaw0 = s0.object_yaw; yaw1 = s1.object_yaw
+print("u", u, "A1G", A1G, "A0G", A0G, "yaw0", yaw0, "yaw1", yaw1)
+H0 = [A0G[0], 0.0, 3.72]
+H1 = [A1G[0], A1G[1], A1G[2] + 1.5*u]
+r = robo.move_to_both(H0, 1.0, H1, 1.0, target_angle0=yaw0, target_angle1=yaw1,
+                      step_clip=1.0*u, max_steps=12)
+print("P1 arm0 reached", r.first.reached, "dist", round(r.first.final_dist,4),
+      "steps", r.first.steps_used, "angle_ok", r.first.angle_reached, "ang", round(r.first.final_angle,3))
+print("P1 arm1 reached", r.second.reached, "dist", round(r.second.final_dist,4),
+      "steps", r.second.steps_used, "angle_ok", r.second.angle_reached, "ang", round(r.second.final_angle,3))
+st0 = robo.state(0); st1 = robo.state(1)
+print("tips", st0.tip_pos, st1.tip_pos)
+print("eulers", st0.tip_euler, st1.tip_euler)
+print("step", st0.step, "left", st0.steps_left)

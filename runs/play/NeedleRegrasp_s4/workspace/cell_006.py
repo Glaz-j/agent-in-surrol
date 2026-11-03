@@ -1,0 +1,10 @@
+u = 0.01*robo.world_scale
+s0 = robo.state(0); s1 = robo.state(1)
+E1 = tuple(s0.achieved_goal)   # needle far end on tray (link1)
+E0 = tuple(round(2*b - a, 5) for a, b in zip(s0.achieved_goal, s0.object_pos))  # other end (base is midpoint)
+hover = (E1[0], E1[1], E1[2] + 1.0*u)
+retreat0 = (2.8568, 0.150, 3.700)
+print("E1", E1, "E0 est", E0, "hover", hover)
+r = robo.move_to_both(list(hover), +1.0, list(retreat0), -1.0, step_clip=1.0*u, tol=0.002, max_steps=8)
+print("hover: arm1 reached=%s dist=%.4f steps=%d | arm0 reached=%s dist=%.4f steps=%d term=%s" % (r.second.reached, r.second.final_dist, r.second.steps_used, r.first.reached, r.first.final_dist, r.first.steps_used, r.first.terminated))
+show("T3")

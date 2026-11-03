@@ -1,0 +1,11 @@
+u = 0.01*robo.world_scale
+s1 = robo.state(1)
+g = list(s1.grasp_point)
+print("descent target:", g, "from tip", s1.tip_pos)
+m = robo.move_to(g, 1.0, arm=1, step_clip=0.3*u, max_steps=10)
+print("descent:", m)
+gr = robo.set_gripper(True, arm=1, steps=4)
+print("close:", gr)
+print("s1:", robo.state(1))
+print("s0:", robo.state(0))
+print("steps_left:", robo.state(1).steps_left)

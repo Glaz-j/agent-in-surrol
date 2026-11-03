@@ -1,0 +1,1 @@
+Task complete — MisOrient succeeded on seed 6. The one-probe calibration (roll +6° → slope −0.9993) gave the exact zero-misorientation roll angle of +0.20°, reached in 13 steps with a final misorientation of 0.0031 rad (limit 0.01 rad), using 16 of the 50-step budget.

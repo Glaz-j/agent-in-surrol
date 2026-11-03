@@ -1,0 +1,10 @@
+s = robo.state()
+u = 0.01 * s.world_scale
+print("task", robo.task, "n_arms", s.n_arms, "step", s.step, "steps_left", s.steps_left)
+print("tip", s.tip_pos, "grasp_point", s.grasp_point)
+print("goal", s.desired_goal, "achieved", s.achieved_goal, "goal_dist", s.goal_dist)
+tgt = list(s.desired_goal)
+m = robo.move_to(tgt, gripper=1.0, step_clip=1.0*u, max_steps=40)
+print("move reached", m.reached, "final_dist", m.final_dist, "steps", m.steps_used, "terminated", m.terminated)
+s2 = robo.state()
+print("goal_dist", s2.goal_dist, "success", s2.success, "terminated", s2.terminated, "steps_left", s2.steps_left)

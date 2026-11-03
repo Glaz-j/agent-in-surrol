@@ -1,0 +1,1 @@
+I'll start by reading the full state of both arms and the robot's interface, without moving anything.

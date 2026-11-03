@@ -1,0 +1,6 @@
+sa, sb = robo.state(0), robo.state(1)
+print("final: step", sa.step, "left", sa.steps_left, "done", robo.done)
+print("object base", tuple(round(v,4) for v in sa.object_pos))
+print("arm0 grasp(link1)", tuple(round(v,4) for v in sa.grasp_point), "arm1 grasp(link2)", tuple(round(v,4) for v in sb.grasp_point))
+print("goal_dist", round(sa.goal_dist,4), "desired", sa.desired_goal)
+print("holding a0/a1", sa.holding, sb.holding)

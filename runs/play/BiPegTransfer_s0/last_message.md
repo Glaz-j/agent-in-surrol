@@ -1,16 +1,14 @@
-The episode ended in failure at the 50-step budget. Final state: `goal_dist = 0.329`, `terminated = false`, `truncated = true`.
+Episode ended with a failure.
 
-**What happened, phase by phase:**
+**What happened**
 
-| Phase | Result |
-|---|---|
-| Initial read | arm1's grasp at `y≈-0.25` (source peg), arm0's at `y≈-0.21`; carry must shift the bar ~0.24 in +y so arm0's grasp point enters its reachable half-space |
-| Approach + yaw | arm0 aligned fine, **arm1's yaw servo stalled at 2.83 rad vs target 2.40** and reported `angle_reached=False` |
-| First descent | Misaligned open jaws hit the bar → bar twisted −0.69 rad, pushed ~2 cm, tip stalled 16 mm short |
-| Recovery | Tight-tol descent (3 st) → close (2 st, `jaws_blocked=True`) → lift (`holding=True`) — success |
-| Carry | Moved at **1.0·u/step** (documented safe limit for carrying is 0.7·u); the bar slid out of the jaws and fell back to the source peg |
-| Handoff | arm0's live grasp point was back at the source → arm0 closed on air; final carry/release empty |
+| Phase | Steps | Result |
+|---|---|---|
+| Both arms to hover poses, yaw-aligned to each arm's `object_yaw` | 0 → 9 | ✅ both reached, angle OK |
+| psm 2 descend → close → lift 0.12 | 9 → 20 | ✅ jaw closed at 0.173 rad, `holding = True`, block lifted |
+| psm 2 carry +0.22 in y toward the midline | 20 → 27 | ❌ **block slipped out of the jaws**, fell back to z = 3.523 at y = −0.152 |
+| psm 1 direct reach for the block | 27 → 34 | ❌ stalled at y = −0.0208 (workspace limit), 0.155 short |
 
-**Two mistakes I'd correct on a retry:**
-1. **Yaw before position.** Since arm1's wrist cannot reach the commanded yaw while extended down at `y≈-0.25`, I should rotate in the retracted/home pose in small shortest-path hops (e.g. via an intermediate angle) *before* translating to the bar, instead of asking for the rotation during a fast diagonal approach — a stalled yaw then guarantees a bad grasp.
-2. **Never exceed 0.7·u while holding.** The carry is the one leg where the object can slip; 0.05 world-units/step shook a 4-step carry loose, whereas the measured recipe's 0.7·u survives. With the ~10-step slack the task card warns about, the slower carry still fits if the grasp is clean on the first attempt.
+**Root cause / lesson for this task:** the lateral carry (0.7·unit) pulled the 4.3 cm bar out of the grip — it survived the lift but lost finger contact ~2–3 steps into the translation, and the rigid grasp constraint drops the instant either jaw link loses contact. The handoff geometry itself was sound (psm 1 hovered at the midline with the bar's yaw and psm 2 arrived with the bar's own grasp link at y ≈ +0.01), but a slipped block falls outside psm 1's reach (min y ≈ −0.02), so there is no recovery path once it happens.
+
+The remaining budget (16 steps at the point of failure) was far below the ≈25 steps a re-grasp + re-carry + handoff + placement would need, so I terminated rather than burning the step limit.

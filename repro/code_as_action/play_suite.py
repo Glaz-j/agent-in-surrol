@@ -189,6 +189,12 @@ def _summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
 _DIR_RE = None
 
 
+#: Directory tags that are kept for the record but excluded from the headline
+#: summary: earlier budget settings (``_b600`` / ``_b1200``) and episodes that
+#: were rerun because the harness cut them off (``_timeout``).
+HISTORICAL_TAGS = ("_b600", "_b1200", "_timeout")
+
+
 def _scan_rows(out_dir: Path) -> list[dict[str, Any]]:
     """Rebuild the row list from what is on disk (``--summary-only``)."""
     import re
@@ -205,6 +211,8 @@ def _scan_rows(out_dir: Path) -> list[dict[str, Any]]:
         if not match:
             continue
         task = match.group("task")
+        if any(mark in path.name for mark in HISTORICAL_TAGS):
+            continue
         rows.append(_row(task, int(match.group("seed")), path, out_dir / f"{path.name}.log"))
         rows[-1]["tag"] = match.group("tag")
     rows.sort(key=lambda r: (order.get(r["task"], 99), r["seed"], r.get("tag") or ""))
@@ -262,6 +270,12 @@ def main(argv: list[str] | None = None) -> int:
         default="",
         help="目录名后缀，给重跑用（如 _b1200 → NeedleRegrasp_s0_b1200），不覆盖上一轮",
     )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="并行局数（一局一子进程；PyBullet 每进程独立，4 核建议 2）",
+    )
     parser.add_argument("--resume", action="store_true", help="跳过已有 result.json 的 cell")
     parser.add_argument("--summary-only", action="store_true", help="只重写汇总，不跑新局")
     args = parser.parse_args(argv)
@@ -272,8 +286,26 @@ def main(argv: list[str] | None = None) -> int:
 
     rows: list[dict[str, Any]] = []
     if not args.summary_only:
-        for task in tasks:
-            for seed in seeds:
+        cells = [(task, seed) for task in tasks for seed in seeds]
+        if args.jobs > 1:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+
+            order = {name: i for i, name in enumerate(ALL_TASKS)}
+            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                pending = {pool.submit(run_one, task, seed, args): (task, seed) for task, seed in cells}
+                for future in as_completed(pending):
+                    task, seed = pending[future]
+                    row = future.result()
+                    rows.append(row)
+                    print(
+                        f"[{len(rows)}/{len(cells)}] {task} s{seed} "
+                        f"status={row.get('status')} success={row.get('success')} "
+                        f"turns={row.get('tool_turns')} steps={row.get('env_steps')}",
+                        flush=True,
+                    )
+            rows.sort(key=lambda r: (order.get(r["task"], 99), r["seed"]))
+        else:
+            for task, seed in cells:
                 print(f"== {task} seed={seed} ({robot_for(task)})", flush=True)
                 row = run_one(task, seed, args)
                 rows.append(row)

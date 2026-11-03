@@ -1,0 +1,8 @@
+st = robo.state()
+print("mode:", st.mode, "| steps:", st.step, "| left:", st.steps_left)
+print("in_view:", st.in_view, "| ndc:", st.target_ndc, "| err_px:", st.image_err_px)
+print("lost:", st.lost, "| success:", st.success, "| truncated:", st.truncated)
+res = robo.track(steps=st.steps_left, tol_px=1.0)
+print(res)
+st2 = robo.state()
+print("after -> steps:", st2.step, "left:", st2.steps_left, "lost:", st2.lost, "truncated:", st2.truncated, "terminated:", st2.terminated)

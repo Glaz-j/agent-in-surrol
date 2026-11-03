@@ -1,0 +1,13 @@
+u = 0.01*robo.world_scale
+s0 = robo.state(0)
+t0 = list(s0.tip_pos)
+r1 = robo.move_to([t0[0]-0.08, t0[1], t0[2]], 1.0, arm=0, step_clip=1.0*u, max_steps=6)
+print("psm1 release+retreat -x:", r1)
+print("after retreat, s1:", robo.state(1))
+print("after retreat, s0:", robo.state(0))
+t1 = list(robo.state(1).tip_pos)
+r2 = robo.move_to([t1[0], t1[1], t1[2]+0.06], -1.0, arm=1, step_clip=0.4*u, max_steps=10)
+print("psm2 lift:", r2)
+print("after lift, s1:", robo.state(1))
+print("after lift, s0:", robo.state(0))
+print("holding1:", robo.state(1).holding, "| done:", robo.done, "| steps_left:", robo.state(1).steps_left)

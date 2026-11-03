@@ -1,0 +1,18 @@
+s = robo.state()
+u = 0.01 * s.world_scale
+print("task:", robo.task, "| world_scale:", robo.world_scale, "| n_arms:", robo.n_arms)
+print("step:", s.step, "steps_left:", s.steps_left, "| holding:", s.holding, "| success:", s.success)
+print("tip_pos:", s.tip_pos)
+print("tip_euler:", s.tip_euler, "| jaw:", s.jaw_opening)
+print("object_pos:", s.object_pos, "| object_yaw:", s.object_yaw)
+print("grasp_point:", s.grasp_point)
+print("achieved_goal:", s.achieved_goal)
+print("desired_goal:", s.desired_goal, "| goal_dist:", s.goal_dist)
+print("place_point:", s.place_point)
+print("u:", u, "| default tol:", 0.02*u, "| default step_clip:", 0.4*u)
+g = s.grasp_point
+print("hover target:", [round(g[0],4), round(g[1],4), round(g[2]+2.5*u,4)])
+print("high z:", round(g[2]+3.5*u,4))
+print("tip->grasp delta:", [round(g[i]-s.tip_pos[i],4) for i in range(3)])
+print("grasp->goal delta:", [round(s.desired_goal[i]-g[i],4) for i in range(3)])
+print("achieved-grasp offset:", [round(s.achieved_goal[i]-g[i],4) for i in range(3)])

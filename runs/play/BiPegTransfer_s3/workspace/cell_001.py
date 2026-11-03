@@ -1,0 +1,13 @@
+s0 = robo.state(0)
+s1 = robo.state(1)
+print("task:", robo.task, "| n_arms:", robo.n_arms, "| world_scale:", robo.world_scale)
+for nm, s in [("arm0", s0), ("arm1", s1)]:
+    print("---", nm, "step", s.step, "steps_left", s.steps_left)
+    print("  tip      ", tuple(round(v,4) for v in s.tip_pos))
+    print("  euler    ", tuple(round(v,4) for v in s.tip_euler))
+    print("  jaw      ", round(s.jaw_opening,4), "holding", s.holding)
+    print("  object   ", s.object_pos, " object_yaw", None if s.object_yaw is None else round(s.object_yaw,4))
+    print("  grasp_pt ", None if s.grasp_point is None else tuple(round(v,4) for v in s.grasp_point))
+    print("  achieved ", tuple(round(v,4) for v in s.achieved_goal), " desired", tuple(round(v,4) for v in s.desired_goal))
+    print("  place    ", None if s.place_point is None else tuple(round(v,4) for v in s.place_point))
+    print("  goal_dist", round(s.goal_dist,4), "success", s.success, "terminated", s.terminated, "trunc", s.truncated)

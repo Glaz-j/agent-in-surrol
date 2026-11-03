@@ -1,0 +1,7 @@
+The episode ended in failure.
+
+**What happened:** psm1 started holding the needle with the two arms' grasp links sitting exactly at the handoff line (y = ±0.087). I brought psm2 to a hover above its reported grasp point and aligned its pitch to −30°, then descended and closed — but the jaws closed completely on air (`jaw_opening_final = 0.0`, no `jaws_blocked`, no constraint), so the needle was never captured. When psm1 released and retreated along −x, the needle fell ~0.31 world units to the tray and rotated.
+
+**Why recovery was impossible:** after the drop, the needle lay at z ≈ 3.384, while psm2's reachable workspace bottoms out at z ≈ 3.526 in that region (it stalled there on repeated attempts with ~0.13–0.14 residual) and psm1 was far above at z ≈ 3.694. With the 50-step budget nearly gone, there was no way to re-grasp from the tray. Goal distance stayed at ~0.50 world units.
+
+**Lesson for a retry:** the critical failure was the handoff grasp itself — the empty-jaw close should have been treated as an abort signal *before* releasing psm1 (reopen psm2, re-hover with a different/or no pitch change, and re-close), since dropping the needle onto the tray puts it outside both arms' reachable workspace.

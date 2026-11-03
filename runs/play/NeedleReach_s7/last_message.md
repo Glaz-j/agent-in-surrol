@@ -1,0 +1,1 @@
+NeedleReach complete: the tool tip was servoed straight to the goal (2.754, 0.091, 3.436) in 6 simulator steps, reaching within 0.0003 world units — well inside the 5 mm tolerance. The success predicate fired with 44 of 50 steps remaining.

@@ -1,0 +1,17 @@
+a = robo.state(0); b = robo.state(1)
+obj = tuple(a.object_pos); ach = tuple(a.achieved_goal)
+d = np.array(ach) - np.array(obj); dxy = d[:2]; L = float(np.linalg.norm(dxy)); uxy = dxy / L
+print("needle base", tuple(round(v,4) for v in obj), "link1", tuple(round(v,4) for v in ach), "inplane dir", tuple(round(v,4) for v in uxy), "len", round(L,4))
+# psm1: descend onto the needle's base link. psm2: hover above predicted link1 after a -0.1238 y drag
+grip1 = (obj[0], obj[1], obj[2])
+pred_link1 = (ach[0], ach[1] - 0.1238, ach[2])
+hov2 = (pred_link1[0], pred_link1[1], pred_link1[2] + 0.075)
+print("psm1 target", tuple(round(v,4) for v in grip1), " psm2 hover", tuple(round(v,4) for v in hov2))
+r = robo.move_to_both(list(grip1), +1.0, list(hov2), +1.0, target_angle1=-0.5236, step_clip=0.05, max_steps=8)
+print("R1 first : reached", r.first.reached, "dist", round(r.first.final_dist,4), "steps", r.first.steps_used)
+print("R1 second: reached", r.second.reached, "dist", round(r.second.final_dist,4), "steps", r.second.steps_used, "angle_reached", r.second.angle_reached)
+a = robo.state(0); b = robo.state(1)
+print("after R1 step", a.step, "left", a.steps_left)
+print(" tip0", tuple(round(v,4) for v in a.tip_pos), "jaw0", round(a.jaw_opening,3), "hold0", a.holding)
+print(" tip1", tuple(round(v,4) for v in b.tip_pos), "jaw1", round(b.jaw_opening,3), "hold1", b.holding)
+print(" obj", tuple(round(v,4) for v in a.object_pos), "achieved", tuple(round(v,4) for v in a.achieved_goal), "dist", round(a.goal_dist,4))

@@ -1,0 +1,1 @@
+Task complete — NeedleReach succeeded in a single servoed move (7 simulator steps of the 50-step budget), with the tip landing 2.9 mm from the goal.

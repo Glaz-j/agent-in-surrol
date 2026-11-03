@@ -1,0 +1,10 @@
+u = 0.01*robo.world_scale
+s0 = robo.state(0); s1 = robo.state(1)
+print("now: jaw1", s1.jaw_opening, "tip1", s1.tip_pos, "obj", s0.object_pos, "grasp1", s1.grasp_point, "yaw1", s1.object_yaw, "left", s0.steps_left)
+o = list(s0.object_pos)
+g = robo.set_gripper(False, arm=1, steps=3)
+m = robo.move_to([o[0], o[1], 3.538], +1.0, arm=1, step_clip=1.0*u, max_steps=4)
+print("move center:", m.reached, m.steps_used, "dist", round(m.final_dist,5))
+c = robo.set_gripper(True, arm=1, steps=5)
+a = robo.state(1)
+print("close2:", c.jaw_opening_start, "->", c.jaw_opening_final, "blocked", c.jaws_blocked, "jaw_state", a.jaw_opening, "left", robo.state(0).steps_left)

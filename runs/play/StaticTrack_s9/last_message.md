@@ -1,0 +1,1 @@
+Task succeeded. The target cube's centroid was driven from 65.1 px off-centre to 0.30 px (well inside the 1.28 px success radius) in 10 simulator steps, and the benchmark's success predicate fired (`terminated=True`).

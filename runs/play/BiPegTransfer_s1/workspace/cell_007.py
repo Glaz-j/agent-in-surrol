@@ -1,0 +1,5 @@
+grip = robo.set_gripper(False, arm=0, steps=6)
+print('release: jaw', grip.jaw_opening_start, '->', grip.jaw_opening_final, 'steps', grip.steps_used, 'term', grip.terminated)
+s = robo.state(0)
+print('obj', s.object_pos, 'achieved', s.achieved_goal, 'desired', s.desired_goal)
+print('goal_dist', s.goal_dist, 'success', s.success, 'holding', s.holding, 'steps_left', s.steps_left, 'robo.done', robo.done)

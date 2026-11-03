@@ -1,0 +1,11 @@
+m = robo.move_to(g1, 1.0, arm=1, target_yaw=yaw1, step_clip=0.5*u, max_steps=12)
+print("descend reached", m.reached, "dist", round(m.final_dist,4), "steps", m.steps_used, "ang", round(m.final_angle,4), m.angle_reached)
+gr = robo.set_gripper(True, arm=1, steps=3)
+print("close: jaw0", round(gr.jaw_opening_start,3), "->", round(gr.jaw_opening_final,3), "blocked", gr.jaws_blocked, "constraint", gr.grasp_constraint)
+lift1 = [g1[0], g1[1], g1[2] + 3.0*u]
+m2 = robo.move_to(lift1, -1.0, arm=1, step_clip=0.7*u, max_steps=12)
+print("lift reached", m2.reached, "dist", round(m2.final_dist,4), "steps", m2.steps_used)
+s1b = robo.state(1); s0b = robo.state(0)
+print("arm1 holding", s1b.holding, "tip", tuple(round(v,4) for v in s1b.tip_pos), "grasp", tuple(round(v,4) for v in s1b.grasp_point), "obj", tuple(round(v,4) for v in s1b.object_pos))
+print("arm0 grasp_point now", tuple(round(v,4) for v in s0b.grasp_point), "arm0 obj_yaw", round(s0b.object_yaw,4))
+print("step", s0b.step, "left", s0b.steps_left)

@@ -1,0 +1,1 @@
+Task complete: `robo.track(steps=steps_left, tol_px=0.6)` drove the target centroid from 92.5 px to 0.37 px off-centre in 16 steps, and the simulator's success predicate fired (`terminated=True`).
