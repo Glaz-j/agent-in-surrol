@@ -14,7 +14,8 @@
 >
 > 更要紧的是：覆盖到的 5 个里，**只有 NeedleReach 与 ECMReach 是真正的强对比**
 > （一边接近满分、另一边很低）。另外三个任务是「RL 一边 0、LLM 一边满分」，
-> 中间隔着算力这一层，见「三·二」。
+> 但这三个 0 **不能**记在方法头上 —— 逐行核对官方实现后确认，我们自己那版
+> HER+DEMO 的损失权重用反了、actor 到 2 万步时就已经 tanh 饱和冻结，见「三·二」。
 
 ---
 
@@ -98,11 +99,13 @@
   实现不同（SB3 vs OpenAI baselines）、批量不同（256 vs 1024）、
   官方对 NeedlePick 本来就用 HER+示范而不是纯 HER。
   这一行能支撑的结论只有一条：**在 CPU 可承受的纯 HER 预算内，这三个任务没有解出来。**
-* **HER+DEMO 也救不回来，而且这不是「官方配方不管用」。** 这是 SurRoL 官方
-  三个脚本里唯一在 PSM 上跑通的一支（论文 NeedlePick **81.3±1.5%**），我们在
-  SB3 上按同一语义重实现了四种变体，1e5 步全是 0/50。差的是算力与实现
-  （batch 1024 vs 256、官方**修改版** baselines、GPU），不是思路 —— 详见
-  下面「三·二」。
+* **HER+DEMO 的四种变体也是 0/50，但那是旧实现的锅，不是配方的问题。** 这是
+  SurRoL 官方三个脚本里唯一在 PSM 上跑通的一支（论文 NeedlePick **81.3±1.5%**）。
+  逐行对照 `baselines/her/ddpg.py` 后发现：`prm_loss_weight=0.001` 被我们当成
+  了 BC 权重（官方它管 Q 项，BC 用 `aux_loss_weight=0.0078`）、BC 用 mean 而
+  官方用 sum、Q 项系数用了 1.0 而官方 0.001、还漏了 `action_l2=1.0` —— 结果是
+  actor 输出到 2 万步时就已经 tanh 饱和，梯度恒为 0、参数精确冻结（`‖Δθ‖=0`）。
+  **这 0/50 不能拿来评价 HER+DEMO**，详见下面「三·二」。
 * **BC 同样三个 0/30，但原因不是拟合失败。** 训练 MSE 只有 0.006–0.022
   （拟合得很好），闭环却是 0/30。逐维拆开后是两个不同的失效模式，
   见下面「三·一」：NeedlePick 死在 yaw 通道，
@@ -214,32 +217,111 @@ SurRoL 官方 `run/` 下只有三个脚本，方法各不相同：
 
 ### 为什么是 0，而官方是 81.3%
 
-四处口径差，按重要性排：
+先说结论：**这不是算力问题，是损失函数用错了**。上一版本节写「最要命的是
+batch」「缺的是算力不是想法」，那是错的归因，已删除。
 
-| 项 | 本仓库 | SurRoL 官方 |
-|---|---|---|
-| 实现 | SB3 `DDPG` / `SAC` + `HerReplayBuffer` | **修改版** OpenAI baselines（README 原文 "baselines (modified)"） |
-| batch size | 256 | **1024** |
-| 并行环境 | 1（PyBullet 单 client） | 2（`--num_env=2`） |
-| 示范 | 100 条 oracle 成功轨迹（现场采） | 100 条同脚本采的 `.npz` —— **仓库里没提供** |
-| 硬件 | CPU（~23 步/秒） | NVIDIA TITAN RTX |
+我们把官方 `baselines/her/ddpg.py` 的 `pi_loss` 与本仓库的 `actor_loss` 逐行
+对照，并做了小规模数值检查，确认了下面这条因果链（每一环都有实测证据）：
 
-最要命的是 batch：demo 一共 3967 条 transition，占 1e5 步总 buffer 的 4%；
-batch=256 时一个 batch 平均只抽到 **10 条示范**，batch=1024 时是 41 条。
-而 BC 项自身权重只有 `prm_loss_weight=0.001` —— 这个量级下 demo 信号基本被
-在线数据淹没。官方还额外有 `--random_eps=0.1 --noise_eps=0.1` 的探索噪声配比，
-我们只能用一个 `sigma=0.1` 的高斯噪声近似。
+> Q 项系数本该是 `prm_loss_weight=0.001`，实际用了 1.0（强 1000 倍）；
+> 同时漏掉了官方的 `action_l2=1.0` 收缩项 → actor 输出到 2 万步时就已经被推到
+> tanh 饱和（tanh 前激活 `|mean|=11.63`、`max=14.23`）→ `tanh'(11.6)` 在
+> float32 下精确为 0 → actor 梯度恒为 0，参数**完全冻结**。
 
-**所以这八组数字能支撑的结论只有一条**：
+实测（`results/rl/checkpoints/NeedlePick_ddpg_bc_1e5/`）：
 
-> 在 CPU、单环境、batch 256、1e5 步的预算内，SB3 上复现不出官方的
-> HER+DEMO 效果。
+| 检查 | 结果 |
+|---|---|
+| 未训练模型 `\|pi\|` | 均值 0.16、max 0.32、饱和占比 **0%** |
+| 20k/40k/60k/80k/100k checkpoint 的 `\|pi\|` | **全部 = 1.000000，饱和 100%** |
+| tanh 前激活（step_100000，128 条示范状态） | `min=-14.09, max=14.23, \|mean\|=11.63` |
+| `1 - tanh²` 均值 | **0.000e+00** |
+| actor 参数 `‖Δθ‖`（20k→40k，40k→100k） | **0.000000e+00（精确为 0）** |
+| 同区间 critic 参数相对变化（对照） | 70.7% / 65.6%（说明 checkpoint 保存正常） |
+| 两个不同 run 的 actor 参数相对差异（对照） | 35.8%（说明网络本身有区分度） |
+
+**actor 在 20k 之后一次参数更新都没有发生过。**（受 checkpoint 粒度限制，只能说
+「到 20k 时已经饱和」；更早的时点没有存盘，无法定位。） 所以 BC 项设计得再对也没用
+—— 它乘上的 `dπ/dθ` 恒等于 0。这解释了为什么四种变体（含修掉广播 bug 之后
+的版本）全部 0/50，且 `ep_rew_mean` 恒为 -50。
+
+### 官方 `pi_loss` 与本仓库 `actor_loss` 的逐项对照
+
+官方 `baselines/her/ddpg.py:361-374`（`--bc_loss=1 --q_filter=1` 分支）：
+
+```python
+maskMain = tf.reshape(tf.boolean_mask(self.main.Q_tf > self.main.Q_pi_tf, mask), [-1])
+cloning_loss = tf.reduce_sum(tf.square(
+    tf.boolean_mask(tf.boolean_mask(self.main.pi_tf, mask), maskMain, axis=0)
+    - tf.boolean_mask(tf.boolean_mask(batch_tf['u'], mask), maskMain, axis=0)))
+pi_loss  = -self.prm_loss_weight * tf.reduce_mean(self.main.Q_pi_tf)
+pi_loss +=  self.prm_loss_weight * self.action_l2 * tf.reduce_mean(tf.square(self.main.pi_tf / self.max_u))
+pi_loss +=  self.aux_loss_weight * cloning_loss
+```
+
+对照结果：
+
+| # | 项 | 官方 | 本仓库（旧） | 影响 |
+|---|---|---|---|---|
+| 1 | **`prm_loss_weight` 作用对象** | Q 项 + action L2 | **BC 项** | 权重张冠李戴 |
+| 2 | **`aux_loss_weight` 作用对象** | BC 项（0.0078） | **完全没用到** | BC 权重缺失 |
+| 3 | **BC 归约方式** | `reduce_sum`（不过滤后归一化、不按动作维平摊） | `mean(dim=1)` 再 `/mask.sum()` | 与 #1 合并后，标量差 **4992 倍** |
+| 4 | **Q 项系数** | 0.001 | **1.0** | 强 1000 倍 |
+| 5 | **`action_l2` 正则** | 1.0 × 0.001 × `mean((π/max_u)²)` | **没有** | actor 无收缩力 → tanh 饱和 |
+| 6 | **探索** | `random_eps=0.1`（10% 完全随机动作）+ `noise_eps=0.1` | 仅高斯噪声 σ=0.1 | 探索弱 |
+| 7 | **γ** | `1 - 1/T = 0.98` | 0.95 | 视界短 2.5 倍 |
+| 8 | **τ（polyak）** | `1 - 0.95 = 0.05` | 0.005 | target 更新慢 10 倍 |
+| 9 | **网络** | `layers=3, hidden=256` → [256,256,256] | [256,256] | 容量小 1 层 |
+| 10 | **观测归一化** | `Normalizer(norm_eps=0.01, norm_clip=5)`，示范也参与统计 | 无 | obs 原始量纲最大 3.6 |
+| 11 | **Q target 截断** | `clip_return = 1/(1-γ) = 50` | 无 | 自举可能发散 |
+| 12 | **更新频率** | `n_cycles=20 × n_batches=40` = 40000 次 / 1e5 步 = **0.4 次/step** | 1.0 次/step | 快 2.5 倍 |
+| 13 | **`learning_starts`** | 无此概念，第一个 cycle 就训练 | 5000 | 起步晚 |
+| 14 | **示范长度** | `goToGoal` 跑满 50 步（成功不 break） | 成功即停（均值 39.7 步） | 尾部状态缺失 |
+| 15 | **演示额外进主 buffer** | 只进只读 `DEMO_BUFFER`，主 batch 取 `batch_size-demo_batch_size` | 既进 `HerReplayBuffer`（被在线数据稀释到 0.8%），又独立抽 128 条做 BC | 重复利用，主 batch 的 demo 占比偏低 |
+
+第 3 项的量级：设 Q-filter 后剩 `N` 条样本、每条 5 维，
+官方 BC 项 `= 0.0078 × Σ_total`；本仓库 `= 0.001 × (Σ_total/5)/N`。
+`N=128` 时比值 `= 0.0078 × 640 / 0.001 = **4992 倍**`。
+实测标量：官方 5.2998 vs 本仓库 0.001062（比值 4990）。
+
+梯度层面更悬殊：在同一组示范状态、同一未训练网络上分别求
+`∂(官方 BC 项)/∂θ_actor` 与 `∂(Q 项)/∂θ_actor` 的范数，官方配方下比值为
+**59225 : 1**（BC 主导），本仓库配方下为 **0.0024 : 1**（Q 项主导），
+相差约 **2.5×10⁷ 倍**。也就是说：官方的 BC 梯度比 Q 梯度强 4 个数量级，
+本仓库反过来弱 2 个数量级 —— BC 从来没有真正参与过优化。
+
+### 已经排除的猜测（这些是对的，不用改）
+
+| 检查项 | 结论 |
+|---|---|
+| HER 奖励重算 | **正确**。SB3 `HerReplayBuffer` 用 `next_obs["achieved_goal"]` + 新采样 goal 调 `env.compute_reward`；SurRoL 的 `compute_reward` 只依赖 `achieved_goal/desired_goal`（`psm_env.py:84-91`，`return is_success - 1.`），不读 `info`，故 `copy_info_dict=False` 无害 |
+| 终止 / 超时 | **实质等价**。SB3 的 `dones = dones * (1 - timeouts)` 让超时不参与 bootstrap mask；官方 Q target 完全不做 `(1-done)` mask —— 两者都是「不因超时截断自举」，方向一致 |
+| Q-filter 语义 | **正确**（形状 bug 修掉之后）。`Q(s,a_demo) > Q(s,π(s))`，mask 在 `no_grad` 下计算，与官方 `main.Q_tf > main.Q_pi_tf` 一致 |
+| 示范采样独立性 | **正确**。`sample_demo()` 每步从独立的 `_demo_obs/_demo_actions` 抽 `demo_batch_size=128` 条，与在线 batch 分开，是独立且持续采样（只是如 #15 那样同时又被塞进了主 buffer） |
+| 奖励稀疏性 | **一致**。SurRoL 成功 0 / 失败 -1，两边同源 |
+
+### 仍是猜测、尚未验证的
+
+| 猜测 | 为什么还没定论 |
+|---|---|
+| `n_sampled_goal=8` 与官方 `replay_k=4` 等效 | 机制不同：官方按 `future_p = 1-1/(1+k)` 逐 transition 抽，SB3 每 episode 采 8 个 future goal。此项在 15 条差异中优先级最低 |
+| 观测归一化缺失的实际影响 | 原始 obs `max=3.60`、`|mean|=1.23`，量级不算离谱；但官方 `norm_clip=5` 的标准化会改变有效学习率。未做消融 |
+| 示范"成功即停"的影响 | 官方的 `goToGoal` 跑满 50 步，末尾多出的"已完成"状态可能帮助 critic 学到终止边界。未做消融 |
+| 单环境 vs `--num_env=2` | 官方两环境是**并行采样**提速，不改变算法语义；在训练时长上会差一倍，但没有证据表明直接影响最终成功率 |
+
+### 这八组数字现在能支撑什么
+
+`mean_return` 精确 -50.0，训练全程 `ep_rew_mean` 恒为 -50（见上表）。
+
+**保留这些结果的如实结论**：
+
+> 这八组 0/50 是**旧实现**的结果，不能用来评价 HER+DEMO 本身。
+> 旧实现的 actor 到 2 万步时就已经 tanh 饱和、梯度恒为 0、参数冻结，
+> 与官方配方至少有上表 15 处差异，其中 #1/#3/#4/#5 是决定性的。
 
 它 **不能** 支撑「HER+DEMO 不管用」，也 **不能** 支撑「SurRoL 的 NeedlePick
 不可解」—— 同一个 wrapper 上 oracle 10/10、手工专家 10/10、零样本 LLM 10/10。
-
-要真正复现 81.3%，缺的是算力不是想法：GPU + 官方修改版 baselines，
-或者 SB3 上把 batch 提到 1024、并行环境开到 2（CPU 单核下约 4 h/任务）。
+要复现 81.3%，需要的是把损失函数按官方公式改对，而不是加算力。
 
 ### 一个值得记下来的实现坑
 
@@ -249,6 +331,21 @@ torch 会广播成 `(B,B)`：`bc_loss` 被放大 `demo_batch_size` 倍，同时
 这里 —— `bc_loss` 显示 137，正好 ≈ 128 × 1.07；修复后是 1.11。
 所以看训练曲线时，`bc_loss` 的量级本身就是个检查项：单维动作 MSE 的上界是
 `(2)^2 = 4`，超过 4 一定是归一化或形状出了问题。
+
+> 注意：修掉这个形状 bug 只是让 BC 项**算得对**，但它仍然乘着错的权重
+> （0.001 而不是 0.0078/Σ），也仍然被 tanh 饱和挡在门外。所以
+> `bc_fix1e5` 依然是 0/50 —— 两件事要分开修。
+
+### 当前状态
+
+- 以上诊断只用了**代码对照 + checkpoint 数值检查**，没有改动
+  `repro/train_her_demo.py`，也没有重跑任何实验。`results/rl/` 下的八组 0/50
+  与对应的 checkpoint 原样保留。
+- 修正清单（按优先级）：**#1/#2** 把 `prm_loss_weight` 还给 Q 项、`aux_loss_weight`
+  接到 BC 项 → **#3** BC 改 `reduce_sum` → **#4** Q 项乘 0.001 → **#5** 补
+  `action_l2=1.0`。这五项是纯代码改动，**不需要 GPU**，也不改变现有结果的解读。
+- 次要项 **#6–#15** 建议在主要项验证有效之后逐条消融，否则一次改太多，
+  分不清是哪一项起了作用。
 
 ---
 
@@ -303,7 +400,6 @@ ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是
 3. 所以这套接入的边界不在「能不能调用物理原语」，而在「能不能把一串正确的原语
    按正确顺序、带正确参数执行完」。
 
-
 ---
 
 ## 五、空着的格子
@@ -317,7 +413,8 @@ ECM 是内窥镜相机臂（4 关节、无夹爪、无工件），和 PSM 不是
 | SAC+HER × 3 个 ECM/跟踪任务 | `ActiveTrack` 用稠密奖励，得改 `her` 配置，不是直接套 | 高 |
 | BC × 双臂 | 先要有 oracle 示范；双臂 oracle 本身不是满分（18/20） | 中 |
 | ~~HER+示范、DDPG（官方另两支）~~ | ✅ 已补：HER+DEMO 四种变体、1e5 步，均 0/50（见「三·二」） | 已完成 |
-| **官方配方的忠实复现（batch 1024 + 2 环境）** | 本仓库只做到 batch 256 / 1 环境；这是「三·二」里 0/50 与官方 81.3% 之间**唯一还没排除**的口径差 | **需要 GPU**，或 CPU 上 ~4 h/任务 |
+| **按官方 `pi_loss` 公式修正后的 HER+DEMO** | `prm_loss_weight` 应乘 Q 项与 `action_l2`、`aux_loss_weight=0.0078` 乘 BC、BC 用 `reduce_sum`、补 `action_l2=1.0`（见「三·二」#1–#5）。这是 0/50 与 81.3% 之间**最主要**的差距 | 纯代码改动，**不需要 GPU**；CPU 上 ~1 h/任务 |
+| 官方配方的其余口径（batch 1024、2 环境、`Normalizer`） | 只有在损失改对之后才值得逐项对比 —— 它们影响样本利用率与有效学习率，而不是「BC 到底有没有参与优化」 | batch 1024 倾向 GPU；2 环境 CPU 也可 |
 | **GPU 规模下的 SAC（1e6+ 步）** | 本项目只在 CPU 上跑过 | **需要 GPU** |
 | **所有任务的「不同模型」对比** | 换 `--model` 重跑 `play_suite` | **卡在平台侧**（见下） |
 
