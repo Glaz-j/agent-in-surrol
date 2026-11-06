@@ -10,6 +10,9 @@
 [Astra benchmark](docs/astra-benchmark-20261107.md)；安装步骤见
 [本机环境验收](docs/local-setup-20261107.md)，复现边界与后续研究见
 [原生流程审计](docs/native-reproduction-audit.md)和[研究路线](docs/research-directions-20261107.md)。
+随后完成的[20 局配对 pilot](results/astra-paired-pilot-20261107/report.md)中，cells 和直接工具均为 10/10；
+模型回复为 37 对 71，总 tokens 为 440,253 对 853,788。仅属已见 seed 0 的描述性结果，完整对照另按 200 局推进。
+唯一历史失败的[物理诊断](docs/bipeg-seed4-physics-diagnostic-20261107.md)及[第二平台可行性](docs/second-benchmark-feasibility-20261107.md)也已记录。
 下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
 
 > 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个

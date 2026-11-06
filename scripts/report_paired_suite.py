@@ -7,6 +7,11 @@ import hashlib
 import json
 from pathlib import Path
 
+if __package__:
+    from .report_astra_suite import tracking_quality
+else:
+    from report_astra_suite import tracking_quality
+
 INTERFACES = ('cells', 'primitive_tools')
 TOKENS = ('input_tokens', 'output_tokens', 'cached_input_tokens', 'reasoning_output_tokens', 'total_tokens')
 
@@ -194,6 +199,8 @@ def audit_episode(root, cell, manifest):
                    pair_evidence=pair, tokens=totals, actual_models=models,
                    counts={k: accounting[k] for k in ('successful_model_replies', 'http_attempts',
                        'interface_calls_executed', 'primitive_calls', 'stateful_primitive_calls', 'env_steps')})
+        if cell['task'] == 'ActiveTrack':
+            row['tracking_quality'] = tracking_quality(ledger, accounting['env_steps'])
     except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
         row['status'] = 'incomplete_or_invalid'
         row['errors'].append(str(exc))
@@ -246,6 +253,8 @@ def audit(root):
         interfaces[interface]['active_track_survival'] = dict(
             planned=sum(r['task'] == 'ActiveTrack' for r in selected),
             successes=sum(r['task'] == 'ActiveTrack' and r['success'] for r in valid))
+        interfaces[interface]['active_track_quality'] = [dict(seed=r['seed'], **r['tracking_quality'])
+            for r in valid if r['task'] == 'ActiveTrack']
     return dict(schema='paired-independent-audit-v1', manifest_sha256=manifest['identity_sha256'],
                 fake=manifest['identity']['config']['fake'], planned_episodes=len(plan),
                 valid_episodes=sum(r['valid'] for r in rows), verified_pairs=sum(p['verified'] for p in pairs),
