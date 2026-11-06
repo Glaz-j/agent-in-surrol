@@ -1,8 +1,8 @@
-# Candidate executor, before optimization
+# Development program repair
 
-This package represents and executes **new** development candidates and provides
-an independently auditable single-attempt generation component. It does not yet
-select tests or run a repair search, and it claims no measured improvement.
+This package represents and executes **new** development candidates, selects
+development tests, and runs a bounded search with independently audited evidence.
+Implementation and synthetic validation alone imply no measured improvement.
 The original P0 baseline stays in its unchanged `repro.offline` bundle as the
 complete assistant response sequence. A candidate is a separate artifact; its
 `parent_policy_sha256` names either the complete task policy object in that bundle
@@ -10,8 +10,8 @@ or a complete, hash-verified ancestor candidate. An explicit `--ancestors` JSON
 list supplies all candidate ancestors in direct-parent-first order. Every link
 must match its hash, task and source bundle, with no repeats, and terminate at
 the exact original P0 policy object. Missing or extra links are rejected. The
-saved lineage proves identity only; a future suite must separately verify that
-any required parent passed its development acceptance gate.
+saved lineage proves identity only; the suite separately records whether any
+required parent passed its development acceptance gate.
 
 Each candidate cell becomes exactly one native `python` tool call, followed by
 one final `finish`. The unchanged native `run_openai_agent`, `ArmToolkit` and
@@ -39,14 +39,12 @@ tool turns, primitive ledger, zero-cost dispatch journal and backend verdict.
 Implementation identity includes every new repair Python/Markdown file and the
 complete identity of its unchanged offline/evaluator/environment dependencies.
 An optional `--expected-implementation` file binds an independent episode process
-to the identity frozen by a future suite; a mismatch is rejected before output.
+to the identity frozen by the suite; a mismatch is rejected before output.
 
-The CLI defaults to validation only. `--run` is an explicit execution mode, but
-**a future suite must run every episode in a separate process with an external
-watchdog**: the native deadline does not interrupt arbitrary Python computation.
-No repair suite or complete search protocol is implemented here. Do not run real
-candidates until their generation, selection, budgets and evaluation plan have
-been independently frozen.
+The episode CLI defaults to validation only. The production suite runs every
+new episode in a separate process with a 150-second external watchdog around
+the native 120-second budget. The native deadline alone does not interrupt
+arbitrary Python computation. A frozen campaign is required before dispatch.
 
 `generation.py` accepts an already frozen request body and host provenance. Its
 CLI also defaults to validation; `--run` permits exactly one HTTP attempt with
@@ -62,7 +60,19 @@ The exact request/response bodies and hashes are archived unless known
 credentials or unsupported content encoding prevent safe inspection. Headers
 are allowlisted; exceptions retain their type only. Oversized responses stop
 the transport and retain an incomplete-prefix hash, not a truncated candidate.
-The caller still needs a hard process deadline around network generation: an
-HTTP operation timeout is not an absolute overall deadline. A future scheduler
-must bind ancestry, source/evaluator identities, branch budgets and acceptance
-gates; this component alone does not prove an RSI implementation or result.
+The suite imposes a 930-second external deadline around generation. An HTTP
+operation timeout alone is not an absolute overall deadline.
+
+`production.py` defaults to preparing an immutable plan. It independently
+reaudits the original 120 episodes and the three predeclared failure repeats,
+binds the public-feedback source bytes, freezes test-selection permutations and
+API documentation, and records the full implementation/environment identity.
+`--run` uses the existing plan. Only the model-generation child receives the
+selected API credential. The suite never replaces an interrupted or unknown
+attempt with a retry.
+
+The first protocol has three tasks, five methods, two generation rounds per
+method and a final development comparison. See the [frozen-plan protocol](../../docs/repair-development-protocol-v2.md).
+The original bank, candidate selection and final comparison all use known
+development seeds 0–39. None is an untouched test set. Raw per-attempt evidence
+must be independently audited before reporting improvement.

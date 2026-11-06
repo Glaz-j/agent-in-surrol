@@ -17,6 +17,8 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 [另 90 个开发场景](results/offline-fixed-dev1-9-20261107/report.md)为 **88/90**，评测新增模型调用为 0，来源生成成本单列。
 这是固定程序开发基线，尚无 RSI 改进结论。三个任务已按[预先提交的计划](docs/code-repair-development-plan-20261107.md)扩展到 seeds 0–39：
 [开发 bank 为 114/120](results/offline-headroom-dev10-39-20261107/report.md)，选定的[三个失败重复检查](results/offline-failure-confirmation-20261107/report.md)均重现，初态和规范化原语记录一致。
+[程序修复开发协议 v2](docs/repair-development-protocol-v2.md)及执行链已实现，141 项修复模块测试通过；
+真实原始 bank 与首轮提示词预检通过。计划比较五种方法、每个任务每种方法两次生成，目前尚无候选收益结论。
 独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
 下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
 

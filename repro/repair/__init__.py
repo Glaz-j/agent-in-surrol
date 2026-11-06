@@ -1,7 +1,7 @@
-"""Development-only candidate representation and native offline execution.
+"""Development-only program repair with frozen evidence and native execution.
 
-This package does not generate candidates or implement an optimizer. Original
-P0 policies remain the untouched whole-response sequences in repro.offline.
+Original P0 policies remain the untouched whole-response sequences in
+repro.offline; all new search artifacts belong to a separate repair campaign.
 """
 from pathlib import Path
 import sys
