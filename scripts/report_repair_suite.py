@@ -545,11 +545,13 @@ class Audit:
             for task in TASKS:
                 rows = [item["audit"] for name, item in self.logical.items() if name.startswith(f"final/{task}/{method}/") and item["audit"]]
                 success = sum(r["environment_success"] is True for r in rows)
-                tasks[task] = {"planned": 40, "verified": len(rows), "successes": success, "success_fraction_planned": success / 40,
+                tasks[task] = {"planned": 40, "verified": len(rows), "successes": success,
+                               "success_fraction_planned": success / 40 if len(rows) == 40 else None,
                                "complete": len(rows) == 40, "environment_steps_logical": sum(r["env_steps"] for r in rows)}
             method_reports[method] = {"planned": 120, "verified": sum(r["verified"] for r in tasks.values()),
                 "successes": sum(r["successes"] for r in tasks.values()),
-                "success_fraction_planned": sum(r["successes"] for r in tasks.values()) / 120, "tasks": tasks}
+                "success_fraction_planned": sum(r["successes"] for r in tasks.values()) / 120
+                    if all(r["complete"] for r in tasks.values()) else None, "tasks": tasks}
         known_cost = [g for g in self.generations if g["tokens"] is not None]
         unknown_cost = len(actual_generations) - len(known_cost)
         token_totals = {k: sum(g["tokens"][k] for g in known_cost if g["tokens"].get(k) is not None) for k in evidence.TOKENS}
@@ -567,7 +569,7 @@ class Audit:
             by_phase[phase] = {"planned": denominator, "verified_logical": len(rows),
                 "audited": sum(v["audit"] is not None for v in rows), "not_dispatched": sum(v["audit"] is None for v in rows),
                 "missing_or_invalid": denominator - len(rows), "successes": sum(v["audit"] is not None and v["audit"]["environment_success"] for v in rows)}
-        return {"schema": "pyrua-surrol-repair-independent-report-v1", "complete_valid": complete,
+        return {"schema": "pyrua-surrol-repair-independent-report-v2", "complete_valid": complete,
             "result_status": "complete_valid" if complete else "partial_or_invalid", "fake": self.config["fake"],
             "evaluation_split": "development; no held-out claim", "manifest_sha256": self.mhash,
             "bundle_sha256": self.bundle["bundle_sha256"], "protocol_sha256": self.identity["protocol_sha256"],
@@ -604,6 +606,7 @@ class Audit:
                 "Each task/method has 40 development cases; each method totals 120. These are reused development scenes, not held-out generalization.",
                 "Logical reuse never multiplies source generation cost or unique physical execution cost. Full and selected-source subtotals are not additive.",
                 "Unknown/missing/outer-timeout evidence supplies no verified environment verdict; token sums are known lower bounds when coverage is incomplete.",
+                "Final success fractions are null until the full task/method denominator is verified; partial successes are observed counts only.",
                 "Backend success is independent of finish claims and ordinary Python exceptions. Gate acceptance also requires the declared access/evidence checks.",
                 "Provider model strings are self-reported; zero evaluation network use follows bound implementation and logs, not independent packet capture.",
                 "Selection snapshots are checked for prior same-policy evidence and frozen case/provenance bindings; this report does not rerun the sampler or prompt builder.",
@@ -617,12 +620,17 @@ def audit(root, archive_root=None):
 
 
 def markdown(report):
+    def observed(value):
+        if value["verified"] == value["planned"]:
+            return f"{value['successes']}/{value['planned']}"
+        return f"{value['successes']} observed; {value['verified']}/{value['planned']} verified"
+
     lines = [f"Repair development report: {report['result_status']}", "",
              f"Synthetic artifacts: {report['fake']}. Generation terminals: {report['verified_terminal_slots']}/30.", "",
              "| Method | BiPegTransfer | NeedleRegrasp | PegTransfer | Total |", "|---|---:|---:|---:|---:|"]
     for method, value in report["methods"].items():
-        cells = [f"{value['tasks'][task]['successes']}/40 ({value['tasks'][task]['verified']} verified)" for task in TASKS]
-        lines.append("| " + " | ".join([method] + cells + [f"{value['successes']}/120"]) + " |")
+        cells = [observed(value['tasks'][task]) for task in TASKS]
+        lines.append("| " + " | ".join([method] + cells + [observed(value)]) + " |")
     cost = report["generation_cost"]
     lines += ["", "All cases are development scenes; no held-out claim.", "",
               f"Verified final slots: {report['logical']['final']['audited']}/720. Unique verified physical episodes: {report['evaluation_cost']['unique_verified_physical_episodes']}.",

@@ -385,6 +385,7 @@ class RepairReportTests(unittest.TestCase):
         self.assertEqual(result["confirmation_extra_cost"]["extra_episodes"], 3)
         self.assertEqual(result["methods"]["B0"]["successes"], 117)
         self.assertEqual(result["methods"]["A1"]["tasks"]["PegTransfer"]["successes"], 39)
+        self.assertEqual(result["methods"]["A1"]["success_fraction_planned"], 117 / 120)
 
     def test_missing_final_keeps_denominator_and_cannot_report_success(self):
         case = self.archive.cases[0]
@@ -392,6 +393,11 @@ class RepairReportTests(unittest.TestCase):
         result = self.archive.audit()
         self.invalid(result)
         self.assertEqual(result["methods"]["A1"]["tasks"][case["task"]]["verified"], 39)
+        self.assertIsNone(result["methods"]["A1"]["tasks"][case["task"]]["success_fraction_planned"])
+        self.assertIsNone(result["methods"]["A1"]["success_fraction_planned"])
+        self.assertEqual(result["methods"]["B4"]["success_fraction_planned"], 117 / 120)
+        self.assertIn("observed; 39/40 verified", report.markdown(result))
+        self.assertIn("observed; 119/120 verified", report.markdown(result))
         self.assertIsNone(result["evaluation_cost"]["model_calls"])
 
     def test_raw_generation_not_serialized_valid_flag_is_authority(self):
