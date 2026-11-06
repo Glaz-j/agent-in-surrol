@@ -1,7 +1,8 @@
 # Candidate executor, before optimization
 
-This package only represents and executes **new** development candidates. It does
-not generate candidates, select tests, implement RSI, or claim an improvement.
+This package represents and executes **new** development candidates and provides
+an independently auditable single-attempt generation component. It does not yet
+select tests or run a repair search, and it claims no measured improvement.
 The original P0 baseline stays in its unchanged `repro.offline` bundle as the
 complete assistant response sequence. A candidate is a separate artifact; its
 `parent_policy_sha256` names either the complete task policy object in that bundle
@@ -43,6 +44,25 @@ to the identity frozen by a future suite; a mismatch is rejected before output.
 The CLI defaults to validation only. `--run` is an explicit execution mode, but
 **a future suite must run every episode in a separate process with an external
 watchdog**: the native deadline does not interrupt arbitrary Python computation.
-No repair suite or candidate-generation protocol is implemented here. Do not run
-real candidates until their generation, selection, budgets and evaluation plan
-have been independently frozen.
+No repair suite or complete search protocol is implemented here. Do not run real
+candidates until their generation, selection, budgets and evaluation plan have
+been independently frozen.
+
+`generation.py` accepts an already frozen request body and host provenance. Its
+CLI also defaults to validation; `--run` permits exactly one HTTP attempt with
+zero retries. It requires the exact `gpt-6-astra`/high/8192 submission contract,
+at most 128000 UTF-8 request bytes, and at most 16 MiB response bytes. These byte
+limits are not token counts. Provider-reported input, cached input, output,
+reasoning and total tokens are retained independently of candidate validity;
+missing optional details and unavailable costs stay unknown. A wrong model or
+invalid required usage prevents candidate acceptance. The component never fixes
+model code or JSON, and only the host supplies source/parent identities.
+
+The exact request/response bodies and hashes are archived unless known
+credentials or unsupported content encoding prevent safe inspection. Headers
+are allowlisted; exceptions retain their type only. Oversized responses stop
+the transport and retain an incomplete-prefix hash, not a truncated candidate.
+The caller still needs a hard process deadline around network generation: an
+HTTP operation timeout is not an absolute overall deadline. A future scheduler
+must bind ancestry, source/evaluator identities, branch budgets and acceptance
+gates; this component alone does not prove an RSI implementation or result.
