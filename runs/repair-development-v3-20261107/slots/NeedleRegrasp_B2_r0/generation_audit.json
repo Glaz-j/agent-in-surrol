@@ -1,0 +1,68 @@
+{
+  "artifact_ref": "/mnt/e/so101/project_trials/pyrua-surrol/runs/repair-development-v3-20261107/operations/generation/NeedleRegrasp_B2_r0/artifact",
+  "artifact_sha256": "ad40c77a4c34275c403cdc5fe60c0e994fd6231b0a0ddbf9615e95afc994ce03",
+  "candidate": {
+    "candidate_sha256": "9be8a62550f2463cb87bbc54a67702ddb48c515f05d2461502d2dcd8fe86847c",
+    "cells": [
+      {
+        "code": "import math\n\ninitial0 = robo.state(arm=0)\nu = 0.01 * initial0.world_scale\nreceiver_offset = 0.0008 * initial0.world_scale\nhandoff_pitch = -math.pi / 6.0\n\ndef active():\n    s = robo.state()\n    return not s.terminated and not s.truncated and s.steps_left > 0\n\ndef move_arm(point, jaw, arm, limit, pitch=None):\n    if not active():\n        return None\n    allowance = min(limit, robo.state().steps_left)\n    return robo.move_to(list(point), gripper=jaw, arm=arm,\n                        target_pitch=pitch, step_clip=0.5*u,\n                        max_steps=allowance)\n\ndef move_pair(point0, jaw0, point1, jaw1, limit):\n    if not active():\n        return None\n    return robo.move_to_both(list(point0), jaw0, list(point1), jaw1,\n                             target_angle0=handoff_pitch,\n                             target_angle1=handoff_pitch,\n                             step_clip=0.5*u,\n                             max_steps=min(limit, robo.state().steps_left))\n\ndef grip_arm(closed, arm, count):\n    if not active():\n        return None\n    return robo.set_gripper(closed, arm=arm,\n                            steps=min(count, robo.state().steps_left))\n\ndef report(label):\n    a = robo.state(arm=0)\n    b = robo.state(arm=1)\n    print(label, 'step', a.step, 'remaining', a.steps_left,\n          'holding', a.holding, b.holding, 'distance', b.goal_dist,\n          'success', b.success)",
+        "title": "Budgeted NeedleRegrasp helpers"
+      },
+      {
+        "code": "def transfer_needle():\n    if not active():\n        return\n    a = robo.state(arm=0)\n    b = robo.state(arm=1)\n    if a.grasp_point is None or b.grasp_point is None:\n        print('No public needle grasp geometry available')\n        return\n\n    if not b.holding:\n        # Translate the two observed grasp links together to the midline.\n        # This retains their separation instead of assuming a scene position.\n        g0 = list(a.grasp_point)\n        g1 = list(b.grasp_point)\n        shift_y = -0.5 * (g0[1] + g1[1])\n        donor_target = list(g0)\n        donor_target[1] += shift_y\n        receiver_hover = list(g1)\n        receiver_hover[0] += receiver_offset\n        receiver_hover[1] += shift_y\n        receiver_hover[2] += 0.16*u\n        report('parallel handoff travel')\n        travel = move_pair(donor_target, -1.0, receiver_hover, 1.0, 15)\n        if not active():\n            return\n        if travel is None or not travel.first.reached:\n            print('Donor handoff travel did not converge; retaining donor grip')\n            return\n\n        # Rotation and carrying can move the needle inside the donor's jaws.\n        # Reacquire the receiving endpoint before descending vertically.\n        b = robo.state(arm=1)\n        receive = list(b.grasp_point)\n        receive[0] += receiver_offset\n        hover = list(receive)\n        hover[2] += 0.16*u\n        above = move_arm(hover, 1.0, 1, 4, handoff_pitch)\n        if not active():\n            return\n        if above is None or not above.reached:\n            print('Receiver hover not reached; retaining donor grip')\n            return\n        down = move_arm(receive, 1.0, 1, 3, handoff_pitch)\n        if not active():\n            return\n        if down is None or not down.reached:\n            print('Receiver descent not reached; retaining donor grip')\n            return\n        if robo.state().steps_left < 17:\n            print('Insufficient remaining budget for controlled handoff and delivery')\n            return\n\n        # The receiver closes while the donor still supports the needle.\n        grip_arm(True, 1, 4)\n        if not active():\n            return\n        report('receiver closed')\n        grip_arm(False, 0, 2)\n        if not active():\n            return\n\n        # Do not retreat upward or sideways: either sweeps the needle away.\n        retreat = list(robo.state(arm=0).tip_pos)\n        retreat[0] -= 0.02 * initial0.world_scale\n        moved_back = move_arm(retreat, 1.0, 0, 6)\n        if not active():\n            return\n        if moved_back is None or not moved_back.reached:\n            print('Donor retreat incomplete')\n            return\n        report('handoff verified')\n\n        # A closed receiver may require a small vertical lift to activate.\n        b = robo.state(arm=1)\n        if not b.holding:\n            lift = list(b.tip_pos)\n            lift[2] += 0.5*u\n            move_arm(lift, -1.0, 1, 3)\n            if not active():\n                return\n            if not robo.state(arm=1).holding:\n                print('Receiver did not acquire needle; stopping without blind transport')\n                return\n\n    b = robo.state(arm=1)\n    destination = b.place_point\n    if destination is None:\n        destination = b.desired_goal\n    report('receiver delivery')\n    delivery = move_arm(destination, -1.0, 1,\n                        min(14, robo.state().steps_left))\n    if not active():\n        return\n    report('delivery measured')\n\n    # Use the tracked point residual, not a memorized tool/object offset.\n    # Keep the receiver closed: the native predicate may fire during motion.\n    b = robo.state(arm=1)\n    if b.holding and b.steps_left > 0:\n        corrected = [b.tip_pos[i] + b.desired_goal[i] - b.achieved_goal[i]\n                     for i in range(3)]\n        move_arm(corrected, -1.0, 1, min(6, b.steps_left))\n\ntransfer_needle()\nreport('final native state')",
+        "title": "Live-geometry handoff and goal delivery"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete, state-dependent NeedleRegrasp replacement policy. No robot actions were executed during synthesis; runtime success is determined solely by the simulator's native predicate."
+    },
+    "parent_policy_sha256": "4cab17eac24cd8bb2cfe2ca8535c2a60e1cda584e4895b6a0240303852d6572a",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "NeedleRegrasp"
+  },
+  "candidate_sha256": "9be8a62550f2463cb87bbc54a67702ddb48c515f05d2461502d2dcd8fe86847c",
+  "cost_known": true,
+  "errors": [],
+  "evidence_sha256": {
+    "../execution.json": "e4894bbe83d25203ed8ba4e99ba931b3c2ddbb807d162636c060d9f9973a3804",
+    "../process.json": "d7c1033d75cfdc4a6618904708b7efafa84df2f910603eae76c0e558bd15118c",
+    "candidate.json": "2846a1dad3cb271486104c7bc4da6a4744bef0267589bcc5901dc9a9c3a01863",
+    "claim.json": "5d02b30ded3dd424b2af34efcdbcf55341858bf120d9f9f546b59c7278af1506",
+    "diagnosis.json": "7436c0e7b92fb41fac0e46a65ebddaf5823e894e98e2df05346b609a6f842eff",
+    "request.body.json": "0cab814621c8f1045532fec57cb9f002711e677d0c0fe88957f827d1725cab02",
+    "response.body": "5866e1b169b19af8c030ee3335391bc7bad7c74a8e12c7c8761034437c940721",
+    "response.metadata.json": "541587f8298e641453715424d393149b54607110b39f151f6bba459fa32b196a",
+    "result.json": "16e9a15cfdc2affd9e7c3d5acd5700c94ae6347926846e8c516b71b5e056a7c1"
+  },
+  "failure_kind": null,
+  "http_attempts": 1,
+  "http_status": 200,
+  "policy_violation": false,
+  "provider_usage": {
+    "completion_tokens": 2666,
+    "completion_tokens_details": {
+      "reasoning_tokens": 1034
+    },
+    "prompt_tokens": 11836,
+    "prompt_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_creation_tokens": 0,
+      "cached_tokens": 0
+    },
+    "total_tokens": 14502
+  },
+  "response_model": "gpt-6-astra",
+  "status": "valid_candidate",
+  "tokens": {
+    "cached_input_tokens": 0,
+    "input_tokens": 11836,
+    "output_tokens": 2666,
+    "reasoning_output_tokens": 1034,
+    "total_tokens": 14502
+  },
+  "usable_candidate": true,
+  "valid": true,
+  "wall_s": 70.95213667099961
+}
