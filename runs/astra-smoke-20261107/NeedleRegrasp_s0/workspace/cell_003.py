@@ -1,0 +1,6 @@
+g1=np.array(robo.state(1).grasp_point)
+print(robo.move_to((g1+np.array([0,0,.16*u])).tolist(),1,arm=1,step_clip=.5*u,max_steps=3))
+print(robo.move_to(g1.tolist(),1,arm=1,step_clip=.3*u,max_steps=3))
+print(robo.set_gripper(True,arm=1,steps=4))
+print(robo.set_gripper(False,arm=0,steps=2))
+print(robo.state(0)); print(robo.state(1))

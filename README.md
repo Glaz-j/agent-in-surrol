@@ -4,6 +4,13 @@
 [SurRoL](https://github.com/med-air/SurRoL) 手术机器人仿真器上：让 LLM 直接写一段
 `run(robo)` 程序来驱动 dVRK PSM，而不是每走一小步就输出一个动作。
 
+**2026-11-07 复现进展：** 已在本机 WSL 配置依赖一致的 SurRoL 环境，并通过 Astra
+真实调用验证。完整 10 任务 × 10 seeds 的新基线协议见
+[Astra benchmark](docs/astra-benchmark-20261107.md)；安装步骤见
+[本机环境验收](docs/local-setup-20261107.md)，复现边界与后续研究见
+[原生流程审计](docs/native-reproduction-audit.md)和[研究路线](docs/research-directions-20261107.md)。
+下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
+
 > 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个
 > + ECM 跟踪两个）。每个任务都有"官方 oracle 上限 + 手工专家策略"两条基线，
 > 专家策略在全部 10 个任务上达到或超过同 seed 区间的 oracle，双臂、ECM 与跟踪
