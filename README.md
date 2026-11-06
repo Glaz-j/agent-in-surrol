@@ -2,7 +2,7 @@
 
 把 [PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean) 的 **code-as-action** 范式接到
 [SurRoL](https://github.com/med-air/SurRoL) 手术机器人仿真器上：让 LLM 直接写一段
-`run(robo)` 程序来驱动 dVRK PSM，而不是每走一小步就输出一个动作。
+Python 代码，在持久 cell 中组合机器人原语、读取状态和处理反馈，驱动 dVRK PSM 与 ECM。
 
 **2026-11-07 Astra 全任务结果：99/100。** 当前适配器的 10 任务 × 10 seeds 已全部完成并独立审计，
 目标任务 89/90、ActiveTrack 存活 10/10，唯一失败为 BiPegTransfer seed 4。无缺失或基础设施错误。
@@ -13,6 +13,10 @@
 随后完成的[20 局配对 pilot](results/astra-paired-pilot-20261107/report.md)中，cells 和直接工具均为 10/10；
 模型回复为 37 对 71，总 tokens 为 440,253 对 853,788。仅属已见 seed 0 的描述性结果，完整对照另按 200 局推进。
 唯一历史失败的[物理诊断](docs/bipeg-seed4-physics-diagnostic-20261107.md)及[第二平台可行性](docs/second-benchmark-feasibility-20261107.md)也已记录。
+随后冻结全部 10 个 seed-0 程序：[源场景回放一致性](results/offline-fixed-source0-20261107/report.md)为 10/10；
+[另 90 个开发场景](results/offline-fixed-dev1-9-20261107/report.md)为 **88/90**，评测新增模型调用为 0，来源生成成本单列。
+这是固定程序开发基线，尚无 RSI 改进结论。三个任务正在按[预先提交的计划](docs/code-repair-development-plan-20261107.md)扩展开发场景。
+独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
 下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
 
 > 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个
@@ -25,9 +29,9 @@
 
 ## 为什么做这件事
 
-PyRUA-Lean 在 LIBERO / RoboCasa / RoboDojo 上验证过：一个 LLM 调用写完一整段操作程序，
-比"每步一次工具调用"省 token，也能在程序里写重试和校验。它成立的前提是**机器人的物理
-足够可预测，模型能从文档里推出该发什么命令**。
+PyRUA-Lean 在 LIBERO / RoboCasa / RoboDojo 等平台研究交互式代码操控：一次模型回复可组合多个机器人原语，
+在程序中读取状态、分支、重试和校验，之后仍可继续追加代码与按需观测。程序组合能否节省模型交互，
+需要在相同原语、观测和预算下与工具接口配对比较；本仓库明确保留当前适配器的专家知识条件。
 
 SurRoL 正好是这套前提的压力测试场：
 

@@ -25,7 +25,7 @@ BiPegTransfer、NeedleRegrasp、PegTransfer 加上各自源场景 seed 0 后为 
 
 上述条件检查不证明一定能修复这些失败，也不保证研究新颖性。若基线接近天花板或缺乏可重复反例，将如实报告，另立明确的扰动协议；不改原成功阈值、原语或隐藏增加测试难度。
 
-旧文档明确记载 NeedleRegrasp 专家开发覆盖 seeds 0–59；旧 BC/HER 示范也可能覆盖到 99。因此早期草案中的 validation 40–79 提案已撤回，不能将它称为未接触数据。最终 test 1000–1099 也仍是待核查提案，本计划没有执行这些场景。validation 和最终 test 将在历史使用核查后另行冻结，不因没有找到本地日志就断言从未使用。
+[历史使用审计](seed-provenance-audit-20261107.md)确认旧文档记载 NeedleRegrasp 专家开发覆盖 seeds 0–59；旧 BC/HER 示范也可能覆盖到 99。因此早期草案中的 validation 40–79 提案已撤回，不能将它称为未接触数据。最终 test 1000–1099 也仍是待冻结提案，本计划没有执行这些场景。validation 和最终 test 将另行冻结，不因没有找到本地日志就断言从未使用。
 
 ```bash
 python -m repro.offline.suite \
