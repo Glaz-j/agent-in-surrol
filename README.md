@@ -29,6 +29,8 @@ v3 已启动；[前三个闭合名额的 Git 归档核验](results/repair-develo
 [新颖性核查](docs/repair-novelty-audit-20261107.md)表明失败反馈、测试多样性与回归 gate 已有直接先例；当前组合仍是待检验的可行性方案，不能据此主张新算法贡献。
 独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
 作者版Codex CLI 0.155.1已隔离安装，[经本地代理的Astra文本/工具真实往返](docs/codex-astra-transport-preflight-20261107.md)通过；
+[原生 Codex/MCP 合成验证](docs/native-codex-synthetic-validation-20261107.md)已固定可复核的最终六例：完整响应验证前不释放动作，五种错误响应均为零 MCP/原语调用；这是改变流式时序的受限技术链路，尚非原生机器人 benchmark 结果。
+[WSL 到真实 Windows worker 的假 SSE 断连检查](docs/codex-worker-cancel-20261107.md)也已通过，保留首个无效测试及清理记录；其结论仅覆盖客户端断连路径。
 [原生提示词来源审计](docs/libero-native-prompt-provenance-20261107.md)记录了尚未恢复的原始 clean guides 等复现边界。
 已另存[可重建的 Appendix-E-derived 指南](docs/libero-derived-guides-20261107.md)及零 API/仿真的路由验证；它们不是找回的原论文提示词字节。
 原生 [Pi 单服务内存诊断](docs/libero-pi-memory-probe-20261107.md)在 15.24 秒触发 Windows 物理内存保护并清理，尚未就绪；没有 SAM/仿真/API 调用，不能据此声称完整 LIBERO 模型栈已可运行。
