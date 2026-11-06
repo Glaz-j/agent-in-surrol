@@ -15,7 +15,8 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 唯一历史失败的[物理诊断](docs/bipeg-seed4-physics-diagnostic-20261107.md)及[第二平台可行性](docs/second-benchmark-feasibility-20261107.md)也已记录。
 随后冻结全部 10 个 seed-0 程序：[源场景回放一致性](results/offline-fixed-source0-20261107/report.md)为 10/10；
 [另 90 个开发场景](results/offline-fixed-dev1-9-20261107/report.md)为 **88/90**，评测新增模型调用为 0，来源生成成本单列。
-这是固定程序开发基线，尚无 RSI 改进结论。三个任务正在按[预先提交的计划](docs/code-repair-development-plan-20261107.md)扩展开发场景。
+这是固定程序开发基线，尚无 RSI 改进结论。三个任务已按[预先提交的计划](docs/code-repair-development-plan-20261107.md)扩展到 seeds 0–39：
+[开发 bank 为 114/120](results/offline-headroom-dev10-39-20261107/report.md)，选定的[三个失败重复检查](results/offline-failure-confirmation-20261107/report.md)均重现，初态和规范化原语记录一致。
 独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
 下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
 
