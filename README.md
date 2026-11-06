@@ -21,8 +21,11 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 这是固定程序开发基线，尚无 RSI 改进结论。三个任务已按[预先提交的计划](docs/code-repair-development-plan-20261107.md)扩展到 seeds 0–39：
 [开发 bank 为 114/120](results/offline-headroom-dev10-39-20261107/report.md)，选定的[三个失败重复检查](results/offline-failure-confirmation-20261107/report.md)均重现，初态和规范化原语记录一致。
 [程序修复开发协议 v2](docs/repair-development-protocol-v2.md)及执行链已实现，141 项修复模块测试通过；
-真实原始 bank 与首轮提示词预检通过。计划比较五种方法、每个任务每种方法两次生成，目前尚无候选收益结论。
+真实原始 bank 与首轮提示词预检通过。v2在前三次生成后发现静态检查器混淆函数局部变量，已[技术中止并完整留证](results/repair-development-v2-20261107/report.md)，
+实际新增生成成本55,530 tokens、新候选环境评测0次；两次误拒不算模型或方法失败。修复检查器后将另建版本，尚无候选收益结论。
 独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
+作者版Codex CLI 0.155.1已隔离安装，[经本地代理的Astra文本/工具真实往返](docs/codex-astra-transport-preflight-20261107.md)通过；
+[原生提示词来源审计](docs/libero-native-prompt-provenance-20261107.md)记录了尚未恢复的clean guides等复现边界。
 下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
 
 > 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个

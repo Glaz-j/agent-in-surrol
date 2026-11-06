@@ -85,3 +85,7 @@ python scripts/report_paired_suite.py --suite runs/astra-paired-200-20261107 --o
 
 报告器仅读取原始证据，核对冻结计划、外部进程终态、请求/回复/模型/usage、原生消息与图像、工具ledger、初态及配对哈希。
 原始文件按字节归档；后续修复实验使用独立已冻结的开发协议，不改本表结果。
+
+已从提交 `2bc8a396f9101648262564b49eada8b8b7a22453` 的 Git archive 重新提取原始文件和两份报告器，
+在不导入模拟器/HTTP客户端的独立进程中复核，200局/100对通过，生成的JSON报告与归档报告逐项一致。
+见[归档复核记录](archive-verification.json)。
