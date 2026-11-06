@@ -1,0 +1,5 @@
+before = robo.state()
+print(before)
+probe = robo.roll_by(6.0)
+print(probe)
+print(robo.state())

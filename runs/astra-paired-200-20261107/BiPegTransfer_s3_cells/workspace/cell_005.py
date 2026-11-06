@@ -1,0 +1,6 @@
+h=robo.state(0); grip0=np.array(h.grasp_point)
+print('hover correction',robo.move_to([grip0[0],grip0[1],3.725],1,arm=0,target_yaw=h.object_yaw+math.pi,step_clip=.05,max_steps=3))
+print('receiver descend',robo.move_to(grip0,1,arm=0,step_clip=.02,max_steps=4))
+print('receiver close',robo.set_gripper(True,arm=0,steps=3))
+print('donor release',robo.set_gripper(False,arm=1,steps=2))
+print(robo.state(0));print(robo.state(1))

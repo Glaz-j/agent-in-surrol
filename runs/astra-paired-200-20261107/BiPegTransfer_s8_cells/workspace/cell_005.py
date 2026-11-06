@@ -1,0 +1,6 @@
+recv=robo.state(0); rg=np.array(recv.grasp_point)
+print(robo.move_to([rg[0],rg[1],3.725],1,arm=0,target_yaw=recv.object_yaw+math.pi,step_clip=.05,max_steps=2))
+print(robo.move_to(rg.tolist(),1,arm=0,step_clip=.02,max_steps=3))
+print(robo.set_gripper(True,arm=0,steps=3))
+print(robo.set_gripper(False,arm=1,steps=1))
+print(robo.state(0))

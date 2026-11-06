@@ -1,0 +1,4 @@
+print(robo.move_to([p[0],p[1],high],gripper=-1,step_clip=0.8*u,max_steps=9))
+if not robo.done:
+    print(robo.move_to(p.tolist(),gripper=-1,step_clip=0.4*u,max_steps=6))
+print(robo.state())

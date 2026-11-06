@@ -11,7 +11,10 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 [本机环境验收](docs/local-setup-20261107.md)，复现边界与后续研究见
 [原生流程审计](docs/native-reproduction-audit.md)和[研究路线](docs/research-directions-20261107.md)。
 随后完成的[20 局配对 pilot](results/astra-paired-pilot-20261107/report.md)中，cells 和直接工具均为 10/10；
-模型回复为 37 对 71，总 tokens 为 440,253 对 853,788。仅属已见 seed 0 的描述性结果，完整对照另按 200 局推进。
+模型回复为 37 对 71，总 tokens 为 440,253 对 853,788。随后独立完成的[200 局配对对照](results/astra-paired-200-20261107/report.md)
+中，两侧均 **99/100**；cells/直接工具的模型回复为 **382/708**，总 tokens 为 **4,550,805/8,525,375**。
+100 对初态与共享条件全部核验；模型回复少 46.0%、总 tokens 少 46.6%，两侧唯一失败均为 BiPegTransfer seed 4。
+这些场景已有开发暴露，不据此宣称未见泛化；tokens 降幅也不等同于已核验的货币节省。
 唯一历史失败的[物理诊断](docs/bipeg-seed4-physics-diagnostic-20261107.md)及[第二平台可行性](docs/second-benchmark-feasibility-20261107.md)也已记录。
 随后冻结全部 10 个 seed-0 程序：[源场景回放一致性](results/offline-fixed-source0-20261107/report.md)为 10/10；
 [另 90 个开发场景](results/offline-fixed-dev1-9-20261107/report.md)为 **88/90**，评测新增模型调用为 0，来源生成成本单列。
