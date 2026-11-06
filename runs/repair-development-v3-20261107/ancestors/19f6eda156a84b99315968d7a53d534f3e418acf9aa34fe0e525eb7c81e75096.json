@@ -1,0 +1,19 @@
+[
+  {
+    "candidate_sha256": "7538ef8f521837198b01081d1c054d3caf00198760de59fa887fecf521c4051e",
+    "cells": [
+      {
+        "code": "import math\n\n\ndef active():\n    s = robo.state()\n    return not (s.success or s.terminated or s.truncated) and s.steps_left > 0\n\n\ndef transfer_block():\n    s = robo.state()\n    if not active() or s.grasp_point is None:\n        return\n    u = 0.01 * s.world_scale\n    g = list(s.grasp_point)\n    high = g[2] + 3.5 * u\n    yaw = s.object_yaw\n    if yaw is not None:\n        yaw = yaw + math.pi\n\n    print('Approach: align above the observed grasp point')\n    hover = robo.move_to(\n        [g[0], g[1], g[2] + 2.5 * u], gripper=1.0,\n        target_yaw=yaw, step_clip=0.8 * u,\n        max_steps=min(13, robo.state().steps_left))\n    print(hover)\n    if not active():\n        return\n    if not hover.reached:\n        print('Hover not reached; do not descend or close blindly')\n        return\n\n    descent = robo.move_to(\n        g, gripper=1.0, target_yaw=yaw, step_clip=0.3 * u,\n        max_steps=min(10, robo.state().steps_left))\n    print('Grasp descent', descent)\n    if not active():\n        return\n    if not descent.reached:\n        print('Grasp point not reached; do not close')\n        return\n    if robo.state().steps_left < 5:\n        return\n\n    print('Close', robo.set_gripper(True, steps=4))\n    if not active():\n        return\n    lift = robo.move_to(\n        [g[0], g[1], high], gripper=-1.0,\n        step_clip=0.4 * u, max_steps=min(10, robo.state().steps_left))\n    print('Vertical lift', lift)\n    if not active():\n        return\n    s = robo.state()\n    print('Lift verification', s.holding, s.steps_left)\n    if not lift.reached or not s.holding:\n        print('Verified lift and holding are required before transport')\n        return\n\n    p = s.place_point\n    if p is None:\n        p = s.desired_goal\n    target = [p[0], p[1], high]\n    travel_budget = s.steps_left - 2\n    if travel_budget < 1:\n        return\n    print('Transport: remaining-budget allocation', travel_budget, target)\n    transport = robo.move_to(\n        target, gripper=-1.0, step_clip=0.8 * u,\n        max_steps=travel_budget)\n    print(transport)\n    if not active():\n        return\n    s = robo.state()\n    if not transport.reached:\n        print('Transport incomplete; retain closed jaws instead of releasing short')\n        return\n    if not s.holding:\n        print('Holding lost during transport; placement is unconfirmed')\n        return\n\n    print('Release above fixture', robo.set_gripper(\n        False, steps=min(6, s.steps_left)))\n    s = robo.state()\n    if active() and not s.holding:\n        print('Allow remaining settling time', robo.set_gripper(\n            False, steps=min(6, s.steps_left)))\n\n\ntransfer_block()\nresult = robo.state()\nprint('Native outcome', result.success, 'distance', result.goal_dist,\n      'steps', result.step, 'remaining', result.steps_left)\n",
+        "title": "Budget-aware PegTransfer policy"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete state-driven PegTransfer replacement. It preserves the demonstrated grasp and elevated release procedure, replaces the fixed nine-step transport cap with a remaining-budget allocation, and refuses to release after an unreached transport. Execution success remains determined by the native simulator."
+    },
+    "parent_policy_sha256": "9ae4a21fb35ec49c87b4b4c4b7f2b67ccc42697057308f5fd48eedfa00213f37",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "PegTransfer"
+  }
+]

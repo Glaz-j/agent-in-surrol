@@ -1,0 +1,72 @@
+{
+  "artifact_ref": "/mnt/e/so101/project_trials/pyrua-surrol/runs/repair-development-v3-20261107/operations/generation/BiPegTransfer_B2_r1/artifact",
+  "artifact_sha256": "0c2cdb110b476273dbe4651b4130ba05d7a920c1be8a2211bdd8aa7b1c33a5e9",
+  "candidate": {
+    "candidate_sha256": "b4c99c0f910d0aed625def91ba0b8480483753f44ef5b13d0ea64e6440c32174",
+    "cells": [
+      {
+        "code": "import math\n\n\ndef active():\n    s = robo.state(0)\n    return not (s.terminated or s.truncated) and s.steps_left > 0\n\n\ndef aligned_yaw(s):\n    if s.object_yaw is None:\n        return None\n    delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n    return s.tip_euler[2] + delta\n\n\ndef travel(point, grip, arm, speed, limit, yaw=None, reserve=0):\n    if not active():\n        return None\n    count = min(limit, robo.state(0).steps_left - reserve)\n    if count <= 0:\n        return None\n    result = robo.move_to(list(point), grip, arm=arm, target_yaw=yaw,\n                          step_clip=speed, max_steps=count)\n    print('move', arm, result.reached, result.steps_used, robo.state(0).steps_left)\n    return result\n\n\ndef jaws(closed, arm, count):\n    if not active():\n        return None\n    result = robo.set_gripper(closed, arm=arm,\n                              steps=min(count, robo.state(0).steps_left))\n    print('jaw', arm, closed, result.grasp_constraint)\n    return result\n\n\ndef arrived(result):\n    return result is not None and result.reached\n",
+        "title": "Public-state helpers and bounded actions"
+      },
+      {
+        "code": "def transfer_block():\n    if not active():\n        return\n    a = robo.state(0)\n    b = robo.state(1)\n    if a.n_arms != 2 or a.grasp_point is None or b.grasp_point is None:\n        print('Required bimanual grasp geometry is unavailable')\n        return\n    scale = a.world_scale\n    unit = 0.01 * scale\n    ceiling = 0.745 * scale\n    pickup = list(b.grasp_point)\n    receiver_initial = list(a.grasp_point)\n    carry_z = min(pickup[2] + 3.0 * unit, ceiling)\n    span_y = receiver_initial[1] - pickup[1]\n    carry_y = min(-0.002 * scale, max(-0.008 * scale, -0.5 * span_y))\n    predicted_receiver = [receiver_initial[0],\n                          receiver_initial[1] + carry_y - pickup[1],\n                          receiver_initial[2] + carry_z - pickup[2]]\n    receiver_hover = [predicted_receiver[0],\n                      max(0.002 * scale, predicted_receiver[1]),\n                      min(ceiling, predicted_receiver[2] + 0.043 * scale)]\n    donor_hover = [pickup[0], pickup[1], min(ceiling, pickup[2] + 2.0 * unit)]\n    yaw0 = aligned_yaw(a)\n    yaw1 = aligned_yaw(b)\n    print('Parallel approach; pickup and carry height', pickup, carry_z)\n    pair = robo.move_to_both(receiver_hover, 1.0, donor_hover, 1.0,\n                             target_angle0=yaw0, target_angle1=yaw1,\n                             step_clip=unit,\n                             max_steps=min(10, a.steps_left))\n    if not active():\n        return\n    if not pair.second.reached:\n        print('Donor hover incomplete')\n        return\n    result = travel(pickup, 1.0, 1, 0.5 * unit, 7)\n    if not active() or not arrived(result):\n        return\n    jaws(True, 1, 3)\n    if not active():\n        return\n    result = travel([pickup[0], pickup[1], carry_z], -1.0, 1,\n                    0.7 * unit, 7)\n    if not active():\n        return\n    if not arrived(result) or not robo.state(1).holding:\n        print('Pickup did not establish a lifted grasp')\n        return\n    print('Donor carrying to handoff')\n    result = travel([pickup[0], carry_y, carry_z], -1.0, 1,\n                    0.7 * unit, 9)\n    if not active():\n        return\n    if not arrived(result) or not robo.state(1).holding:\n        print('Donor carry incomplete or grasp lost')\n        return\n\n    # The bar may have shifted within the donor jaws: use its live grasp link.\n    a = robo.state(0)\n    if a.grasp_point is None:\n        return\n    handoff = list(a.grasp_point)\n    hover_z = min(ceiling, handoff[2] + 0.043 * scale)\n    print('Live receiving grasp', handoff)\n    result = travel([handoff[0], handoff[1], hover_z], 1.0, 0,\n                    unit, 5, yaw=aligned_yaw(a))\n    if not active() or not arrived(result):\n        return\n    # No lateral insertion at object height: the final approach is vertical.\n    result = travel(handoff, 1.0, 0, 0.4 * unit, 6)\n    if not active() or not arrived(result):\n        return\n    if not robo.state(1).holding:\n        print('Object lost before receiver closure')\n        return\n    jaws(True, 0, 3)\n    if not active():\n        return\n    jaws(False, 1, 2)\n    if not active():\n        return\n\n    # Keep the new jaw closed while the donor moves strictly upward.\n    a = robo.state(0)\n    b = robo.state(1)\n    retreat = [b.tip_pos[0], b.tip_pos[1], ceiling]\n    pair = robo.move_to_both(list(a.tip_pos), -1.0, retreat, 1.0,\n                             step_clip=unit,\n                             max_steps=min(3, a.steps_left))\n    if not active():\n        return\n    a = robo.state(0)\n    if not a.holding:\n        print('Receiver did not acquire the object')\n        return\n    if not pair.second.reached:\n        print('Donor retreat incomplete')\n        return\n    destination = a.place_point\n    if destination is None:\n        destination = a.desired_goal\n    print('Receiver delivery', destination, 'remaining', a.steps_left)\n    result = travel([destination[0], destination[1], a.tip_pos[2]],\n                    -1.0, 0, 0.7 * unit, 12, reserve=6)\n    if not active():\n        return\n    if not arrived(result) or not robo.state(0).holding:\n        print('Delivery incomplete; not releasing away from target')\n        return\n    # The goal is a peg: release from carry height rather than descending.\n    jaws(False, 0, 6)\n    if active():\n        jaws(False, 0, min(3, robo.state(0).steps_left))\n",
+        "title": "State-dependent bimanual peg transfer"
+      },
+      {
+        "code": "transfer_block()\nfinal_state = robo.state(0)\nprint('Native outcome:', final_state.success,\n      'steps:', final_state.step,\n      'remaining:', final_state.steps_left,\n      'goal distance:', final_state.goal_dist)\n",
+        "title": "Run policy and report native outcome"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete, state-dependent BiPegTransfer policy. No robot actions were executed during synthesis; runtime success is determined solely by the native simulator predicate."
+    },
+    "parent_policy_sha256": "59732c5b0bf043b530bde9a2b826d9ee9777fa4b43e63b2101cc99a17d78d2c2",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "BiPegTransfer"
+  },
+  "candidate_sha256": "b4c99c0f910d0aed625def91ba0b8480483753f44ef5b13d0ea64e6440c32174",
+  "cost_known": true,
+  "errors": [],
+  "evidence_sha256": {
+    "../execution.json": "390c203bb3002a74c3b598b00237201bc210fdff3f3e19e27d63b2198e671855",
+    "../process.json": "cff9af971315e8682c2e10c2f2eaed28b049f9b37fd88bc39f3c00e3126f4f78",
+    "candidate.json": "51412e6b662d2dd5e715359cec9c40d2cf44c0aaeb17ca1fa09ae9e2efb07666",
+    "claim.json": "2548a1ad734c1822da62148049f5e4109e86000f0638a866e453a1ff8d9a4092",
+    "diagnosis.json": "a1a45b3517119296c3123be45cc06a479373b2f3ceca40a03cf56d4687683e2b",
+    "request.body.json": "65fb63ec1a3978caa4eeb34edc4d154e1f15fdd6c5181cf4d43fd54d1088789f",
+    "response.body": "b8200024912f200f75a6577f3f44693cd986fc14035cbd8e5b19eec71b57a7a6",
+    "response.metadata.json": "decfd575262c30476e95077f8ef23b8cffad6375f7ca6259a1229f27c4126d78",
+    "result.json": "d44ae7254b9b780417d13caccc0ce710a3ff9197f76ff2579af92d431f3b4571"
+  },
+  "failure_kind": null,
+  "http_attempts": 1,
+  "http_status": 200,
+  "policy_violation": false,
+  "provider_usage": {
+    "completion_tokens": 2914,
+    "completion_tokens_details": {
+      "reasoning_tokens": 1034
+    },
+    "prompt_tokens": 12089,
+    "prompt_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_creation_tokens": 0,
+      "cached_tokens": 11904
+    },
+    "total_tokens": 15003
+  },
+  "response_model": "gpt-6-astra",
+  "status": "valid_candidate",
+  "tokens": {
+    "cached_input_tokens": 11904,
+    "input_tokens": 12089,
+    "output_tokens": 2914,
+    "reasoning_output_tokens": 1034,
+    "total_tokens": 15003
+  },
+  "usable_candidate": true,
+  "valid": true,
+  "wall_s": 70.05035092099934
+}

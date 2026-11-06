@@ -1,0 +1,64 @@
+{
+  "artifact_ref": "/mnt/e/so101/project_trials/pyrua-surrol/runs/repair-development-v3-20261107/operations/generation/PegTransfer_B3_r1/artifact",
+  "artifact_sha256": "240ebfee97700d20f2fc2558f58877c2e9d76b46fa47f8b6e2f5e3f58818118d",
+  "candidate": {
+    "candidate_sha256": "da2cf514dd0784e257b745364ee600474bf2b2a05ab823fb1178f15bda1085cf",
+    "cells": [
+      {
+        "code": "import math\n\n\ndef ongoing():\n    q = robo.state()\n    return not (q.success or q.terminated or q.truncated) and q.steps_left > 0\n\n\ndef motion(label, point, grip, speed, cap, reserve=0, angle=None):\n    q = robo.state()\n    if q.success or q.terminated or q.truncated:\n        return None\n    allowance = min(cap, q.steps_left - reserve)\n    if allowance <= 0:\n        print(label, 'not attempted: protected budget')\n        return None\n    result = robo.move_to(point, gripper=grip, target_yaw=angle,\n                          step_clip=speed, max_steps=allowance)\n    print(label, 'reached', result.reached, 'residual', result.final_dist,\n          'angle_reached', result.angle_reached,\n          'remaining', robo.state().steps_left)\n    return result\n\n\ndef transfer_block():\n    initial = robo.state()\n    if not ongoing() or initial.grasp_point is None:\n        return\n    u = 0.01 * initial.world_scale\n    g = list(initial.grasp_point)\n    # Freeze the resting grasp height before lifting the object.\n    high = min(g[2] + 3.5 * u,\n               0.745 * initial.world_scale - 0.02 * u)\n    hover_z = min(g[2] + 2.0 * u, high)\n    angle = initial.object_yaw\n    if angle is not None:\n        current = initial.tip_euler[2]\n        angle = current + (angle - current + math.pi / 2.0) % math.pi - math.pi / 2.0\n    print('Plan: aligned hover, exact grasp, vertical lift, overhead delivery, release')\n    approach = motion('hover', [g[0], g[1], hover_z],\n                      1.0, u, 12, 24, angle)\n    if not ongoing() or approach is None:\n        return\n    if not approach.reached:\n        # Complete translation without repeatedly requesting rotation at a stalled pose.\n        approach = motion('complete hover position', [g[0], g[1], hover_z],\n                          1.0, u, 3, 24)\n        if not ongoing() or approach is None or not approach.reached:\n            return\n    descent = motion('grasp descent', g, 1.0, 0.4 * u, 8, 20, angle)\n    if not ongoing() or descent is None or not descent.reached:\n        return\n    if robo.state().steps_left < 20:\n        print('Insufficient budget for a verified transfer')\n        return\n    closure = robo.set_gripper(True, steps=4)\n    print('close', 'blocked', closure.jaws_blocked,\n          'jaw', closure.jaw_opening_final)\n    if not ongoing():\n        return\n    lifted = motion('lift', [g[0], g[1], high],\n                    -1.0, 0.4 * u, 12, 6)\n    if not ongoing():\n        return\n    q = robo.state()\n    print('lift verification', q.holding)\n    if lifted is None or not q.holding:\n        print('No verified grasp; transport not attempted')\n        return\n    if not lifted.reached:\n        if q.tip_pos[2] < g[2] + 2.5 * u:\n            print('Lift did not reach safe transport clearance')\n            return\n        high = q.tip_pos[2]\n    p = q.place_point\n    if p is None:\n        p = q.desired_goal\n    target = [p[0], p[1], high]\n    # Use remaining travel budget while protecting opening and settling time.\n    carried = motion('transport', target, -1.0, 0.8 * u, 50, 6)\n    if not ongoing():\n        return\n    if carried is None or not carried.reached:\n        print('Delivery unverified; retaining the block rather than releasing short')\n        return\n    q = robo.state()\n    if not q.holding:\n        print('Grasp lost during transport; no delivery assumed')\n        return\n    # The block must fall onto the peg; do not descend onto the fixture.\n    release = robo.set_gripper(False, steps=min(6, q.steps_left))\n    print('release steps', release.steps_used,\n          'native success', robo.state().success)\n    if ongoing():\n        robo.set_gripper(False, steps=min(4, robo.state().steps_left))\n\n\ntransfer_block()\nfinal_state = robo.state()\nprint('Final native result:', final_state.success,\n      'distance', final_state.goal_dist,\n      'steps', final_state.step,\n      'remaining', final_state.steps_left)\n",
+        "title": "State-driven PegTransfer with verified lift and reserved settling budget"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete reusable PegTransfer policy preserving the strategy supported by all seven successful public evaluations. Motion completion and post-lift holding are verified, and settling steps are reserved. The replacement has not been executed here; only the native simulator can establish its success."
+    },
+    "parent_policy_sha256": "500b37f960ae711eff1a75cbff4c1ad82aa8be5e4e71697b6d724ea0095b6b0e",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "PegTransfer"
+  },
+  "candidate_sha256": "da2cf514dd0784e257b745364ee600474bf2b2a05ab823fb1178f15bda1085cf",
+  "cost_known": true,
+  "errors": [],
+  "evidence_sha256": {
+    "../execution.json": "10bacaf91af50388f0fddfce7348b1d5506d65cce6310af4da73a5d915db3d51",
+    "../process.json": "8966921986c0cb898207b66e8c062ebe0bef112e06c6ef44713f0ddcefd6935a",
+    "candidate.json": "3bb3ed5e64907020f719fd89b9b4c921652e68300b239d10b0b0688d335fcd21",
+    "claim.json": "21e514eb159d90cbdebd8155ac52c4810f9eefebf7e26ad7e69c4953acf7ee89",
+    "diagnosis.json": "796546a96e292522621d02e98742f1ab234374bd9f83d21d4bc29b3b77667ab9",
+    "request.body.json": "9135aa4fd244ce7c1e23e757cf4f49e67802578dac9282fd7dc7262a88016f9e",
+    "response.body": "e1646431585e554d4891d93a04b5730afc33909e67b0a9528cef329fbcdfc0dc",
+    "response.metadata.json": "88485292ee05b615a0189f7e211bd5ec8fd643e5f2c422e51a009844f777a5b2",
+    "result.json": "8855aa48c40a5e6a2af3606fa8c75205a83512a1712fabe75c12e4598cc7cc46"
+  },
+  "failure_kind": null,
+  "http_attempts": 1,
+  "http_status": 200,
+  "policy_violation": false,
+  "provider_usage": {
+    "completion_tokens": 1571,
+    "completion_tokens_details": {
+      "reasoning_tokens": 244
+    },
+    "prompt_tokens": 12586,
+    "prompt_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_creation_tokens": 0,
+      "cached_tokens": 0
+    },
+    "total_tokens": 14157
+  },
+  "response_model": "gpt-6-astra",
+  "status": "valid_candidate",
+  "tokens": {
+    "cached_input_tokens": 0,
+    "input_tokens": 12586,
+    "output_tokens": 1571,
+    "reasoning_output_tokens": 244,
+    "total_tokens": 14157
+  },
+  "usable_candidate": true,
+  "valid": true,
+  "wall_s": 34.529608877997816
+}

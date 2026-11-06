@@ -1,0 +1,64 @@
+{
+  "artifact_ref": "/mnt/e/so101/project_trials/pyrua-surrol/runs/repair-development-v3-20261107/operations/generation/PegTransfer_B4_r1/artifact",
+  "artifact_sha256": "ad565b074f60dd8e5b22d5a78ebb5413ee38b2ea4f23b0b3441a9ae2e8c0e086",
+  "candidate": {
+    "candidate_sha256": "19f6eda156a84b99315968d7a53d534f3e418acf9aa34fe0e525eb7c81e75096",
+    "cells": [
+      {
+        "code": "import math\n\n\ndef active():\n    s = robo.state()\n    return not (s.success or s.terminated or s.truncated) and s.steps_left > 0\n\n\ndef transfer_block():\n    s = robo.state()\n    if not active() or s.grasp_point is None:\n        return\n\n    u = 0.01 * s.world_scale\n    g = list(s.grasp_point)\n    high = g[2] + 3.5 * u\n    yaw = s.object_yaw\n    if yaw is not None:\n        yaw = yaw + math.pi\n\n    print('Approach: hover and align with the observed grasp link')\n    hover = robo.move_to(\n        [g[0], g[1], g[2] + 2.5 * u], gripper=1.0,\n        target_yaw=yaw, step_clip=0.8 * u,\n        max_steps=min(13, robo.state().steps_left))\n    print('Hover', hover)\n    if not active():\n        return\n    if not hover.reached:\n        print('Hover incomplete; no blind descent')\n        return\n\n    descent = robo.move_to(\n        g, gripper=1.0, target_yaw=yaw, step_clip=0.3 * u,\n        max_steps=min(10, robo.state().steps_left))\n    print('Grasp descent', descent)\n    if not active():\n        return\n    if not descent.reached:\n        print('Grasp point not reached; no blind closure')\n        return\n    if robo.state().steps_left < 5:\n        return\n\n    grip = robo.set_gripper(True, steps=4)\n    print('Close', grip)\n    if not active():\n        return\n\n    lift = robo.move_to(\n        [g[0], g[1], high], gripper=-1.0,\n        step_clip=0.4 * u,\n        max_steps=min(10, robo.state().steps_left))\n    print('Vertical lift', lift)\n    if not active():\n        return\n    s = robo.state()\n    print('Lift verification', s.holding, 'remaining', s.steps_left)\n    if not lift.reached or not s.holding:\n        print('Lift or holding unconfirmed; transport withheld')\n        return\n\n    p = s.place_point\n    if p is None:\n        p = s.desired_goal\n    target = [p[0], p[1], high]\n    travel_budget = s.steps_left - 2\n    if travel_budget < 1:\n        return\n\n    print('Elevated transport', target, 'budget', travel_budget)\n    transport = robo.move_to(\n        target, gripper=-1.0, step_clip=0.8 * u,\n        max_steps=travel_budget)\n    print('Transport', transport)\n    if not active():\n        return\n    s = robo.state()\n    if not transport.reached:\n        print('Transport incomplete; do not release short')\n        return\n    if not s.holding:\n        print('Holding lost; placement unconfirmed')\n        return\n\n    release = robo.set_gripper(False, steps=min(6, s.steps_left))\n    print('Release above target fixture', release)\n    while active():\n        s = robo.state()\n        if s.holding:\n            print('Release not confirmed')\n            return\n        settle = robo.set_gripper(False, steps=min(6, s.steps_left))\n        print('Settling', settle)\n\n\ntransfer_block()\nresult = robo.state()\nprint('Native outcome', result.success, 'distance', result.goal_dist,\n      'steps', result.step, 'remaining', result.steps_left)\n",
+        "title": "Verified state-driven PegTransfer with bounded settling"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete reusable PegTransfer policy preserving the behavior supported by all seven successful development cases. The policy uses current public geometry, verifies lift and transport, and releases above the target peg within the 50-step budget. This is an offline synthesis result, not a claim of a newly executed simulator success."
+    },
+    "parent_policy_sha256": "7538ef8f521837198b01081d1c054d3caf00198760de59fa887fecf521c4051e",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "PegTransfer"
+  },
+  "candidate_sha256": "19f6eda156a84b99315968d7a53d534f3e418acf9aa34fe0e525eb7c81e75096",
+  "cost_known": true,
+  "errors": [],
+  "evidence_sha256": {
+    "../execution.json": "6969d34dad0e81bfa0da01ef4316faaa7bd12c2aa49f09883a74049740d971e8",
+    "../process.json": "8aa62a94adbbd3bbf3a426bb186badbc07a29cf6e1e2eeb229f2e0d486775ddf",
+    "candidate.json": "e36fef51172a6290b0a6b83a47f12c24bfe455eb9c0bc91dcdb5ba92a00ede72",
+    "claim.json": "56808212f6eab1aabfc965eaf2d3698fa5db5679c76e9d5aef7a2cd8fb667401",
+    "diagnosis.json": "3faa5081b779b2c7c4a60aa3c3ab18ba9f50010a860196d0a2370a518e7f6597",
+    "request.body.json": "5da424fac052fc904e692cf4b5f82b4ce9def96ca9cf1d15706c17254ebff7b9",
+    "response.body": "f5784b9d6a757c322579a7a155304e8897f5103cefe2243e7198b53423729771",
+    "response.metadata.json": "97f41fe366c22958131d35b3b53e73f0e67337b5c497762216deb875cc8e77f4",
+    "result.json": "6b076f6e6906c78f593cec1b750a9f5b82b02d2a305155784cca3d5db8b804e8"
+  },
+  "failure_kind": null,
+  "http_attempts": 1,
+  "http_status": 200,
+  "policy_violation": false,
+  "provider_usage": {
+    "completion_tokens": 1252,
+    "completion_tokens_details": {
+      "reasoning_tokens": 154
+    },
+    "prompt_tokens": 13161,
+    "prompt_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_creation_tokens": 0,
+      "cached_tokens": 0
+    },
+    "total_tokens": 14413
+  },
+  "response_model": "gpt-6-astra",
+  "status": "valid_candidate",
+  "tokens": {
+    "cached_input_tokens": 0,
+    "input_tokens": 13161,
+    "output_tokens": 1252,
+    "reasoning_output_tokens": 154,
+    "total_tokens": 14413
+  },
+  "usable_candidate": true,
+  "valid": true,
+  "wall_s": 27.848326134000672
+}

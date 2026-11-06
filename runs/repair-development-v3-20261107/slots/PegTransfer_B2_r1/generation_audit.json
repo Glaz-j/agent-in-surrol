@@ -1,0 +1,68 @@
+{
+  "artifact_ref": "/mnt/e/so101/project_trials/pyrua-surrol/runs/repair-development-v3-20261107/operations/generation/PegTransfer_B2_r1/artifact",
+  "artifact_sha256": "07802c88aa31da9d7639ec72f0a4adca5f021362d3d7d73a4a408fb14e6d3748",
+  "candidate": {
+    "candidate_sha256": "72b51c65316ed39c6beae68a4ac32c88627eaa9e1f4ccefd909fbc14249b01ab",
+    "cells": [
+      {
+        "code": "import math\n\n\ndef running():\n    s = robo.state()\n    return not (s.success or s.terminated or s.truncated) and s.steps_left > 0\n\n\ndef travel(point, jaw, speed, limit, reserve=0, angle=None, tolerance=None):\n    s = robo.state()\n    available = s.steps_left - reserve\n    if not running() or available <= 0:\n        return None\n    result = robo.move_to(\n        list(point), gripper=jaw, target_yaw=angle,\n        step_clip=speed, tol=tolerance,\n        max_steps=min(limit, available))\n    print('move', result.reached, result.final_dist, 'steps', result.steps_used)\n    return result\n\n\ndef jaws(closed, count, reserve=0):\n    s = robo.state()\n    available = s.steps_left - reserve\n    if not running() or available <= 0:\n        return None\n    result = robo.set_gripper(closed, steps=min(count, available))\n    print('jaws', closed, result.jaws_blocked, result.grasp_constraint)\n    return result\n\n\ndef horizontal_distance(a, b):\n    return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)\n",
+        "title": "Budget-aware PegTransfer helpers"
+      },
+      {
+        "code": "def transfer_block():\n    s = robo.state()\n    if not running():\n        return\n    if s.grasp_point is None or s.n_arms != 1:\n        print('Expected a single-arm block grasp task; no motion issued.')\n        return\n\n    u = 0.01 * s.world_scale\n    original_grasp = list(s.grasp_point)\n    high = original_grasp[2] + 3.5 * u\n    destination = list(s.place_point if s.place_point is not None else s.desired_goal)\n    yaw = None\n    if s.object_yaw is not None:\n        current_yaw = s.tip_euler[2]\n        yaw = current_yaw + (s.object_yaw - current_yaw + math.pi / 2) % math.pi - math.pi / 2\n\n    print('PegTransfer plan: hover/align, exact descent, close, vertical lift, high carry, release.')\n    print('Initial steps', s.steps_left, 'grasp', original_grasp, 'destination', destination, 'transport height', high)\n\n    if not s.holding:\n        hover = [original_grasp[0], original_grasp[1], original_grasp[2] + 2.5 * u]\n        print('Hover and align')\n        result = travel(hover, 1.0, 0.8 * u, 13, reserve=22,\n                        angle=yaw, tolerance=0.06 * u)\n        if not running():\n            return\n        if result is None or not result.reached:\n            print('Hover incomplete; correcting position without spending more steps on rotation.')\n            result = travel(hover, 1.0, 0.8 * u, 3, reserve=24,\n                            tolerance=0.06 * u)\n            if not running():\n                return\n            if result is None or not result.reached:\n                print('No safe vertical approach established.')\n                return\n\n        print('Descend to the exact live grasp point')\n        live = robo.state()\n        if live.grasp_point is None:\n            return\n        grasp = list(live.grasp_point)\n        high = grasp[2] + 3.5 * u\n        result = travel(grasp, 1.0, 0.3 * u, 10, reserve=18)\n        if not running():\n            return\n        if result is None or not result.reached:\n            result = travel(grasp, 1.0, 0.3 * u, 2, reserve=18)\n            if not running():\n                return\n            if result is None or not result.reached:\n                print('Exact grasp approach did not converge; refusing to close above the block.')\n                return\n\n        print('Close, then lift before testing attachment')\n        result = jaws(True, 4, reserve=12)\n        if not running() or result is None:\n            return\n        current = robo.state()\n        destination = list(current.place_point if current.place_point is not None else current.desired_goal)\n        carry_steps = max(1, math.ceil(horizontal_distance(grasp, destination) / (0.8 * u)))\n        result = travel([grasp[0], grasp[1], high], -1.0, 0.4 * u, 10,\n                        reserve=6 + carry_steps)\n        if not running():\n            return\n        current = robo.state()\n        print('Post-lift holding', current.holding, 'steps remaining', current.steps_left)\n        if not current.holding:\n            print('Lift did not establish attachment; no empty-handed transport or speculative release.')\n            return\n        if result is None or not result.reached:\n            if current.tip_pos[2] < grasp[2] + 2.5 * u:\n                print('Insufficient vertical clearance for transport.')\n                return\n            high = current.tip_pos[2]\n    else:\n        high = s.tip_pos[2]\n\n    if not running():\n        return\n    current = robo.state()\n    destination = list(current.place_point if current.place_point is not None else current.desired_goal)\n    target = [destination[0], destination[1], high]\n    print('Carry above target peg with jaws closed')\n    result = travel(target, -1.0, 0.8 * u, 50, reserve=6)\n    if not running():\n        return\n    current = robo.state()\n    if not current.holding:\n        print('Attachment lost during transport.')\n        return\n    if result is None or not result.reached:\n        if horizontal_distance(current.tip_pos, target) > 0.1 * u:\n            print('Correct residual transport error while preserving settling time')\n            result = travel(target, -1.0, 0.4 * u, 2, reserve=4)\n            if not running():\n                return\n            current = robo.state()\n        if horizontal_distance(current.tip_pos, target) > 0.2 * u:\n            print('Transport failed to align over the target peg.')\n            return\n\n    print('Release at transport height; do not descend onto the peg')\n    jaws(False, 6)\n    if running():\n        current = robo.state()\n        if current.steps_left > 0:\n            jaws(False, min(4, current.steps_left))\n\n\ntransfer_block()\nfinal_state = robo.state()\nprint('Native result:', 'success', final_state.success,\n      'truncated', final_state.truncated,\n      'steps', final_state.step,\n      'goal distance', final_state.goal_dist)\n",
+        "title": "Execute the state-derived peg transfer"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete, state-derived PegTransfer policy with guarded motion, nearest-equivalent yaw alignment, post-lift attachment verification, budgeted transport, and release above the target peg. Runtime success remains determined by the native simulator."
+    },
+    "parent_policy_sha256": "9ae4a21fb35ec49c87b4b4c4b7f2b67ccc42697057308f5fd48eedfa00213f37",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "PegTransfer"
+  },
+  "candidate_sha256": "72b51c65316ed39c6beae68a4ac32c88627eaa9e1f4ccefd909fbc14249b01ab",
+  "cost_known": true,
+  "errors": [],
+  "evidence_sha256": {
+    "../execution.json": "13053a4ad8fd314ee420f41361910f8dd8ab351a06043edd10dd482d0694eed4",
+    "../process.json": "ad50aee6a2b9428124726cec4081b6e433f1c7a6c4a59995dc0332dce561a012",
+    "candidate.json": "a84f784c71d219e2c8ceaf1adcfe07cb0ca60b16020936286f423587a82cedbb",
+    "claim.json": "563c975df7a46d545757301b19d39e59e254f0cd1b8ed53cccb70fd949db5c54",
+    "diagnosis.json": "22b38a238591c43db20fb8ad8b247654bb7be6b91dc63aabaf28bebb9181796e",
+    "request.body.json": "2d48f0b4f59b1e2d5742c755798b9829492ea9269f71dbd52aff5906a426f927",
+    "response.body": "ff7d11238408a9c7ada18d0221979961faa5f78233627dd9d0e414a2731fb964",
+    "response.metadata.json": "70185db36ec39402aed018e03fd683c0d8670c0cff92a955c7ca9d6192ffae5d",
+    "result.json": "7da4e49f4c8dc3523c55830ec79cdc12aa9c950cda92519434485ff9ed2b282c"
+  },
+  "failure_kind": null,
+  "http_attempts": 1,
+  "http_status": 200,
+  "policy_violation": false,
+  "provider_usage": {
+    "completion_tokens": 3282,
+    "completion_tokens_details": {
+      "reasoning_tokens": 1503
+    },
+    "prompt_tokens": 11534,
+    "prompt_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_creation_tokens": 0,
+      "cached_tokens": 11392
+    },
+    "total_tokens": 14816
+  },
+  "response_model": "gpt-6-astra",
+  "status": "valid_candidate",
+  "tokens": {
+    "cached_input_tokens": 11392,
+    "input_tokens": 11534,
+    "output_tokens": 3282,
+    "reasoning_output_tokens": 1503,
+    "total_tokens": 14816
+  },
+  "usable_candidate": true,
+  "valid": true,
+  "wall_s": 91.69746202999886
+}

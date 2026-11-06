@@ -1,0 +1,30 @@
+[
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_797aa41f799a07d9_01",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"import math\\n\\n\\ndef transfer_block():\\n    s = robo.state()\\n    if s.success or s.truncated or s.steps_left <= 0:\\n        return\\n    if s.grasp_point is None or s.place_point is None:\\n        print('Required grasp or placement geometry unavailable')\\n        return\\n\\n    u = 0.01 * s.world_scale\\n    g = list(s.grasp_point)\\n    high = g[2] + 3.5 * u\\n    yaw = s.object_yaw\\n    if yaw is not None:\\n        yaw = yaw + math.pi\\n    p = list(s.place_point)\\n    travel_estimate = int(math.ceil(math.sqrt((p[0] - g[0]) ** 2 + (p[1] - g[1]) ** 2) / (0.8 * u))) + 1\\n    print('Plan: hover, descend, bounded correction if necessary, close, lift, transport, elevated release; transport estimate', travel_estimate)\\n\\n    hover = robo.move_to([g[0], g[1], g[2] + 2.5 * u], gripper=1.0,\\n                         target_yaw=yaw, step_clip=0.8 * u,\\n                         max_steps=min(13, s.steps_left))\\n    print('Hover', hover)\\n    s = robo.state()\\n    if s.success or s.truncated or not hover.reached:\\n        return\\n\\n    descent = robo.move_to(g, gripper=1.0, target_yaw=yaw,\\n                           step_clip=0.3 * u, max_steps=min(10, s.steps_left))\\n    print('Descent', descent)\\n    s = robo.state()\\n    if s.success or s.truncated:\\n        return\\n\\n    if not descent.reached:\\n        if descent.final_dist > 0.25 * u or s.steps_left <= 20 or s.grasp_point is None:\\n            print('Approach incomplete; insufficient proximity or recovery budget')\\n            return\\n        current_g = list(s.grasp_point)\\n        correction_distance = math.sqrt(sum([(current_g[i] - s.tip_pos[i]) ** 2 for i in range(3)]))\\n        if correction_distance > 0.25 * u:\\n            print('Live grasp point outside bounded correction range')\\n            return\\n        g = current_g\\n        high = g[2] + 3.5 * u\\n        descent = robo.move_to(g, gripper=1.0, step_clip=0.3 * u,\\n                               max_steps=min(4, s.steps_left))\\n        print('Position-only approach correction', descent)\\n        s = robo.state()\\n        if s.success or s.truncated or not descent.reached:\\n            return\\n\\n    if s.steps_left < 5:\\n        return\\n    grip = robo.set_gripper(True, steps=4)\\n    print('Close', grip)\\n    s = robo.state()\\n    if s.success or s.truncated:\\n        return\\n\\n    lift = robo.move_to([g[0], g[1], high], gripper=-1.0,\\n                        step_clip=0.4 * u, max_steps=min(10, s.steps_left))\\n    print('Lift', lift)\\n    s = robo.state()\\n    if s.success or s.truncated:\\n        return\\n    print('Post-lift holding', s.holding, 'remaining', s.steps_left)\\n    if not lift.reached or not s.holding:\\n        print('Acquisition or clearance not confirmed; withholding transport')\\n        return\\n    if s.place_point is None or s.steps_left <= 2:\\n        return\\n\\n    p = list(s.place_point)\\n    destination = [p[0], p[1], high]\\n    distance = math.sqrt(sum([(destination[i] - s.tip_pos[i]) ** 2 for i in range(3)]))\\n    transport_cap = min(s.steps_left - 2, int(math.ceil(distance / (0.8 * u))) + 3)\\n    transport = robo.move_to(destination, gripper=-1.0, step_clip=0.8 * u,\\n                             max_steps=max(1, transport_cap))\\n    print('Transport', transport)\\n    s = robo.state()\\n    if s.success or s.truncated:\\n        return\\n\\n    if not transport.reached and s.holding and s.steps_left > 2:\\n        before = transport.final_dist\\n        transport = robo.move_to(destination, gripper=-1.0, step_clip=0.8 * u,\\n                                 max_steps=s.steps_left - 2)\\n        print('Transport completion', transport, 'previous residual', before)\\n        s = robo.state()\\n        if s.success or s.truncated:\\n            return\\n\\n    if not transport.reached or not s.holding:\\n        print('Delivery not confirmed; withholding release', s.goal_dist)\\n        return\\n\\n    release = robo.set_gripper(False, steps=min(6, s.steps_left))\\n    print('Elevated release', release)\\n    s = robo.state()\\n    print('Native outcome', s.success, 'goal distance', s.goal_dist, 'remaining', s.steps_left)\\n\\n\\ntransfer_block()\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_797aa41f799a07d9_02",
+        "type": "function",
+        "function": {
+          "name": "finish",
+          "arguments": "{\"status\":\"success\",\"summary\":\"Submitted one complete state-driven PegTransfer replacement. It preserves the demonstrated successful trajectory and adds a bounded position-only recovery for the observed near-target descent failure. The replacement has not been executed; native simulator success remains authoritative.\"}"
+        }
+      }
+    ]
+  }
+]

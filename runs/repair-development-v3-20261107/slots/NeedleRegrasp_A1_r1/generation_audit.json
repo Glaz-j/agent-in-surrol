@@ -1,0 +1,68 @@
+{
+  "artifact_ref": "/mnt/e/so101/project_trials/pyrua-surrol/runs/repair-development-v3-20261107/operations/generation/NeedleRegrasp_A1_r1/artifact",
+  "artifact_sha256": "63e61961a37395829a9045db6b829afcdaa88056eda95fec1d60f3982ddf8f94",
+  "candidate": {
+    "candidate_sha256": "e316fe5506fd4585124150d7b209ee8b5cf19ec2ae2509d5e120245d7ec001f0",
+    "cells": [
+      {
+        "code": "import math\n\n\ndef active():\n    s = robo.state(0)\n    return not (s.success or s.terminated or s.truncated) and s.steps_left > 0\n\n\ndef travel(point, grip, arm, limit, pitch=None):\n    if not active():\n        return None\n    s = robo.state(arm)\n    result = robo.move_to(list(point), gripper=grip, arm=arm,\n                          target_pitch=pitch, step_clip=0.5 * 0.01 * s.world_scale,\n                          max_steps=min(limit, s.steps_left))\n    print('travel', arm, result.reached, result.angle_reached, robo.state(arm).steps_left)\n    return result\n\n\ndef jaw(closed, arm, count):\n    if not active():\n        return None\n    result = robo.set_gripper(closed, arm=arm,\n                              steps=min(count, robo.state(arm).steps_left))\n    print('jaw', arm, closed, result.jaws_blocked, result.grasp_constraint)\n    return result",
+        "title": "Budget-aware NeedleRegrasp helpers"
+      },
+      {
+        "code": "def regrasp_policy():\n    if not active():\n        return\n    a = robo.state(0)\n    b = robo.state(1)\n    if a.grasp_point is None or b.grasp_point is None:\n        print('No public handoff geometry; no motion issued')\n        return\n    u = 0.01 * a.world_scale\n    pitch = -math.pi / 6\n    donor_target = list(a.grasp_point)\n    receiver_hover = list(b.grasp_point)\n    receiver_hover[2] += 0.16 * u\n    pair = robo.move_to_both(donor_target, -1.0, receiver_hover, 1.0,\n                             target_angle0=pitch, target_angle1=pitch,\n                             step_clip=0.5 * u,\n                             max_steps=min(15, a.steps_left))\n    print('handoff travel', pair.first.reached, pair.second.reached)\n    if not active():\n        return\n    if not pair.first.reached:\n        correction = travel(donor_target, -1.0, 0, 3)\n        if not active():\n            return\n        if correction is None or not correction.reached:\n            print('Donor did not reach handoff; retaining donor grip')\n            return\n\n    # These public grasp points already include the task's approach offset.\n    b = robo.state(1)\n    if b.grasp_point is None:\n        return\n    contact = list(b.grasp_point)\n    hover = list(contact)\n    hover[2] += 0.16 * u\n    approach = travel(hover, 1.0, 1, 3, pitch)\n    if not active():\n        return\n    if approach is None or not approach.reached:\n        print('Receiving hover not reached; retaining donor grip')\n        return\n    descent = travel(contact, 1.0, 1, 3, pitch)\n    if not active():\n        return\n    if descent is None or not descent.reached:\n        print('Receiving contact not reached; retaining donor grip')\n        return\n    if robo.state(1).steps_left < 12:\n        print('Insufficient budget for controlled transfer and clearance')\n        return\n    jaw(True, 1, 4)\n    if not active():\n        return\n    # A receiver need not report holding until the donor releases.\n    jaw(False, 0, 2)\n    if not active():\n        return\n    retreat = list(robo.state(0).tip_pos)\n    retreat[0] -= 2.0 * u\n    clearance = travel(retreat, 1.0, 0, 6)\n    if not active():\n        return\n    if clearance is None or not clearance.reached:\n        print('Donor clearance incomplete; stopping before transport')\n        return\n    b = robo.state(1)\n    print('transfer verification', b.holding, b.goal_dist)\n    if not b.holding:\n        print('Transfer not confirmed; not transporting an empty tool')\n        return\n\n    # Keep the receiver closed: the successful parent reaches the goal held.\n    for attempt in range(2):\n        if not active():\n            return\n        b = robo.state(1)\n        if not b.holding:\n            print('Receiver lost holding; stopping transport')\n            return\n        target = b.place_point\n        if target is None:\n            target = [b.tip_pos[i] + b.desired_goal[i] - b.achieved_goal[i]\n                      for i in range(3)]\n        delivery = travel(target, -1.0, 1, 12)\n        if not active():\n            return\n        if delivery is None:\n            return\n        if not delivery.reached and delivery.steps_used < delivery.max_steps:\n            print('Delivery stalled; no repeated motion into the same limit')\n            return\n\nregrasp_policy()\nfinal_state = robo.state(1)\nprint('native result', final_state.success, 'goal distance', final_state.goal_dist,\n      'steps left', final_state.steps_left, 'receiver holding', final_state.holding)",
+        "title": "Live geometric handoff and verified delivery"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted a complete, state-driven NeedleRegrasp replacement preserving the demonstrated successful trajectory and adding bounded execution, waypoint checks, transfer verification, and native-result reporting. No offline robot execution or new success measurement is claimed."
+    },
+    "parent_policy_sha256": "4cab17eac24cd8bb2cfe2ca8535c2a60e1cda584e4895b6a0240303852d6572a",
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "task": "NeedleRegrasp"
+  },
+  "candidate_sha256": "e316fe5506fd4585124150d7b209ee8b5cf19ec2ae2509d5e120245d7ec001f0",
+  "cost_known": true,
+  "errors": [],
+  "evidence_sha256": {
+    "../execution.json": "a170550a0d750a2e99763e63fc40e07ca40a40093b467ad9f95979bb987cfde4",
+    "../process.json": "58229722464771642b0426dfc2ab374f2bd7c9f67062d894e1bc2fe8cb5a4534",
+    "candidate.json": "3c8e47069304c38f0b03f27735b008ee04caae19911e3bce5530cd9150669b08",
+    "claim.json": "96219da6e7d3ef4d855f2b12adb3bdeaf23a7d9f1a10b260b48859f0c40c4d3e",
+    "diagnosis.json": "cc9f54c8b72a4896ab5940cb8ce5895c4fb574edf696008650c68a565156bc5c",
+    "request.body.json": "07d1d9d3fefc014f976f2e18d35aa96beac3653d14962cedf16599d1647a1505",
+    "response.body": "5dfafe419699241b5ec1c2d5aff258fb57fb692911ac909ea32fcd2578a4a588",
+    "response.metadata.json": "d2fd14b038f51e91a6d774a0277d48704489f9f583394875d6583aa231ae41d3",
+    "result.json": "bd332b94e79c2f82b2f4835a81325ee294c45caac8aa0030abb075f70195eed2"
+  },
+  "failure_kind": null,
+  "http_attempts": 1,
+  "http_status": 200,
+  "policy_violation": false,
+  "provider_usage": {
+    "completion_tokens": 1709,
+    "completion_tokens_details": {
+      "reasoning_tokens": 284
+    },
+    "prompt_tokens": 16135,
+    "prompt_tokens_details": {
+      "cache_write_tokens": 0,
+      "cached_creation_tokens": 0,
+      "cached_tokens": 16000
+    },
+    "total_tokens": 17844
+  },
+  "response_model": "gpt-6-astra",
+  "status": "valid_candidate",
+  "tokens": {
+    "cached_input_tokens": 16000,
+    "input_tokens": 16135,
+    "output_tokens": 1709,
+    "reasoning_output_tokens": 284,
+    "total_tokens": 17844
+  },
+  "usable_candidate": true,
+  "valid": true,
+  "wall_s": 38.04447111400077
+}
