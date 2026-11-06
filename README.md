@@ -25,6 +25,7 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 [检查器修复及兼容边界](docs/repair-static-checker-v2-20261107.md)已独立复核，repair 与独立报告器共 191 项测试通过。
 [新 v3 协议](docs/repair-development-protocol-v3.md)要求从 P0 重新生成全部 30 个候选，不复用旧响应；尚无候选收益结论。
 v3 已启动；[前三个闭合名额的 Git 归档核验](results/repair-development-v3-20261107/checkpoint-03/report.md)确认 B2/B3/B4 均为 5/7，低于同集 P0 的 6/7，按规则全部拒绝。完整实验仍在进行，未执行的最终成功率保持未知。
+[第一轮全部 15 个候选](results/repair-development-v3-20261107/checkpoint-15/report.md)已归档核验：PegTransfer 五种方法在各自选定七场景上均为 7/7（对应 P0 为 4/7 或 6/7），全部晋级；双臂两任务均未晋级。新增 105 次物理评测、3,447 步，生成用量 256,412 tokens；尚无完整开发 bank 的方法比较。
 [公开回放诊断](docs/repair-first-regression-audit-20261107.md)发现：seed 5 的原程序在移动未完全到位后仍完成任务，三个重写候选却提前退出；模型看到成功结局，但没有收到这一段中间过程。这是反馈可见性线索，尚无因果修复或方法收益结论。
 [新颖性核查](docs/repair-novelty-audit-20261107.md)表明失败反馈、测试多样性与回归 gate 已有直接先例；当前组合仍是待检验的可行性方案，不能据此主张新算法贡献。
 独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
