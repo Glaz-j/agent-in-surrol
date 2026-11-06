@@ -1,0 +1,44 @@
+[
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_91522192c3f32bde_01",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"import math\\n\\ndef active():\\n    q = robo.state(0)\\n    return not q.terminated and not q.truncated and q.steps_left > 0\\n\\ndef equivalent_yaw(angle, current):\\n    if angle is None:\\n        return None\\n    return current + (angle - current + math.pi / 2) % math.pi - math.pi / 2\\n\\ndef travel(point, grip, arm, speed, limit, yaw=None):\\n    if not active():\\n        return None\\n    allowance = min(limit, robo.state(0).steps_left)\\n    result = robo.move_to(list(point), gripper=grip, arm=arm,\\n                          target_yaw=yaw, step_clip=speed,\\n                          max_steps=allowance)\\n    print('move', arm, result.reached, result.angle_reached, result.steps_used)\\n    return result\\n\\ndef jaws(closed, arm, count):\\n    if not active():\\n        return None\\n    result = robo.set_gripper(closed, arm=arm,\\n                              steps=min(count, robo.state(0).steps_left))\\n    print('jaws', arm, closed, result.jaws_blocked, result.grasp_constraint)\\n    return result\\n\\ndef source_grasp(unit, ceiling):\\n    q = robo.state(1)\\n    if q.grasp_point is None or not active():\\n        return False\\n    contact = list(q.grasp_point)\\n    angle = equivalent_yaw(q.object_yaw, q.tip_euler[2])\\n    descent = travel(contact, 1.0, 1, 0.5 * unit, 7, angle)\\n    if not active():\\n        return False\\n    if descent is None or not descent.reached:\\n        q = robo.state(1)\\n        contact = list(q.grasp_point)\\n        descent = travel(contact, 1.0, 1, 0.3 * unit, 3)\\n    if not active() or descent is None or not descent.reached:\\n        print('source approach incomplete')\\n        return False\\n    jaws(True, 1, 4)\\n    if not active():\\n        return False\\n    lift_height = min(contact[2] + 3.0 * unit, ceiling)\\n    lifted = travel([contact[0], contact[1], lift_height], -1.0,\\n                    1, 0.6 * unit, 7)\\n    if not active():\\n        return False\\n    q = robo.state(1)\\n    print('source lift', q.holding, q.steps_left)\\n    if q.holding and lifted is not None and not lifted.reached:\\n        travel([q.tip_pos[0], q.tip_pos[1], lift_height], -1.0,\\n               1, 0.6 * unit, 2)\\n    return robo.state(1).holding\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_91522192c3f32bde_02",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"def transfer_block():\\n    if not active():\\n        return\\n    left = robo.state(0)\\n    right = robo.state(1)\\n    if left.grasp_point is None or right.grasp_point is None:\\n        print('missing grasp geometry')\\n        return\\n    unit = 0.01 * right.world_scale\\n    ceiling = 0.745 * right.world_scale\\n    original = list(right.grasp_point)\\n    middle_y = -0.5 * unit\\n    predicted_y = left.grasp_point[1] + middle_y - original[1]\\n    predicted_y = min(0.05 * right.world_scale, max(0.0, predicted_y))\\n    receiver_hover = [left.grasp_point[0], predicted_y, ceiling]\\n    donor_hover = [original[0], original[1], min(original[2] + 2.0 * unit, ceiling)]\\n    angle0 = equivalent_yaw(left.object_yaw, left.tip_euler[2])\\n    angle1 = equivalent_yaw(right.object_yaw, right.tip_euler[2])\\n    pair = robo.move_to_both(receiver_hover, 1.0, donor_hover, 1.0,\\n                            target_angle0=angle0, target_angle1=angle1,\\n                            step_clip=unit,\\n                            max_steps=min(10, left.steps_left))\\n    print('initial approaches', pair.first.reached, pair.second.reached)\\n    if not active():\\n        return\\n    if not pair.second.reached:\\n        correction = travel(donor_hover, 1.0, 1, unit, 3)\\n        if correction is None or not correction.reached:\\n            print('donor hover unreachable')\\n            return\\n    acquired = source_grasp(unit, ceiling)\\n    if not active():\\n        return\\n    if not acquired:\\n        remaining = robo.state(0).steps_left\\n        if remaining < 34:\\n            print('source grasp failed; insufficient budget for a complete retry', remaining)\\n            return\\n        q = robo.state(1)\\n        contact = list(q.grasp_point)\\n        retry_hover = [contact[0], contact[1], min(contact[2] + 0.8 * unit, ceiling)]\\n        angle = equivalent_yaw(q.object_yaw, q.tip_euler[2])\\n        travel(retry_hover, 1.0, 1, 0.8 * unit, 5, angle)\\n        acquired = source_grasp(unit, ceiling)\\n        if not acquired or not active():\\n            print('source retry did not establish ownership')\\n            return\\n    donor = robo.state(1)\\n    carry_height = donor.tip_pos[2]\\n    carried = travel([donor.tip_pos[0], middle_y, carry_height], -1.0,\\n                     1, 0.7 * unit, 9)\\n    if not active():\\n        return\\n    if not robo.state(1).holding:\\n        print('donor lost ownership during carry')\\n        return\\n    if carried is None or not carried.reached:\\n        print('midline carry incomplete')\\n        return\\n    receiver = robo.state(0)\\n    handoff = list(receiver.grasp_point)\\n    angle = equivalent_yaw(receiver.object_yaw, receiver.tip_euler[2])\\n    aligned = travel([handoff[0], handoff[1], ceiling], 1.0,\\n                     0, unit, 5, angle)\\n    if not active():\\n        return\\n    if aligned is None or not aligned.reached or not robo.state(1).holding:\\n        print('handoff hover incomplete')\\n        return\\n    handoff = list(robo.state(0).grasp_point)\\n    inserted = travel(handoff, 1.0, 0, 0.4 * unit, 5)\\n    if not active():\\n        return\\n    if inserted is None or not inserted.reached or not robo.state(1).holding:\\n        print('handoff insertion incomplete')\\n        return\\n    jaws(True, 0, 3)\\n    jaws(False, 1, 2)\\n    if not active():\\n        return\\n    donor = robo.state(1)\\n    retreat = travel([donor.tip_pos[0], donor.tip_pos[1], ceiling], 1.0,\\n                     1, unit, 3)\\n    if not active():\\n        return\\n    receiver = robo.state(0)\\n    print('handoff ownership', receiver.holding, receiver.steps_left)\\n    if not receiver.holding:\\n        print('handoff did not establish receiver ownership')\\n        return\\n    if retreat is None or not retreat.reached:\\n        print('donor retreat incomplete')\\n        return\\n    destination = receiver.place_point\\n    if destination is None:\\n        destination = receiver.desired_goal\\n    delivery = [destination[0], destination[1], receiver.tip_pos[2]]\\n    allowance = max(1, receiver.steps_left - 5)\\n    arrived = travel(delivery, -1.0, 0, 0.7 * unit, allowance)\\n    if not active():\\n        return\\n    if arrived is None or not arrived.reached or not robo.state(0).holding:\\n        print('delivery incomplete; no unverified release')\\n        return\\n    jaws(False, 0, 6)\\n    if active():\\n        jaws(False, 0, min(4, robo.state(0).steps_left))\\n\\ntransfer_block()\\nlast = robo.state(0)\\nprint('native result', last.success, last.goal_dist, last.step, last.steps_left)\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_91522192c3f32bde_03",
+        "type": "function",
+        "function": {
+          "name": "finish",
+          "arguments": "{\"status\":\"success\",\"summary\":\"Submitted a complete state-driven BiPegTransfer replacement with bounded motion calls, verified acquisition and handoff, budget-gated recovery, and native success reporting. This is an offline synthesis submission, not a claim of an observed successful execution.\"}"
+        }
+      }
+    ]
+  }
+]
