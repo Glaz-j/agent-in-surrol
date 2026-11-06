@@ -28,6 +28,7 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 作者版Codex CLI 0.155.1已隔离安装，[经本地代理的Astra文本/工具真实往返](docs/codex-astra-transport-preflight-20261107.md)通过；
 [原生提示词来源审计](docs/libero-native-prompt-provenance-20261107.md)记录了尚未恢复的原始 clean guides 等复现边界。
 已另存[可重建的 Appendix-E-derived 指南](docs/libero-derived-guides-20261107.md)及零 API/仿真的路由验证；它们不是找回的原论文提示词字节。
+原生 [Pi 单服务内存诊断](docs/libero-pi-memory-probe-20261107.md)在 15.24 秒触发 Windows 物理内存保护并清理，尚未就绪；没有 SAM/仿真/API 调用，不能据此声称完整 LIBERO 模型栈已可运行。
 下文 84/100 是历史 DeepSeek 结果，不是新的 Astra 分数。
 
 > 状态：**10/10** 任务端到端跑通（单臂 PSM 四个 + 双臂 PSM 两个 + ECM 运动两个
