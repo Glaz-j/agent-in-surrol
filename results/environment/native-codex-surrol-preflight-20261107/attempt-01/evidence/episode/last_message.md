@@ -1,0 +1,1 @@
+Success: the simulator confirmed the tip reached the goal tolerance in **9 steps**. Final error was **3.09 mm**, within the required 5 mm.

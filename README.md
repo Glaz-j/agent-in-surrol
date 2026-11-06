@@ -34,6 +34,7 @@ v3 已启动；[前三个闭合名额的 Git 归档核验](results/repair-develo
 作者版Codex CLI 0.155.1已隔离安装，[经本地代理的Astra文本/工具真实往返](docs/codex-astra-transport-preflight-20261107.md)通过；
 [原生 Codex/MCP 合成验证](docs/native-codex-synthetic-validation-20261107.md)已固定可复核的最终六例：完整响应验证前不释放动作，五种错误响应均为零 MCP/原语调用；这是改变流式时序的受限技术链路，尚非原生机器人 benchmark 结果。
 [WSL 到真实 Windows worker 的假 SSE 断连检查](docs/codex-worker-cancel-20261107.md)也已通过，保留首个无效测试及清理记录；其结论仅覆盖客户端断连路径。
+[真实原生 Codex/MCP 单局预检](docs/native-codex-surrol-preflight-result-20261107.md)已成功：NeedleReach seed 0，3 次 Responses、1 个 Python cell + finish、9 步后端成功，49,775 tokens，两侧清理完整。这是一局已见开发场景的集成验证，不是完整 Codex benchmark。
 [原生提示词来源审计](docs/libero-native-prompt-provenance-20261107.md)记录了尚未恢复的原始 clean guides 等复现边界。
 已另存[可重建的 Appendix-E-derived 指南](docs/libero-derived-guides-20261107.md)及零 API/仿真的路由验证；它们不是找回的原论文提示词字节。
 原生 [Pi 单服务内存诊断](docs/libero-pi-memory-probe-20261107.md)在 15.24 秒触发 Windows 物理内存保护并清理，尚未就绪；没有 SAM/仿真/API 调用，不能据此声称完整 LIBERO 模型栈已可运行。
@@ -144,8 +145,8 @@ Stage 1 的完整报告：[docs/stage1-feasibility.md](docs/stage1-feasibility.m
 每个 cell 目录里是 `prompt_system.txt` / `prompt_user.txt` / `response.txt` /
 `policy.py` / `episode.log` / `result.json` —— 可以从头复算每个数字。
 
-第三方代码**不入库**：`scripts/setup_third_party.sh` 按固定 commit 拉到 `resources/`，
-保持与开发时完全一致的目录名（代码里按这个路径装 `sys.path`）。
+第三方运行依赖不入库：`scripts/setup_third_party.sh` 按固定 commit 拉到 `resources/`，
+保持与开发时完全一致的目录名（代码里按这个路径装 `sys.path`）。原生预检的 `results/` 证据包另保留少量带原许可证的源码快照，仅用于核对已执行代码，不作为运行依赖。
 
 | 上游 | commit |
 |---|---|
@@ -222,4 +223,4 @@ envs/surrol-py311/bin/python -m pyrualean.play --robot surrol_ecm --arm cells \
   Platform for Surgical Robot Learning*, IROS 2021. [arXiv:2108.13035](https://arxiv.org/abs/2108.13035)
 - PyRUA-Lean — [DAGroup-PKU/PyRUA-Lean](https://github.com/DAGroup-PKU/PyRUA-Lean)
 
-本仓库只包含适配层与实验代码；上游代码按各自许可证使用（SurRoL: MIT，PyRUA-Lean: Apache-2.0）。
+本仓库的运行代码为适配层与实验代码；上游依赖及审计源码快照按各自许可证使用（SurRoL: MIT，PyRUA-Lean: Apache-2.0）。
