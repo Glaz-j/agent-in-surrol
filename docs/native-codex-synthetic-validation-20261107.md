@@ -30,7 +30,7 @@ buffered01/02 虽证明缓冲可以阻止动作，后续审查还发现端到端
 
 **scanner 只保护 guard 的 archive。** 已有 18318 桥的可选私有 raw audit 在另一层，不自动获得这项脱敏；真实运行仍须保持其私有权限，不能直接公开。真实成本也不能因 guard 拒绝而记零，应记录上游实际 usage 或 unknown。
 
-最终假配置为 guard 单请求 5 秒、CLI stream idle 8 秒、host 外截止 30 秒。guard 的绝对计时从进入 POST handler 开始，覆盖请求 body、上游连接/响应、校验和释放前检查；不宣称替代更早的客户端 header 接收阶段的外层监督。真实单局须另行冻结连贯的时限、attempt cap、零重试、来源/环境/知识/观测身份；本包不自动启动真实单局。
+最终假配置为 guard 单请求 5 秒、CLI stream idle 8 秒、host 外截止 30 秒。guard 在已接受连接的 handler setup 时开始绝对计时；header timer 覆盖读头，POST 继续使用同一截止，覆盖请求 body、上游连接/响应、校验和释放前检查。外层监督仍负责整个 episode 与服务生命周期。此处依据最终冻结源码更正了早期“从 POST handler 开始”的描述，没有更改代码或实验记录。真实单局须另行冻结连贯的时限、attempt cap、零重试、来源/环境/知识/观测身份；本包不自动启动真实单局。
 
 ## 从 Git 可复核的内容
 
