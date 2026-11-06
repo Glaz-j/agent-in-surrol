@@ -1,0 +1,4 @@
+st = robo.state()
+result = robo.track(steps=st.steps_left, tol_px=0.6)
+print(result)
+print(robo.state())

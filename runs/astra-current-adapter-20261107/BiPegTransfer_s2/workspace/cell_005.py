@@ -1,0 +1,1 @@
+r=robo.state(1); print('donor retreat',robo.move_to([r.tip_pos[0],r.tip_pos[1],3.724],1,arm=1,step_clip=.035,max_steps=3)); p=robo.state(0).place_point; print('deliver',robo.move_to([p[0],p[1],high],-1,arm=0,step_clip=.035,max_steps=5)); print('release',robo.set_gripper(False,arm=0,steps=6)); print(robo.state(0))

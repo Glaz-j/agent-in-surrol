@@ -1,0 +1,1 @@
+s1=robo.state(1); g1=np.array(s1.grasp_point); print('retry descend',robo.move_to(g1.tolist(),1,arm=1,target_yaw=s1.object_yaw,step_clip=u,max_steps=5)); print('close fully',robo.set_gripper(True,arm=1,steps=6)); print('lift',robo.move_to([g1[0],g1[1],high],-1,arm=1,step_clip=.7*u,max_steps=5)); print(robo.state(1))

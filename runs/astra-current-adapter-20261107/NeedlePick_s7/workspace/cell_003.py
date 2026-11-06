@@ -1,0 +1,3 @@
+print('transport',robo.move_to([goal[0],goal[1],high],gripper=-1,step_clip=0.4*u,max_steps=7))
+if not robo.done:
+ print('goal',robo.move_to(goal.tolist(),gripper=-1,max_steps=5))

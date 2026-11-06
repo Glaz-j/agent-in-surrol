@@ -10,6 +10,27 @@
 原生 PyRUA 的 `pyrualean.play`、`openai` runtime、持久 Python cells 和沙箱执行保留不变。
 尚未完成的结果不当成完整 benchmark，进度和最终分母以运行 manifest 为准。
 
+## 已完成结果
+
+正式 100 局均已结束，独立报告器验证了计划、逐局终态、模型请求配置、消息/工具账本、
+token 累加和原始文件哈希。**99/100** 通过：9 个目标任务合计 **89/90**，
+ActiveTrack **10/10** 存活至 500 步。唯一失败为 **BiPegTransfer seed 4**；
+没有缺失、超时、provider error 或基础设施错误，没有替换失败或按表现重跑。
+
+ActiveTrack 的 10 局均由一个 track 调用覆盖完整 500 步，逐局均值的平均为
+**2.4886 px**，记录到的最大单点误差 **102.626 px**（包含起始视野误差）。
+这些轨迹未按名义 seed 配对，不能与旧轨迹作逐 seed 因果比较。
+
+总计 **3,988,356 tokens**（输入 3,954,539，其中缓存输入 2,520,448；输出 33,817）。
+每局平均约 39,884 tokens；此处是 provider 上报的 usage，不是账单估计。
+逐任务结果、质量指标、成本覆盖与审计哈希见
+[完整报告](../results/astra-20261107/report.md)和[JSON](../results/astra-20261107/report.json)。
+
+复现运行的代码 commit 为 `d66e8f6a55880740650693d283c11c156fccc100`，
+冻结 manifest 为 `bc8c24acdc3c49559450313454bf057abd2c70ef95a0a4220adeffcde2d6f6f5`。
+批量 runner 最终退出码为 1，表示未达到 100% 成功率；各局均有正常终态，
+独立审计的 `complete_benchmark=true`，不能据退出码把这批当中断后重跑。
+
 ## 事先固定的协议
 
 | 项目 | 设置 |

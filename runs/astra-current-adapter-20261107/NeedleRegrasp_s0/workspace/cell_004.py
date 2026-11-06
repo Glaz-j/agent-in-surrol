@@ -1,0 +1,1 @@
+ret=np.array(robo.state(0).tip_pos)+[-.1,0,0]; print('retreat donor',robo.move_to(ret.tolist(),1,arm=0,step_clip=.025,max_steps=6)); s=robo.state(1); print(s); print('deliver',robo.move_to(list(s.place_point),-1,arm=1,step_clip=.025,max_steps=12)); print(robo.state(1))

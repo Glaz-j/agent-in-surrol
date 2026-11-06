@@ -1,0 +1,1 @@
+u=.01*s0.world_scale; p=-math.pi/6; g0=np.array(s0.grasp_point); g1=np.array(s1.grasp_point); hover=g1+[0,0,.16*u]; print('handoff traverse',robo.move_to_both(g0.tolist(),-1,hover.tolist(),1,target_angle0=p,target_angle1=p,step_clip=.5*u,max_steps=16)); print(robo.state(0)); print(robo.state(1))

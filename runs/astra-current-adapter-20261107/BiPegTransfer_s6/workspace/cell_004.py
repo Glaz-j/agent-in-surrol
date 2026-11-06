@@ -1,0 +1,6 @@
+s=robo.state(0); g0=np.array(s.grasp_point)
+print('receive descend',robo.move_to(g0.tolist(),1,arm=0,step_clip=.015,max_steps=4))
+print('receive close',robo.set_gripper(True,arm=0,steps=3))
+print('donor open',robo.set_gripper(False,arm=1,steps=2))
+print('donor retreat',robo.move_to([hand1[0],hand1[1],3.725],1,arm=1,step_clip=.035,max_steps=3))
+print(robo.state(0)); print(robo.state(1))

@@ -1,0 +1,1 @@
+print('carry',robo.move_to(carry1.tolist(),-1,arm=1,step_clip=.035,max_steps=5)); t0=robo.state(0); print(t0); print(robo.state(1)); hover=np.array(t0.grasp_point); hover[2]=3.725; print('hover correction',robo.move_to(hover.tolist(),1,arm=0,step_clip=.05,max_steps=3))

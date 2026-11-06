@@ -1,0 +1,5 @@
+g1=np.array(robo.state(1).grasp_point)
+print('receive',robo.move_to(g1.tolist(),1,arm=1,target_pitch=-math.pi/6,step_clip=.3*u,max_steps=4))
+print('close receiving jaw',robo.set_gripper(True,arm=1,steps=4))
+print('release donor',robo.set_gripper(False,arm=0,steps=2))
+print(robo.state(0)); print(robo.state(1))

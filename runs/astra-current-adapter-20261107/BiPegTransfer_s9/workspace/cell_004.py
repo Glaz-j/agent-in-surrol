@@ -1,0 +1,1 @@
+a=robo.state(0); b=robo.state(1); retreat=list(b.tip_pos); retreat[2]=3.725; print('retreat',robo.move_to(retreat,1,arm=1,step_clip=.035,max_steps=3)); dest=list(robo.state(0).place_point); dest[2]=a.tip_pos[2]; print('deliver',robo.move_to(dest,-1,arm=0,step_clip=.035,max_steps=5)); print('release',robo.set_gripper(False,arm=0,steps=6)); print(robo.state(0))

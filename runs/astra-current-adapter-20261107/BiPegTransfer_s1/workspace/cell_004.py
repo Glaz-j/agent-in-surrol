@@ -1,0 +1,7 @@
+recv=robo.state(0); rg=np.array(recv.grasp_point)
+print('hover correction',robo.move_to([rg[0],rg[1],3.72],1,arm=0,target_yaw=recv.object_yaw+math.pi,step_clip=.05,max_steps=3))
+print('receive descend',robo.move_to(rg.tolist(),1,arm=0,step_clip=.02,max_steps=3))
+print('receive close',robo.set_gripper(True,arm=0,steps=3))
+print('giver opens',robo.set_gripper(False,arm=1,steps=2))
+print('giver retreat',robo.move_to([hand[0],hand[1],3.725],1,arm=1,step_clip=.035,max_steps=3))
+print(robo.state(0)); print(robo.state(1))
