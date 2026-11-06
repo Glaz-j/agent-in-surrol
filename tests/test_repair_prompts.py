@@ -60,6 +60,23 @@ class RepairPromptTests(unittest.TestCase):
         self.assertNotIn(b'Public development evidence:',result['request_bytes'])
         self.assertEqual(result['metadata']['template_family'],'independent')
 
+    def test_checker_contract_is_the_same_for_all_five_methods(self):
+        contracts=[]
+        for method in ('B2','B3','B4','C1','A1'):
+            value=copy.deepcopy(self.value); value['method']=method
+            if method=='B2':
+                value['feedback_package']=None
+            elif method=='B3':
+                for case in value['feedback_package']['model_payload']['cases']:
+                    del case['trace']
+            body=json.loads(prompts.build_prompt(value)['request_bytes'])
+            contract=json.loads(body['messages'][0]['content'].split('\nStatic contract:\n')[1])
+            contracts.append(contract)
+            self.assertEqual(contract['static_check_version'],'repair-static-v2')
+            self.assertIn('100000',contract['static_checker_limits'])
+            self.assertIn('recursive',contract['static_checker_limits'])
+        self.assertTrue(all(contract==contracts[0] for contract in contracts))
+
     def test_summary_method_cannot_silently_include_rich_trace(self):
         value=copy.deepcopy(self.value); value['method']='B3'
         with self.assertRaisesRegex(ValueError,'richness'):

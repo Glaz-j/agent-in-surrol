@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from .candidate import (ALLOWED_MODULES, STATIC_CHECK_VERSION, _CASE_NAMES,
+from .candidate import (ALLOWED_MODULES, STATIC_CHECK_LIMITATIONS, STATIC_CHECK_VERSION, _CASE_NAMES,
                         _FORBIDDEN, validate_candidate)
 from .generation import (MAX_REQUEST_BYTES, MODEL, SUBMIT_CANDIDATE_TOOL,
                          TOOL_CHOICE, validate_context, validate_request)
@@ -185,6 +185,7 @@ def build_prompt(build_input):
         _check_model_payload(feedback_view)
         instruction = WITH_FEEDBACK
     contract = {"static_check_version":STATIC_CHECK_VERSION,
+        "static_checker_limits":STATIC_CHECK_LIMITATIONS,
         "native_allowed_computation_modules":sorted(ALLOWED_MODULES),
         "forbidden_policy_names_and_attributes":sorted(_FORBIDDEN),
         "forbidden_case_identity_names":sorted(_CASE_NAMES),

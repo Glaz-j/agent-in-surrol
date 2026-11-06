@@ -462,9 +462,15 @@ def _lineage(reader, expected, result):
     need(digest(implementation) == expected["implementation_sha256"], "episode implementation differs")
     if "implementation" in expected:
         need(implementation == expected["implementation"], "implementation snapshot differs")
+    # Historical v1 implementation snapshots did not contain this field. Bind
+    # newer validation claims to the frozen implementation, never to whichever
+    # candidate checker happens to be installed on the reporting machine.
+    checker_version = implementation.get("static_checker_version", "repair-static-v1")
+    need(checker_version in ("repair-static-v1", "repair-static-v2"),
+         "unsupported frozen static checker version")
     validation = reader.read("validation.json")
     need(validation == result["validation"] and validation["schema"] == "pyrua-surrol-repair-static-check-v1"
-         and validation["checker_version"] == "repair-static-v1" and validation["compile_passed"] is True
+         and validation["checker_version"] == checker_version and validation["compile_passed"] is True
          and validation["candidate_checks_passed"] is True and validation["native_audit_flags"] == [],
          "candidate static validation did not pass")
     responses = _responses(candidate)

@@ -33,6 +33,17 @@ access, file IO, nonwhitelisted imports, reset, and reading case identifiers;
 they are conservative checks, **not** a complete security boundary. Native
 permitted numerical modules and public robot/state APIs remain available.
 
+`repair-static-v2` tracks lexical scopes and ordered assignments instead of
+sharing one variable-name map across unrelated helpers. It conservatively joins
+possible branches and follows helper parameters, defaults, returns and closures.
+Its unsupported syntax and finite analysis limits are supplied in every method's
+common model-visible static contract. The frozen implementation records the
+checker version; the independent auditor binds validation to that version.
+The technically stopped development-v2 run retains its original checker and
+cost evidence in Git; development-v3 starts fresh from P0 under a new manifest.
+See `docs/repair-development-protocol-v3.md` for the changed compatibility limits
+and the rule against reusing stopped-run candidates.
+
 Every attempt is immutable and records candidate/response/source/implementation
 hashes, initial scene/observation/images/trajectory hashes, native messages/events,
 tool turns, primitive ledger, zero-cost dispatch journal and backend verdict.

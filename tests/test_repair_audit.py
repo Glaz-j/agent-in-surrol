@@ -134,7 +134,8 @@ class Generation:
 
 class Episode:
     def __init__(self, base, *, task="PegTransfer", seed=4, bootstrap=False, success=False, steps=3, exception=None,
-                 access=False, status="completed", ancestors=0, code="print(robo.state())"):
+                 access=False, status="completed", ancestors=0, code="print(robo.state())",
+                 implementation_checker=None, validation_checker="repair-static-v1"):
         self.folder = base / "artifact"
         self.folder.mkdir(parents=True)
         horizon = 500 if task == "ActiveTrack" else 50
@@ -158,6 +159,8 @@ class Episode:
                    "trajectory_sha256": checksum(trajectory) if trajectory else None, "initial_images": []}
         implementation = {"schema": "synthetic-only", "sources": {"executor": "f" * 64},
                           "frozen_dependencies": {"evaluator": "synthetic", "environment": "synthetic"}}
+        if implementation_checker is not None:
+            implementation["static_checker_version"] = implementation_checker
         self.expected = dict(kind="bootstrap" if bootstrap else "candidate", task=task, seed=seed, case_id="opaque_case",
             policy_sha256=checksum(source) if bootstrap else candidate["candidate_sha256"],
             environment_identity=checksum(implementation["frozen_dependencies"]),
@@ -178,7 +181,7 @@ class Episode:
             parent_policy_sha256=parent, parent_representation=representation, lineage_sha256=checksum(lineage),
             implementation_sha256=checksum(implementation))
         protocol.update({"bundle_sha256": "b" * 64} if bootstrap else {**binding, "requires_external_process_watchdog": True})
-        validation = dict(schema="pyrua-surrol-repair-static-check-v1", checker_version="repair-static-v1",
+        validation = dict(schema="pyrua-surrol-repair-static-check-v1", checker_version=validation_checker,
                           compile_passed=True, native_audit_flags=[], candidate_checks_passed=True)
         options = {k: protocol[k] for k in ("model", "max_turns", "max_tokens", "tool_choice", "nudges", "retries")}
         options.update(extra_body={}, temperature=None, image_max_side=0, images=0)
@@ -328,6 +331,22 @@ class RepairAuditTests(unittest.TestCase):
             self.assertEqual(row["finish_status"], "success")
             self.assertEqual(row["recorded_dispatches"], 2)
             self.assertEqual(row["evaluation_model_calls"], 0)
+
+    def test_static_checker_version_is_bound_to_frozen_implementation(self):
+        for i, version in enumerate((None, "repair-static-v1", "repair-static-v2")):
+            fixture = Episode(self.root / str(i), implementation_checker=version,
+                              validation_checker=version or "repair-static-v1")
+            self.assertTrue(fixture.audit()["valid"], fixture.audit())
+        for i, (frozen, reported) in enumerate(((None, "repair-static-v2"),
+                ("repair-static-v1", "repair-static-v2"),
+                ("repair-static-v2", "repair-static-v1"),
+                ("repair-static-v2", "repair-static-v3"))):
+            fixture = Episode(self.root / ("mismatch-" + str(i)),
+                              implementation_checker=frozen, validation_checker=reported)
+            self.invalid(fixture.audit(), "static validation")
+        fixture = Episode(self.root / "unknown", implementation_checker="repair-static-v3",
+                          validation_checker="repair-static-v3")
+        self.invalid(fixture.audit(), "unsupported frozen static checker version")
 
     def test_ordinary_python_exception_is_not_access_violation(self):
         fixture = Episode(self.root / "episode", success=True, exception="ValueError: failed substep")
