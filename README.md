@@ -24,6 +24,7 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 实际新增生成成本 55,530 tokens、新候选环境评测 0 次；两次误拒不算模型或方法失败。
 [检查器修复及兼容边界](docs/repair-static-checker-v2-20261107.md)已独立复核，repair 与独立报告器共 191 项测试通过。
 [新 v3 协议](docs/repair-development-protocol-v3.md)要求从 P0 重新生成全部 30 个候选，不复用旧响应；尚无候选收益结论。
+[新颖性核查](docs/repair-novelty-audit-20261107.md)表明失败反馈、测试多样性与回归 gate 已有直接先例；当前组合仍是待检验的可行性方案，不能据此主张新算法贡献。
 独立的 [LIBERO-PRO 环境安装](docs/libero-paper-setup-20261107.md)与[双相机渲染/动作检查](docs/libero-environment-smoke-20261107.md)已通过，尚未运行该平台的模型策略。
 作者版Codex CLI 0.155.1已隔离安装，[经本地代理的Astra文本/工具真实往返](docs/codex-astra-transport-preflight-20261107.md)通过；
 [原生提示词来源审计](docs/libero-native-prompt-provenance-20261107.md)记录了尚未恢复的原始 clean guides 等复现边界。
