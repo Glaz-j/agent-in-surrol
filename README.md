@@ -14,6 +14,7 @@ Python 代码，在持久 cell 中组合机器人原语、读取状态和处理�
 模型回复为 37 对 71，总 tokens 为 440,253 对 853,788。随后独立完成的[200 局配对对照](results/astra-paired-200-20261107/report.md)
 中，两侧均 **99/100**；cells/直接工具的模型回复为 **382/708**，总 tokens 为 **4,550,805/8,525,375**。
 100 对初态与共享条件全部核验；模型回复少 46.0%、总 tokens 少 46.6%，两侧唯一失败均为 BiPegTransfer seed 4。
+[可复算图表与图注](results/astra-paired-200-20261107/figures/README.md)保留全部 100 对，包括 cells 总 tokens 更高的 9 对；输入、输出和总量分别展示，cells 的输出 tokens 总量实际高 10.3%。
 这些场景已有开发暴露，不据此宣称未见泛化；tokens 降幅也不等同于已核验的货币节省。
 唯一历史失败的[物理诊断](docs/bipeg-seed4-physics-diagnostic-20261107.md)及[第二平台可行性](docs/second-benchmark-feasibility-20261107.md)也已记录。
 随后冻结全部 10 个 seed-0 程序：[源场景回放一致性](results/offline-fixed-source0-20261107/report.md)为 10/10；
