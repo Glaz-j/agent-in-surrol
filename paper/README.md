@@ -4,6 +4,8 @@
 
 Project preprint, November 10, 2026. Written in the official ICLR 2027 LaTeX format. This is a GitHub preprint, with no conference submission or acceptance implied.
 
+Revision 2 expands the related-work discussion to 19 cited references, covering grounded planning, executable policies, feedback-driven refinement, robot self-improvement, and evaluation platforms. The introduction, result interpretation, discussion, and conclusion have been edited for a more direct and connected argument. The experimental results and source evidence are unchanged. [Literature verification notes](literature-notes.md) link the added references to primary sources.
+
 **[Read the paper (PDF)](main.pdf)** · [LaTeX source](main.tex) · [References](references.bib) · [Evidence and generated numbers](evidence.json)
 
 The paper connects three completed results:
