@@ -1,0 +1,75 @@
+# Repeated program replanning and call-budget curves
+
+The old adaptive `periodic` mode was a single fixed takeover milestone. Retain
+its results, but do not use it as evidence about repeated periodic inference.
+This separate executor implements repeated scheduling without changing any
+already running experiment's source identity.
+
+## Shared controller interface
+
+At a consultation, the model calls `manage_program` with `continue` (no code) or
+`replace` (1–16 self-contained Python cells for the entire remaining task). Both
+periodic and event-based controllers receive identical tool schemas, current
+public robot states, recent public primitive results, the unexecuted program and
+remaining model-call count. No perturbation label, host checkpoint, expert action
+or new seed field is added. Original native task knowledge remains shared.
+
+A replacement discards the old unexecuted tail and is segmented into guarded
+blocks. It can be revised at later checkpoints; a consultation does not switch
+permanently to online mode. Proposal records identify the previous active plan
+hash/index and the next plan hash. The offline candidate validator is reused as
+a static-check adapter, not as a false direct-parent lineage claim. The runtime
+plan revision chain is the authoritative ancestry.
+
+Methods:
+
+* `fixed`: execute the frozen program, without monitor queries.
+* `local_contract`: successor-aware monitor and existing bounded continuation,
+  without provider requests.
+* `periodic`: consult after each two additional cached-program motion primitives.
+  Count moves and gripper operations in the active program, including replacement
+  programs; do not count local recovery motions. Atomic compound statements can
+  overshoot the interval. Model choice to continue still consumes a call, and
+  the next consultation occurs at another interval.
+* `trigger_flags`: consult on a simple flag alarm, without local retries.
+* `hybrid_contract`: try the same bounded continuation on a successor-aware alarm;
+  consult if that continuation is unavailable or its two-intervention allowance
+  is exhausted. This is a budget-aware heuristic, not a learned or optimal value
+  function.
+* `online`: unchanged native Python-tool model control from the initial state,
+  without a cached-program fallback. This is a separate full-control reference;
+  only the three program-consultation methods share `manage_program`.
+
+After the consultation budget is exhausted, cached modes execute the last active
+program. The native online reference stops at its budget, because it has no such
+program to fall back on. This difference is part of the compared architectures,
+not an uncounted extra model call. All methods share the same native robot API,
+50-step horizon, model route, high reasoning and 8192 output-token cap. Generated
+replacement programs also pass the conservative candidate checker; native online
+code uses its original sandbox. Report this additional restriction explicitly.
+
+Every HTTP attempt and reported input/output/cache token count is retained.
+Invalid proposals terminate as algorithm failures with their known cost; no
+silent retry or replacement sample is allowed. Provider failures stop for
+inspection and unknown usage remains unknown. Per-episode online wall budget is
+900 seconds plus a 30-second outer watchdog. No currency estimate is inferred
+from token counts.
+
+## Gates and evaluation
+
+Unit tests verify repeated consultations at motion counts 2 and 4, continuation
+after call-budget exhaustion, removal of the old tail after replacement,
+revision provenance and charged termination of an invalid proposal. Three real
+fixed-program clean runs must match native P0 actions. Two local-only BiPeg
+strong-attenuation runs must match the previously audited guarded-contract
+actions and outcomes before adding provider access.
+
+The first live pilot uses the three tasks, seed 1, strong attenuation, four
+methods (`periodic`, `trigger_flags`, `hybrid_contract`, `online`) and call cap 2:
+twelve episodes. This checks the actual interface, model route and accounting;
+it is not an independent success comparison. Then complete the same four-method
+comparison on seeds 1/2 under strong attenuation at caps 1, 2 and 4. The twelve
+cap-2/seed-1 pilot results are not silently resampled; reuse those twelve pilot
+episodes and run twelve additional seed-2 episodes at cap 2. Zero-call fixed and
+local-contract references are also required. These are development curves;
+normal-condition and independently chosen confirmation cases remain necessary.
