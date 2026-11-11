@@ -14,9 +14,21 @@ from repro.library_contract_runtime.transport import static_contract
 from repro.adaptive.blocks import response
 from repro.deployment.program import configuration as original_configuration
 from tests.test_scheduled_runtime import reply
+from scripts.run_confirmation_matrix import terminal_outcome
 
 
 class ConfirmationTest(unittest.TestCase):
+    def test_native_malformed_is_a_retained_outcome_but_provider_fault_is_not(self):
+        process={"exit_code":2,"timed_out":False}
+        result={"error":None,"status":"malformed","accounting":{"provider_failed":False}}
+        self.assertTrue(terminal_outcome({"policy":"online"},process,result))
+        self.assertFalse(terminal_outcome({"policy":"fusion"},process,result))
+        result["accounting"]["provider_failed"]=True
+        self.assertFalse(terminal_outcome({"policy":"online"},process,result))
+        result["accounting"]["provider_failed"]=False
+        process["timed_out"]=True
+        self.assertFalse(terminal_outcome({"policy":"online"},process,result))
+
     def test_replacement_controls_receive_the_explicit_checker_contract(self):
         sent=[]
         def provider(raw,timeout):

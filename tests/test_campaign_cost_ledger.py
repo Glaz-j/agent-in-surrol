@@ -3,10 +3,17 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-from scripts.campaign_cost_ledger import add_provider, totals, sha
+from scripts.campaign_cost_ledger import add_provider, totals, sha, provider_slots
 
 
 class CostLedgerTest(unittest.TestCase):
+    def test_parameter_candidates_are_not_missing_provider_attempts(self):
+        slots=[{"id":"parameter_candidate"}]
+        self.assertEqual(provider_slots({"schema":"efficiency-parameters-v1","model_calls":0,"slots":slots}),[])
+        self.assertEqual(provider_slots({"schema":"efficiency-generation-v1","slots":slots}),slots)
+        with self.assertRaises(ValueError):
+            provider_slots({"schema":"unknown-plan","slots":slots})
+
     def test_unknown_usage_is_not_zero_and_token_subsets_are_separate(self):
         result = totals([{"tokens":None}, {"tokens":{"input_tokens":100,"output_tokens":20,
             "total_tokens":120,"cached_input_tokens":80,"reasoning_output_tokens":10}}])

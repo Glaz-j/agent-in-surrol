@@ -45,6 +45,9 @@ def main():
     evidence.append({"path":args.exposure.resolve().relative_to(ROOT).as_posix(),"sha256":hashlib.sha256(args.exposure.read_bytes()).hexdigest()})
     protocol=ROOT / "docs/independent-confirmation-protocol-v1.md"
     evidence.append({"path":protocol.relative_to(ROOT).as_posix(),"sha256":hashlib.sha256(protocol.read_bytes()).hexdigest()})
+    for filename in ("scripts/run_confirmation_matrix.py", "scripts/confirmation_statistics.py"):
+        path=ROOT / filename
+        evidence.append({"path":filename,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
     selected=cases("confirmation")
     freeze={"schema":"confirmation-freeze-v1","created_utc":datetime.now(timezone.utc).isoformat(),
         "preparation_head":subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT).decode().strip(),

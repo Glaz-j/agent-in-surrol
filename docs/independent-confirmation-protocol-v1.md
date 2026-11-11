@@ -83,6 +83,14 @@ algorithm failure until explicitly classified, and no failed attempt is silently
 rerun. Any methodological correction after scene exposure requires a separately
 declared follow-up and preservation of the original result.
 
+`scripts/run_confirmation_matrix.py` performs the actual dispatch. Native
+`malformed` replies and in-runtime `timeout` statuses are retained as terminal
+algorithm outcomes when a complete result exists and there is no provider error
+or outer-watchdog kill. Their CLI exit code 2 is recorded unchanged. The backend
+task verdict remains authoritative (including a task already solved before an
+invalid finish); these statuses are reported separately. Host/provider faults
+remain unresolved rather than being silently counted as ordinary task failures.
+
 ## Analysis fixed in advance
 
 Report success and failures by task, source and condition, with equal task weights

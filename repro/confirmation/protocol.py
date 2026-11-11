@@ -1,9 +1,10 @@
 """The predeclared matrix; independent seeds are never opened by preparation."""
 import hashlib
+from functools import lru_cache
 from pathlib import Path
 
 from repro.deployment.suite import SOURCES, implementation as deployment_identity
-from repro.library_contract_runtime.suite import implementation as library_contract_identity
+from repro.library_contract_runtime.transport import static_contract
 from repro.offline.bundle import read
 from repro.offline.identity import digest
 from repro.paired.suite import TASKS
@@ -15,8 +16,17 @@ STRESS_TASKS = ("NeedlePick", "PegTransfer", "BiPegTransfer")
 STRESS_CONDITIONS = ("position6", "attenuation_long", "attenuation_strong")
 
 
+@lru_cache(maxsize=1)
+def dependencies():
+    # Each episode is a fresh process. Hash the actual shared dependency graph
+    # once at its entry, rather than rewalking it through unrelated helper suites.
+    return {"deployment": deployment_identity(), "static_checker_contract": static_contract(),
+            "static_contract_source_sha256": hashlib.sha256((ROOT / "repro/library_contract_runtime/transport.py").read_bytes()).hexdigest()}
+
+
 def implementation():
-    return {"deployment": deployment_identity(), "library_contract": library_contract_identity(),
+    # Keep this package's hashes fresh on every call, including freeze validation.
+    return {**dependencies(),
             "confirmation_sources": {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in sorted(Path(__file__).parent.glob("*.py"))}}
 

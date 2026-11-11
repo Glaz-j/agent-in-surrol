@@ -19,6 +19,7 @@ from repro.confirmation.program import parameterize, configuration, ECM_TASKS
 from repro.confirmation.protocol import cases as declared_cases
 from repro.confirmation.transport import CONTRACT_MARKER
 from repro.library_contract_runtime.transport import static_contract
+from scripts.run_confirmation_matrix import terminal_outcome
 from repro.offline.bundle import verify as verify_original
 from repro.cohort.bundle import verify as verify_cohort, SCHEMA as COHORT_SCHEMA
 from repro.paired.suite import TASKS
@@ -83,8 +84,7 @@ def audit(root):
             continue
         try:
             result, process = read(folder / "result.json"), read(folder / "process.json")
-            need(process["exit_code"] == 0 and not process["timed_out"], "episode process")
-            need(result["error"] is None and result["status"] == "completed", "episode runtime")
+            need(terminal_outcome(case, process, result), "episode process/runtime fault")
             need(result["split"] == manifest["stage"], "episode split")
             need(all(result[k] == case[k] for k in ("task", "seed", "condition", "policy")), "case identity")
             config = configuration(case["task"],case["policy"])
@@ -191,7 +191,7 @@ def audit(root):
                     need(result[key] == source["source_pair_evidence"][key], "native initial condition differs: " + key)
                 need(result["success"] == source["source_environment_success"] and result["env_steps"] == source["source_development_cost"]["counts"]["env_steps"], "native outcome/steps")
                 parity.append(case["id"])
-            rows.append({**case, "success": result["success"], "valid_success": result["success"] and not result["protocol_error"],
+            rows.append({**case, "success": result["success"], "valid_success": result["success"] and not result["protocol_error"], "runtime_status":result["status"],
                          "tracking_quality":tracking_quality(normalized_ledger(folder / "calls.jsonl"),result["env_steps"],500) if case["task"] == "ActiveTrack" else None,
                          "protocol_error":result["protocol_error"],"plan_replacements":replacements,"env_steps": result["env_steps"],
                          "path_m_total": result["path_m_total"], "model_calls": accounting["model_calls"],

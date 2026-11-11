@@ -13,6 +13,17 @@ PHYSICAL = {"pyrua-surrol-adaptive-episode-v1", "pyrua-surrol-cohort-replay-epis
     "pyrua-surrol-joint-episode-v1", "autonomous-library-episode-v1", "autonomous-library-contract-episode-v1", "local-recovery-episode-v1",
     "scheduled-runtime-episode-v1", "stress-factorial-episode-v1", "confirmation-runtime-episode-v1"}
 FIELDS = ("input_tokens", "output_tokens", "total_tokens", "cached_input_tokens", "reasoning_output_tokens")
+GENERATION_PLANS = {"efficiency-generation-v1", "feedback-generation-v1", "local-recovery-generation-v1"}
+
+
+def provider_slots(manifest):
+    slots=manifest.get("slots",[])
+    if manifest.get("schema")=="efficiency-parameters-v1":
+        need(manifest["model_calls"]==0,"deterministic parameters unexpectedly call a provider")
+        return []
+    if slots:
+        need(manifest.get("schema") in GENERATION_PLANS,"unclassified generation-slot manifest")
+    return slots
 
 
 def read(path):
@@ -76,7 +87,7 @@ def inventory():
                 folder = root / case["id"]
                 if not (folder / "result.json").exists() or not (folder / "process.json").exists():
                     pending.append(folder.relative_to(ROOT).as_posix())
-            for slot in m.get("slots", []):
+            for slot in provider_slots(m):
                 folder = root / "attempts" / slot["id"]
                 if not (folder / "generation/result.json").exists() or not (folder / "process.json").exists():
                     pending.append(folder.relative_to(ROOT).as_posix())
@@ -145,6 +156,7 @@ def inventory():
                  "Unknown provider usage is retained as unknown, never zero. Cached input and reasoning output are subsets, not additional tokens.",
                  "Summed process time is resource occupancy across concurrent attempts, not elapsed campaign time or a latency ranking.",
                  "Other first-phase benchmark episodes are outside this optimization-campaign accounting boundary.",
+                 "Deterministic parameter slots use zero provider calls; their local AST transformation CPU time was not separately instrumented.",
                  "This inventory complements semantic run audits; it is not an independent certification of task outcomes."]}
 
 
