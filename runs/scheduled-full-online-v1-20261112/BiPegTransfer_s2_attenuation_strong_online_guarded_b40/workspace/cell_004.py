@@ -1,0 +1,5 @@
+s=robo.state(0); pick=np.array(s.grasp_point)
+print(robo.move_to(pick.tolist(),1,arm=1,target_yaw=s.object_yaw+math.pi,step_clip=.02,max_steps=2))
+print(robo.set_gripper(True,arm=1,steps=3))
+print(robo.move_to([pick[0],pick[1],3.685],-1,arm=1,step_clip=.05,max_steps=4))
+print(robo.state(1)); print(robo.state(0))

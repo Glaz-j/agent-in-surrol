@@ -127,3 +127,10 @@ same 900-second wall budget as the call curves. This prevents interpreting a
 one- or four-call truncation as the capability of native online PyRUA with ample
 inference. All six cases are retained by task/seed, without selecting outcomes.
 It is a supplementary reference, not a resampling of the cap-one/two/four grid.
+
+This supplementary reference is now complete and audited: 4/6 successes with
+31 actual model calls, no rejected proposals and no process timeouts. Both
+BiPegTransfer cases fail. All six initial scene, observation, intervention and
+source-bundle fingerprints match the cap-four reference. The 40-call allowance
+does not remove the shared physical horizon or guarantee success. This is still
+a six-scene development result, not an independent benchmark estimate.
