@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "NeedlePick",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "3d7b0b6e16d8433f9577f775c75d9cfb8c35b0aa7559b3991444e782673d03ff",
+  "cells": [
+    {
+      "title": "Complete an interrupted local grasp descent",
+      "code": "import math\n\ndef recover(ctx):\n    s = robo.state()\n    if robo.done or s.success or s.terminated or s.truncated:\n        return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0 or s.holding or s.grasp_point is None:\n        return\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    if args.get('arm', 0) != 0 or args.get('gripper', -1.0) <= 0:\n        return\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', False):\n        return\n    target = args.get('xyz')\n    if target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    g = s.grasp_point\n    p = s.tip_pos\n    # Only complete a near-vertical grasp approach; do not replan transport.\n    # Keep the correction close to the archived target so its fixed lift fits.\n    if math.dist(target, g) > 0.08 * u:\n        return\n    if math.hypot(p[0] - g[0], p[1] - g[1]) > 0.2 * u:\n        return\n    if not 0.02 * u < p[2] - g[2] <= 1.2 * u:\n        return\n    yaw = s.object_yaw\n    if yaw is not None:\n        yaw = s.tip_euler[2] + (yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n    try:\n        robo.move_to(list(g), gripper=1.0, arm=0, target_yaw=yaw,\n                     tol=0.02 * u, step_clip=0.4 * u, max_steps=budget)\n    except BaseException:\n        return\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one bounded local recovery helper that completes an unfinished open-jaw grasp descent using live geometry, preserves held objects and terminal states, and leaves closing and lifting to the archived suffix."
+  },
+  "candidate_sha256": "693ad295a42d174510a9a26f251dd903c4835b479b148607d7f9b7674eed788e"
+}

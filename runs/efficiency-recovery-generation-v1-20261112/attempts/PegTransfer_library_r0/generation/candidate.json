@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "PegTransfer",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "9ae4a21fb35ec49c87b4b4c4b7f2b67ccc42697057308f5fd48eedfa00213f37",
+  "cells": [
+    {
+      "title": "Bounded completion of an interrupted held transport",
+      "code": "def recover(ctx):\n    s = robo.state()\n    if robo.done or s.success or s.terminated or s.truncated:\n        return\n    budget = min(6, s.steps_left - 2, int(ctx.get('max_extra_steps', 0)))\n    if budget <= 0:\n        return\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', True):\n        return\n    arm = args.get('arm', 0)\n    if arm != 0 or s.n_arms != 1 or not s.holding:\n        return\n    if args.get('gripper', 1.0) >= 0:\n        return\n    xyz = args.get('xyz')\n    if xyz is None or len(xyz) != 3 or s.place_point is None:\n        return\n    target = [float(xyz[0]), float(xyz[1]), float(xyz[2])]\n    u = 0.01 * s.world_scale\n    # Only finish a short horizontal carry to the existing release waypoint.\n    # Do not descend onto the peg or release the held block in this helper.\n    if abs(target[2] - s.tip_pos[2]) > 0.1 * u:\n        return\n    if target[2] < s.desired_goal[2] + u:\n        return\n    site_error = ((target[0] - s.place_point[0]) ** 2 +\n                  (target[1] - s.place_point[1]) ** 2) ** 0.5\n    if not site_error <= 0.3 * u:\n        return\n    distance = sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]) ** 0.5\n    if not 0.02 * u < distance <= min(3.0 * u, budget * u):\n        return\n    # The final short carry uses the legal travel cap to leave settling time\n    # for the unchanged release suffix; the jaws remain closed throughout.\n    robo.move_to(target, gripper=-1.0, arm=0, tol=0.04 * u,\n                 step_clip=u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "One bounded recovery function completes only a short unfinished held transport, preserves the carry height and closed grip, and leaves release to the archived suffix."
+  },
+  "candidate_sha256": "3476b464d8aa5d87309153a30a08ba9e21a8e9afb97a08f9ae0466d86daa3357"
+}
