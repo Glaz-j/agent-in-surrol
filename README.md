@@ -14,7 +14,7 @@
 
 2026-11-10 项目预印本，采用 ICLR 2027 官方格式。该阶段已归档，见[阶段归档说明](docs/phase-closeout-20261110.md)。
 
-2026-11-12 开始新一轮效率与恢复研究：共同扰动评测、动作效率、按需推理及局部恢复等十个方向，见[完整计划与评测协议](docs/efficiency-recovery-protocol-v1.md)。三个任务的新评测框架已通过与历史原生重放的一致性核对；筛选实验进行中，新方法增益尚未确认。
+2026-11-12 效率与恢复研究已完成十项机制的首轮筛选，以及 240 次跨任务/程序来源配对和 90 次恢复程序比较。**1,584 次独立确认已冻结并启动，尚无最终独立结论。** 见[十项方案、开发结果与当前进展](docs/efficiency-recovery-progress-20261112.md)、[完整研究协议](docs/efficiency-recovery-protocol-v1.md)和[独立确认协议](docs/independent-confirmation-protocol-v1.md)。当前 PDF 仍对应上面的归档阶段。
 
 ## Main results
 

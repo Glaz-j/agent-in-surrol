@@ -1,0 +1,7 @@
+recv=robo.state(0)
+grecv=np.array(recv.grasp_point)
+print(robo.move_to([grecv[0],grecv[1],3.725],1,arm=0,step_clip=.05,max_steps=2))
+print(robo.move_to(grecv.tolist(),1,arm=0,step_clip=.02,max_steps=3))
+print(robo.set_gripper(True,arm=0,steps=3))
+print(robo.set_gripper(False,arm=1,steps=2))
+print(robo.state(0)); print(robo.state(1))
