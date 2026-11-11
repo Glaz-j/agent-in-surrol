@@ -61,6 +61,22 @@ class GenerationCostTests(unittest.TestCase):
         self.assertFalse(report["complete_valid"])
         self.assertEqual(report["pending"], ["test"])
 
+    def test_http_failure_is_retained_with_unknown_usage(self):
+        raw = json.dumps({"error": {"code": "request_timeout"}}).encode()
+        (self.folder / "response.body").write_bytes(raw)
+        self.record.update(status="http_error", http_status=408, tokens=None,
+                           provider_usage=None, response_sha256=sha(raw), response_bytes=len(raw))
+        self.write(self.folder / "result.json", self.record)
+        report = audit(self.root)
+        self.assertTrue(report["complete_valid"])
+        self.assertFalse(report["usage_complete"])
+        self.assertEqual(report["http_failures"], 1)
+        self.assertEqual(report["tokens"]["total_tokens"]["unknown_attempts"], 1)
+        self.assertFalse(report["attempts"][0]["usable_candidate"])
+        self.record["tokens"] = {"total_tokens": 0}
+        self.write(self.folder / "result.json", self.record)
+        self.assertFalse(audit(self.root)["complete_valid"])
+
 
 if __name__ == "__main__":
     unittest.main()

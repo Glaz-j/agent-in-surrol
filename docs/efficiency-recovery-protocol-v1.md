@@ -11,14 +11,14 @@ with measured evidence. A successful pilot does not complete this objective.
 | ID | Mechanism | Required comparisons | State |
 |---|---|---|---|
 | 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | first screen running |
-| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | offline screen running; online pilot audited |
+| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | 72/72 offline screen and 12/12 online pilot audited |
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | first heuristic pilot audited; full scheduler/budget curves pending |
 | 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | pending |
-| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 9/9 exact-action parity gate; short/adaptive screen running |
+| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 9/9 parity gate and short/adaptive screen audited; full comparison pending |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | four-selector, two-generation PegTransfer pilot frozen |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
 | 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations audited; joint pending |
-| 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | pending |
+| 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | query-only replay implementation frozen before candidate evaluation; results pending |
 | 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | pending |
 
 Final deliverables also require a selected algorithm, A/B/A+B factorial
@@ -33,6 +33,9 @@ steps, while summed tip path is 0.15% longer. This is a strong zero-inference
 baseline, not evidence that the proposed runtime mechanism is novel or better.
 The [runtime protocol](adaptive-runtime-protocol-v1.md) documents its separate
 parity gates, heuristics and incomplete periodic-scheduling comparison.
+The [stress/factorial protocol](stress-factorial-protocol-v1.md) freezes stronger
+conditions and the first speed-plus-recovery combination, retaining all expert
+and policy failures. It does not upgrade development cases to confirmation data.
 
 ## Calibration before mechanism selection
 

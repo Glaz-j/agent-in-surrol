@@ -58,6 +58,18 @@ def audit(root):
             need(sha(raw) == record["response_sha256"] and len(raw) == record["response_bytes"], "response checksum")
             need(record["response_body_complete"] and record["response_body_archived"], "incomplete provider body")
             payload = json.loads(raw)
+            if record["status"] == "http_error":
+                need(process["exit_code"] == 2 and 400 <= record["http_status"] < 600, "HTTP failure process/status")
+                need(not (generation / "candidate.json").exists(), "HTTP failure produced candidate")
+                need(record["tokens"] is None and record["provider_usage"] is None, "HTTP failure unknown usage")
+                need(isinstance(payload.get("error"), dict), "HTTP error body")
+                row.update(valid=True, http_status=record["http_status"],
+                           infrastructure_failure=True, usage_unknown=True,
+                           error_code=payload["error"].get("code"),
+                           evidence_sha256={"request": sha(request_raw), "response": sha(raw),
+                                            "result": sha((generation / "result.json").read_bytes())})
+                rows.append(row)
+                continue
             need(payload.get("model") == "gpt-6-astra" and record["response_model"] == payload["model"], "response model")
             usage = payload["usage"]
             expected = {"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
@@ -96,6 +108,8 @@ def audit(root):
     return {"schema": "efficiency-generation-audit-v1", "manifest_sha256": manifest["sha256"],
             "complete_valid": not errors and not pending, "planned": len(manifest["slots"]),
             "terminal": len(rows), "pending": pending, "errors": errors,
+            "http_failures": sum(bool(r.get("infrastructure_failure")) for r in rows),
+            "usage_complete": not pending and all(r["tokens"] is not None for r in rows),
             "statuses": dict(Counter(r["status"] for r in rows)), "tokens": totals, "cost_usd": None,
             "attempts": rows, "note": "Reported routing identity only; invalid candidates retain their provider usage. Unknown usage is not zero."}
 

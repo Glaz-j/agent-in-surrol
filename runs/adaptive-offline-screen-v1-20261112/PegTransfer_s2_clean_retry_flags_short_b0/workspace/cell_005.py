@@ -1,0 +1,1 @@
+p = np.array(s.place_point)

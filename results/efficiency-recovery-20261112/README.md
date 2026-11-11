@@ -100,11 +100,43 @@ Evidence: [parity audit](adaptive-parity-audit.json),
 [online pilot audit](adaptive-online-pilot-audit.json),
 [runtime protocol](../../docs/adaptive-runtime-protocol-v1.md).
 
+## Completed offline runtime screen
+
+All 72 episodes pass independent auditing, including exact action/trajectory
+parity of all 24 fixed-program executions with the calibration bank. Each row
+below has twelve paired cases: three tasks, two development seeds and two
+conditions (clean and temporary attenuation). All model-call counts are zero.
+
+| Monitor / intervention | Short blocks: success / retries | Adaptive blocks: success / retries |
+|---|---:|---:|
+| Fixed program | 10/12 / 0 | 10/12 / 0 |
+| Flag-triggered continuation | 11/12 / 7 | 11/12 / 3 |
+| Progress-triggered continuation | 12/12 / 6 | 12/12 / 2 |
+
+The PegTransfer seed-1 attenuation trace illustrates the mechanism. At step 13,
+the initial approach reports unfinished movement but has reduced its target
+distance by 88.2%. The flag method spends two steps finishing this approach.
+Later, the carrying motion ends at step 46, leaving insufficient budget for its
+three-step continuation while reserving two steps. The progress method proceeds
+past the approach, reaches that carrying checkpoint at step 44, and can afford
+the three-step continuation. The respective outcomes are failure and success.
+This explains one observed development case, not a generally optimal rule.
+
+Evidence: [full offline audit](adaptive-offline-screen-audit.json),
+[flag decisions](../../runs/adaptive-offline-screen-v1-20261112/PegTransfer_s1_attenuation_retry_flags_adaptive_b0/arbitration/decisions.jsonl),
+[progress decisions](../../runs/adaptive-offline-screen-v1-20261112/PegTransfer_s1_attenuation_retry_progress_adaptive_b0/arbitration/decisions.jsonl).
+
 The four-arm synthesis screen (two generations per task, 24 model requests) and
-72-case offline runtime screen are ongoing. Valid synthesis candidates will have
+matched-cap feedback generation are ongoing. Valid synthesis candidates will have
 288 evaluations if all generations pass. No winning method has been selected.
 All cases are development; independent confirmation and all-ten-task evaluation
 remain outstanding.
+
+The first feedback-tail generation returned a completed HTTP 408 error body:
+the upstream stream disconnected before completion. Its one attempt remains in
+the record with unknown usage and no candidate; it is not replaced or charged
+as zero tokens. Subsequent requests resumed only after a separate live generation
+confirmed the provider was serving successful responses again.
 
 Run within the documented compatible Python environment, from the repository:
 

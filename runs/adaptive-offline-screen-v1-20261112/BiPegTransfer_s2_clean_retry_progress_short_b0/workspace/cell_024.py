@@ -1,0 +1,1 @@
+r1 = robo.state(1)
