@@ -8,7 +8,11 @@ previous completed phase.
 - `design.tex` describes the frozen coverage, disturbances, controls, statistical
   estimands, service-fault disposition and accounting.
 - `results.tex` places the complete success and scheduling tables and paired
-  effect figure. Interpretive conclusions must be written from the final audit.
+  effect figure. Its generated `amortization_notes.tex` carries the analysis's
+  research-cost/deployment-saving ratio into the paper, including missing usage
+  in numerator and denominator. This ratio uses attempted episodes and the
+  measured source-zero normal scene mix, not successful episodes or dollars.
+  Interpretive conclusions must be written from the final audit.
 - `appendix.tex` presents all 24 predeclared contrasts, 24 conditional PSM motion
   comparisons, all 39 source/setting/task rows, native service bounds and unique
   resource totals. Supplemental all-attempt process-wall and model-wait medians

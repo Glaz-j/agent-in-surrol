@@ -12,6 +12,33 @@ from scripts.compare_confirmation import ARMS, COST_FIELDS, ECM, compare, pair_e
 from paper.prepare_campaign import equivalent
 
 
+def amortization_text(accounting):
+    """Describe the existing analysis estimand without turning missing usage into a bound."""
+    known=accounting['known_tokens']
+    saved=accounting['mean_online_minus_fusion_tokens_primary_normal']
+    unknown=accounting['unknown_usage_records']
+    deployment_unknown=accounting['deployment_unknown_usage_episodes']
+    ratio=accounting['known_usage_deployments_equivalent']
+    text=(f"Construction and screening consume {known:,} known tokens, including "
+          "discarded candidates, consistency gates, and source-program construction. "
+          "On the source-zero normal scenes, the native-online minus combined "
+          f"difference averages {saved:,.1f} known tokens per attempted episode. ")
+    if ratio is None:
+        text+="The observed token difference supplies no positive saving from which to calculate a deployment-equivalent ratio. "
+    else:
+        text+=(f"Dividing the known research cost by this difference gives {ratio:,.1f} "
+               "attempted deployments under this scene mix. ")
+    text+=(f"The construction/screening numerator has {unknown} request(s) with unknown usage; "
+           f"the deployment comparison has {deployment_unknown} episode(s) with incomplete usage. ")
+    if accounting['break_even_identified']:
+        text+="With complete usage and a positive saving, this identifies a token-accounting break-even under the measured scene mix. "
+    elif ratio is not None:
+        text+="This known-usage ratio is illustrative: missing usage prevents identification of the actual break-even, and the ratio is neither a proven lower nor upper bound. "
+    text+=("The numerator includes the whole research screen rather than only the selected controller's construction. "
+           "This is token accounting over attempted deployments, not monetary cost or a count of successful deployments.\n")
+    return text
+
+
 def tables(report,out):
     rows=[]
     for source in (0,1,2):
@@ -101,6 +128,7 @@ def tables(report,out):
            "Reported tokens include known request usage within interrupted episodes and exclude unknown amounts; they are lower bounds. "
            "The five offline factorial arms and their predeclared contrasts are unaffected.\n") if faults else "No classified provider faults occur in this matrix.\n"
     (out/"infrastructure_notes.tex").write_text(notes,encoding="utf-8")
+    (out/"amortization_notes.tex").write_text(amortization_text(report['screening_cost_amortization']),encoding="utf-8")
 
 
 def figures(report,out):
