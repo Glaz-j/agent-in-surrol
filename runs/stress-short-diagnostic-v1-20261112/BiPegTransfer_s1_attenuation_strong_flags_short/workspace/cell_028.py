@@ -1,0 +1,1 @@
+s = robo.state(0)

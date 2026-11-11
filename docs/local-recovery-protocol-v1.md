@@ -92,3 +92,11 @@ success. All prefix replay, helper and suffix actions count. The fixed archived
 suffix does not recompute targets after a changed state. Remaining requirements
 are live detection/arbitration, compatibility with the actual continuing program,
 and independently chosen test scenes.
+
+A subsequent live-program diagnostic recovers both BiPeg failures with simple
+flag-triggered continuation and short code blocks. It resumes actual Python,
+which can recompute later handoff targets, whereas the earlier checkpoint
+diagnostic fixes the archived suffix targets. Therefore the earlier 0/2 BiPeg
+helper results do not establish that bounded continuation cannot solve those
+scenes, nor that model-generated recovery is required. See the
+[successor-aware checkpoint protocol](guarded-runtime-protocol-v1.md).

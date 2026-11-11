@@ -1,0 +1,1 @@
+g1 = np.array(s1.grasp_point)

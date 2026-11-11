@@ -11,10 +11,10 @@ with measured evidence. A successful pilot does not complete this objective.
 | ID | Mechanism | Required comparisons | State |
 |---|---|---|---|
 | 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | first screen running |
-| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | 72/72 offline screen and 12/12 online pilot audited |
+| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | original screens audited; successor-aware contact check passes six-case diagnostic; 144-episode checkpoint/monitor ablation running |
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | first heuristic pilot audited; full scheduler/budget curves pending |
 | 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12 generated helpers and 18 checkpoint executions audited; library replicates 4/6 and 1/6, conditioned helpers 4/6; autonomous integration pending |
-| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | all 108 executions across three block modes audited; progress monitor 10/12 long, 12/12 short and adaptive; stronger-stress checkpoint diagnostic running |
+| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | all 108 executions audited; progress monitor 10/12 long, 12/12 short and adaptive; stronger-stress short flags recover both BiPeg failures; guarded checkpoint ablation running |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | 84/84 executions audited; contrast has no incremental benefit in this pilot |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
 | 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations and six exact parent replays audited; 144-episode joint matrix running |
