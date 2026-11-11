@@ -28,3 +28,19 @@ different API and require explicit handling. ActiveTrack retains its native
 task. Only reviewed physical perturbations may be extended to additional tasks.
 Independent evaluation seed selection and algorithm freezing remain separate
 requirements; creating these bundles alone does not satisfy confirmation.
+
+## Native replay gate completed
+
+Both frozen cohorts pass all twenty source-scene replays. The independent audit
+matches initial scene, observation, image and ActiveTrack trajectory hashes,
+the complete ordered assistant sequence, native primitive-call ledger (excluding
+wall-clock timestamps/durations), success verdict and consumed environment
+steps. All twenty source programs succeed, as they did in their original runs.
+ActiveTrack retains all 500 steps in each cohort. The original study did not
+record every physics action, so this gate certifies primitive-call parity rather
+than exact low-level action-byte equality. See `cohort-parity-final-audit.json`.
+
+Six source-bundle tests additionally reject missing tasks, rehashed response or
+transcript edits, source-seed relabeling and altered source-generation costs.
+The first partial audit (13/20, no errors) is retained as a checkpoint; the final
+audit covers 20/20. Repeated-source independent performance is still unevaluated.
