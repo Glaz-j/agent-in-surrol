@@ -137,9 +137,16 @@ does not establish successful or efficient robot control.
 
 The eight-slot feedback experiment ended with seven valid candidates and one
 HTTP failure. The seven known-usage attempts total 122,110 tokens; the failed
-attempt's usage is unknown. All seven candidates are undergoing twelve paired
-evaluations each (84 total). See the
+attempt's usage is unknown. All 84 execution evaluations are complete and audited.
+Every valid candidate succeeds in 12/12 cases, versus P0's 9/12. Across the nine
+common successes, uniform and contrast feedback both use 331 steps in both
+replicates. Outcome-aware feedback uses 322 and 331; tail's one available
+replicate uses 322. Thus contrast adds no success or step advantage in this
+pilot. Tail's failed generation slot is not replaced, so it has only one usable
+replicate. See the
 [feedback generation audit](feedback-generation-checkpoint02.json).
+Execution evidence: [84-case audit](feedback-screen-audit.json),
+[paired motion comparison](feedback-paired.json).
 
 The separate stronger-stress calibration is complete and audited:
 
@@ -169,6 +176,21 @@ the upstream stream disconnected before completion. Its one attempt remains in
 the record with unknown usage and no candidate; it is not replaced or charged
 as zero tokens. Subsequent requests resumed only after a separate live generation
 confirmed the provider was serving successful responses again.
+
+## Local diagnostic result
+
+All six failed P0 stress scenes enter a four-variant verified-prefix diagnostic,
+with exact baseline replay and matching physical checkpoint hashes across fresh
+resets. No intervention succeeds in 0/6; two continuation steps in 1/6; four
+continuation steps or faster two-step continuation in 4/6 each. Both dual-arm
+failures remain unresolved. All 1,107 environment steps include 692 replayed
+prefix steps; no snapshot speedup is claimed.
+
+Evidence: [24-case diagnostic audit](counterfactual-stress-audit.json),
+[clean plumbing audit](counterfactual-smoke-audit.json),
+[recovery protocol](../../docs/local-recovery-protocol-v1.md).
+Twelve generated-helper requests have been frozen and started, covering two
+task-indexed library replicates and six checkpoint-conditioned controls.
 
 Run within the documented compatible Python environment, from the repository:
 

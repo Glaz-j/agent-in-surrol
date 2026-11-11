@@ -13,13 +13,13 @@ with measured evidence. A successful pilot does not complete this objective.
 | 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | first screen running |
 | 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | 72/72 offline screen and 12/12 online pilot audited |
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | first heuristic pilot audited; full scheduler/budget curves pending |
-| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | pending |
+| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12-slot helper generation started; structure/step-cap gates implemented; deployment pending |
 | 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 9/9 parity gate and short/adaptive screen audited; full comparison pending |
-| 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | four-selector, two-generation PegTransfer pilot frozen |
+| 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | 84/84 executions audited; contrast has no incremental benefit in this pilot |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
 | 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations audited; joint pending |
 | 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | query-only replay implementation frozen before candidate evaluation; results pending |
-| 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | pending |
+| 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | 4 smoke + 24 stress executions audited; verified fresh-prefix diagnostics, no snapshot speedup claim |
 
 Final deliverables also require a selected algorithm, A/B/A+B factorial
 comparison, repeated generations, provenance-audited independent confirmation,
