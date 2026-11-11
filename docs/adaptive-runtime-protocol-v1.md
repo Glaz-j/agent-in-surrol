@@ -83,3 +83,31 @@ The remaining work still includes repeated-frequency scheduling, learned/reused
 recovery alternatives, stronger calibrated stress conditions, matched budget
 curves, factorial combination, independent confirmation and all-task assessment.
 Do not interpret completion of these gates as completion of the full objective.
+
+## Completed three-way block comparison
+
+The matched long-block extension adds 36 episodes to the previous 72, covering
+all nine method/block combinations on the same twelve scenes. Its twelve fixed
+programs match P0 low-level actions exactly. The cross-suite report verifies the
+same implementation and initial scene/observation/scenario hashes for every pair.
+
+| Monitor | Long successes | Short successes | Adaptive successes |
+|---|---:|---:|---:|
+| None | 10/12 | 10/12 | 10/12 |
+| Flag retry | 10/12 | 11/12 | 11/12 |
+| Progress retry | 10/12 | 12/12 | 12/12 |
+
+For the progress monitor, short blocks use 446 total public state queries and
+254 dispatches; adaptive blocks use 238 queries and 114 dispatches. They execute
+six versus two local continuations. On the ten scenes successful in all nine
+groups, short progress uses 369 environment steps and adaptive progress 365.
+These are measured operations, not an API-cost or end-to-end speedup claim: no
+model is called in this comparison and public queries are inexpensive here.
+
+Both block sizes remain development choices. In the stronger BiPegTransfer
+failure trace, an unfinished descent is followed immediately by gripper closure
+and a lift without an object. Adaptive blocks may hide this intermediate
+boundary. A ten-episode diagnostic on both exposed strong-attenuation BiPeg
+scenes evaluates all five non-expert policies with short blocks before adding
+more complex recovery logic. Those deliberately selected failure cases cannot
+establish general success or independent confirmation.
