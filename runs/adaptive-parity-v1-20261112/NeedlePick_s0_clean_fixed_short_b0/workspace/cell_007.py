@@ -1,0 +1,1 @@
+print('Plan: hover/align ~9 steps, descend ~9, close 4, lift ~9, translate ~3; total ~34.')

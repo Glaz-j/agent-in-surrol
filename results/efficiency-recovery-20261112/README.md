@@ -1,4 +1,4 @@
-# Efficiency and recovery: development calibration
+# Efficiency and recovery: development evidence
 
 The first common evaluation bank is complete: **72/72 audited executions**,
 36 paired scenes, zero model calls during calibration. These results characterize
@@ -50,11 +50,61 @@ robustness from this already-easy set alone.
   proxy GET and reported Astra availability, not an inference result.
 * [Full ten-mechanism protocol](../../docs/efficiency-recovery-protocol-v1.md).
 
-The first optimization screen is running: four synthesis arms, two generations
-per task (24 model requests), and six parameter-only candidates. Valid synthesis
-candidates will have 288 evaluations if all generations pass; the numerical
-baseline has 72. No winning method has been selected. All cases are development;
-independent confirmation and all-ten-task evaluation remain outstanding.
+## Parameter-only screen
+
+All 72 numerical-candidate executions pass the independent artifact audit.
+Each factor has 36 task/seed/condition cases; all use zero model calls.
+
+| Step-displacement factor | Success | Common-success pairs | Step reduction | Tip path change |
+|---|---:|---:|---:|---:|
+| P0 | 33/36 | 33 | reference | reference |
+| 1.15 | 33/36 | 33 | 7.60% | +0.26% |
+| 1.30 | 36/36 | 33 | 13.06% | +0.15% |
+
+The 1.30 factor fixes the same PegTransfer seed-1 failure in all three conditions.
+These are correlated conditions of one base scene, not three independent seeds.
+Native displacement caps remain enforced. Changes in action count do not imply
+the same change in end-to-end time or path length. These results set a strong
+simple baseline for more complex optimization and recovery algorithms.
+
+Evidence: [candidate audit](parameters-audit.json),
+[paired comparison](parameters-paired.json),
+[raw screen](../../runs/efficiency-parameters-screen-v1-20261112/manifest.json).
+
+## Runtime gates and first online pilot
+
+All nine task/block combinations pass exact low-level action and tip-trajectory
+parity against P0 when intervention is disabled. Four known PegTransfer seed-1
+smoke cases succeed in 48 steps with one local continuation and no model calls;
+P0 fails in 49 steps. This validates execution plumbing on exposed cases.
+
+The 12-episode online pilot also passes artifact/usage auditing. Each method has
+only three cases (one seed and attenuation condition per task), with a two-call
+maximum per episode:
+
+| Runtime mode | Success | Model calls, summed | Local continuations, summed |
+|---|---:|---:|---:|
+| Online from initial state | 3/3 | 6 | 0 |
+| Flag-triggered model takeover | 3/3 | 2 | 0 |
+| Progress-triggered local continuation/model takeover | 3/3 | 0 | 1 |
+| Fixed two-motion takeover milestone | 1/3 | 6 | 0 |
+
+The last row is an early-takeover ablation, **not** a completed periodic inference
+scheduler. Its failures under a two-call cap do not establish a general advantage
+over fixed-frequency planning. The progress method and local continuation are
+hand-designed rules. This tiny pilot does not establish generalization or a
+statistically reliable method advantage.
+
+Evidence: [parity audit](adaptive-parity-audit.json),
+[continuation smoke audit](adaptive-retry-smoke-audit.json),
+[online pilot audit](adaptive-online-pilot-audit.json),
+[runtime protocol](../../docs/adaptive-runtime-protocol-v1.md).
+
+The four-arm synthesis screen (two generations per task, 24 model requests) and
+72-case offline runtime screen are ongoing. Valid synthesis candidates will have
+288 evaluations if all generations pass. No winning method has been selected.
+All cases are development; independent confirmation and all-ten-task evaluation
+remain outstanding.
 
 Run within the documented compatible Python environment, from the repository:
 
