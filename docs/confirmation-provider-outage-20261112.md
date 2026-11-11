@@ -37,3 +37,19 @@ explicit continuation record. The primary evidence will retain the original
 attempts, including the already successful tracking episode. Any supplemental
 attempt must have a distinct path and cost accounting; it cannot overwrite or
 silently replace an original result.
+
+## Continue unopened online cases
+
+A separate published online continuation retains the same two fault IDs and
+does not retry them. It resumes only unstarted cases in their original even/odd
+online lanes through the unchanged frozen episode. The first such requests also
+test whether the transient provider outage has cleared; their outcomes and costs
+remain actual benchmark attempts, with no unaccounted diagnostic requests. Any
+new provider fault stops online dispatch for another explicit inspection.
+
+The online continuation uses a separate lock for the disjoint online case
+directories while the offline continuation holds the root lock. Thus the
+original combined dispatcher cannot concurrently claim the same matrix. This
+restores the original maximum of two offline and two online workers. The two
+original faults remain unresolved for statistical reporting; a complete final
+analysis is not yet permitted.
