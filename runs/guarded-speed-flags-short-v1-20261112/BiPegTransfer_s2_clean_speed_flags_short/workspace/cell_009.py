@@ -1,0 +1,1 @@
+hover0 = [s0.grasp_point[0], 0.016, 3.725]

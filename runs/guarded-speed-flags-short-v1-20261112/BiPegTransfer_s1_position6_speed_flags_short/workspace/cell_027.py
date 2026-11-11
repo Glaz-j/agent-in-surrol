@@ -1,0 +1,1 @@
+dest = s.place_point

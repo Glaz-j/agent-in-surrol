@@ -73,3 +73,30 @@ cap-2/seed-1 pilot results are not silently resampled; reuse those twelve pilot
 episodes and run twelve additional seed-2 episodes at cap 2. Zero-call fixed and
 local-contract references are also required. These are development curves;
 normal-condition and independently chosen confirmation cases remain necessary.
+
+The twelve live pilot episodes are complete and independently audited. At cap
+two, periodic consultation solves 3/3 with five calls and five replacements;
+flag triggering solves 3/3 with two calls and two replacements; local-first
+hybrid solves 3/3 with zero calls and three bounded continuations. Native online
+control solves 2/3 with five calls. There are no invalid proposals or provider
+failures in this pilot. These small exposed-scene results validate execution
+and accounting, not a claim that the hybrid needs no reasoning in general.
+The declared cap-1/2/4 matrix and zero-call references are now running; later
+invalid proposals are retained as algorithm failures, not resampled.
+
+The cap-one grid is now complete: on six strong-attenuation development scenes,
+hybrid succeeds 6/6 with zero model calls and six local continuations; periodic
+succeeds 5/6 with six calls; flag triggering succeeds 3/6 with five calls; native
+online succeeds 0/6 with six calls. The fixed zero-call reference succeeds 3/6.
+The local-only reference succeeds 6/6 (four new runs plus two prior exact-action
+parity runs). Consequently this slice does not show an incremental benefit from
+hybrid model fallback over local-only execution. Native online often spends its
+only call on an initial action, so the cap-one result is not a comparison to its
+original unrestricted 99/100 benchmark.
+
+Four cap-one program proposals are rejected. Replaying the archived parser gives
+two native private-attribute checks (`__name__`) and two conservative checker
+rejections of `try/finally`. The latter restriction is specific to program
+replacement validation and must be considered when comparing native online and
+replacement methods. All four attempts and their token consumption remain in
+the denominator. Caps two and four are still underway.

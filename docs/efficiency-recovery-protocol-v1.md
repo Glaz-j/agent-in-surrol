@@ -11,13 +11,13 @@ with measured evidence. A successful pilot does not complete this objective.
 | ID | Mechanism | Required comparisons | State |
 |---|---|---|---|
 | 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | 288/288 generated-program executions audited; profile replicates 30/36 and 34/36 vs parameter-only 36/36 |
-| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | original screens audited; successor-aware contact check passes six-case diagnostic; 144-episode checkpoint/monitor ablation running |
-| 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | repeated-program scheduler implemented; five native parity gates pass; twelve-episode online pilot running, full budget curves pending |
+| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | 144-episode checkpoint/monitor ablation and 24 speed-plus-flags controls audited; speed plus either flags or successor checks reaches 24/24 |
+| 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | twelve-episode live pilot audited; repeated consultations and proposal lineage verified; full budget curves running |
 | 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12 generated helpers and 18 checkpoint executions audited; library replicates 4/6 and 1/6, conditioned helpers 4/6; autonomous integration pending |
 | 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | all 108 executions audited; progress monitor 10/12 long, 12/12 short and adaptive; stronger-stress short flags recover both BiPeg failures; guarded checkpoint ablation running |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | 84/84 executions audited; contrast has no incremental benefit in this pilot |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | full matrix audited: generic 34/36 in both replicates; specified range 31/36 and 34/36; no demonstrated range-specific advantage |
-| 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations and six exact parent replays audited; 144-episode joint matrix running |
+| 8 | Separate structure/parameter optimization | parameters only, code only, joint | all 144 joint executions audited; no joint arm beats parameter-only 1.30 reliability, 36/36 |
 | 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | 219 frozen-policy replays complete; no incremental benefit over uniform eight-query selection on this development probe |
 | 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | 4 smoke + 24 stress executions audited; verified fresh-prefix diagnostics, no snapshot speedup claim |
 
@@ -45,6 +45,25 @@ without an additional success. This direct combination has no demonstrated
 incremental benefit; it is not the selected final algorithm.
 
 ## Completed synthesis screen
+
+The completed joint screen retains both profile-generation replicates. At factor
+1.15 their joint success counts are 32/36 and 33/36; at 1.30 they are 33/36 and
+34/36. The unchanged profile parents score 30/36 and 34/36. Joint optimization
+reduces steps on common successes, but does not improve on the simple 1.30 P0
+parameter baseline's 36/36 reliability. See `joint-factorial-paired.json` for
+each four-arm shared-success denominator and all pairwise regressions.
+
+The stronger contact-checkpoint screen is also complete. P0 scores 17/24;
+speed alone 22/24; successor-aware guarded recovery 22/24; their combination
+24/24. However, the necessary speed-plus-simple-flags control also scores 24/24.
+Successor checks use 12 local continuations versus 17 for flags, and 557 versus
+558 steps on the 17 P0-common successes. These are small development efficiency
+differences, not a demonstrated reliability advantage for the more complex
+monitor. Guarded versus short flag checkpoints preserve 22/24 success while
+reducing public-state queries from 898 to 570. The completed speed-plus-short-flags
+control also reaches 24/24 with equal common-success steps; guarded speed flags
+reduce queries from 897 to 569. Independent confirmation, repeated source programs and all-task
+assessment remain required; the selected final algorithm is not yet frozen.
 
 All 24 generated programs were evaluated on all twelve per-task development
 cases, for 288 audited episodes. Report each independent generation separately:

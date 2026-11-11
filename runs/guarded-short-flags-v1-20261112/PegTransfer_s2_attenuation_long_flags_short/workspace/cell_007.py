@@ -1,0 +1,1 @@
+yaw = s.object_yaw + math.pi

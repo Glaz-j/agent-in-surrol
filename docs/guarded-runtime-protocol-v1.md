@@ -61,6 +61,39 @@ The six-episode diagnostic is complete and independently audited: guarded flags
 and guarded successor-aware monitoring each recover 2/2 cases in 40 and 41 steps,
 with two continuations per case. Guarded progress alone recovers 0/2. Thus this
 pilot shows the new rule retains the simple flag baseline's recovery ability;
-it does not show an advantage over that baseline. The full three-part matrix
-has started and will test whether successor awareness also avoids unnecessary
-interventions in the other scenes.
+it does not show an advantage over that baseline.
+
+## Completed development comparisons
+
+All 144 episodes in the three-part matrix pass independent evidence auditing.
+An additional 24-episode speed-plus-simple-flags arm uses the same frozen
+evaluator and the same 1.30 parameter candidate. Its inclusion prevents
+attributing the speed fusion's entire gain to successor-aware monitoring.
+
+| Monitor / program | Blocks | Success / 24 | Local continuations | Public state queries |
+|---|---|---:|---:|---:|
+| Progress | Adaptive | 21 | 5 | 486 |
+| Successor-aware | Adaptive | 21 | 5 | 486 |
+| Progress | Guarded | 20 | 11 | 568 |
+| Successor-aware | Guarded | 22 | 14 | 568 |
+| Flags | Guarded | 22 | 18 | 570 |
+| Flags | Short | 22 | 18 | 898 |
+| Speed + successor-aware | Guarded | 24 | 12 | 564 |
+| Speed + flags | Guarded | 24 | 17 | 569 |
+| Speed + flags | Short | 24 | 17 | 897 |
+
+These show a checkpoint-dependent effect: the new monitor has no effect with
+the older adaptive boundaries. Guarded boundaries alone do not improve the
+progress monitor. Simple flags remain a necessary strong reference. The two
+speed fusions both recover all seven P0 failures without regressions. On the
+17 shared P0 successes, successor and flag fusions use 557 and 558 environment
+steps, respectively, against P0's 631. Reduced retry counts are a development
+observation; neither a generalization result nor evidence of positive additive
+interaction follows from these totals. The additional 24-episode
+speed-plus-short-flags arm is complete and audited: success and shared-success
+steps equal guarded flags, while guarded blocks reduce state queries from 897
+to 569 (36.6%). This is a query-count saving, not a measured model-token or
+end-to-end latency saving.
+
+Source: `results/efficiency-recovery-20261112/guarded-paired-final.json`,
+whose input list identifies each independently audited manifest and raw result.

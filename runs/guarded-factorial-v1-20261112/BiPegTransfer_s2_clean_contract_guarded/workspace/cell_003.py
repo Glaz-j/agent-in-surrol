@@ -1,0 +1,1 @@
+print(robo.move_to_both(hover0, 1, hover1, 1, target_angle0=s0.object_yaw + math.pi, target_angle1=s1.object_yaw, step_clip=0.05, max_steps=8))

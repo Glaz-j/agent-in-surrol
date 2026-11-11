@@ -1,0 +1,1 @@
+goal = np.array(s.place_point)

@@ -1,0 +1,1 @@
+handoff = np.array(robo.state(0).grasp_point)
