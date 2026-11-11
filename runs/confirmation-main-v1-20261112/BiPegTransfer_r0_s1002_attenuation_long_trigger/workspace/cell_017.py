@@ -1,0 +1,2 @@
+if not s.terminated and (not s.truncated) and (s.jaw_opening < 0.5) and (np.linalg.norm(np.array(s.tip_pos) - np.array(s.grasp_point)) < 0.3 * u):
+    print(robo.set_gripper(False, arm=1, steps=min(2, s.steps_left)))

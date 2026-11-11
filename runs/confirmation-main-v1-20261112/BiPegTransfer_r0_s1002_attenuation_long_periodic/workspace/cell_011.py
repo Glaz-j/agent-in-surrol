@@ -1,0 +1,1 @@
+print('handoff state', robo.state(0), robo.state(1))

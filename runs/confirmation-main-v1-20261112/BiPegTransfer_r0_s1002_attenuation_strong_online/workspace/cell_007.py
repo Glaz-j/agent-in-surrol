@@ -1,0 +1,1 @@
+print(robo.move_to_both([2.710,.025,3.725],1,[2.707,-.02,3.688],-1,step_clip=.05,max_steps=5)); print(robo.state(0)); print(robo.state(1))

@@ -1,0 +1,1 @@
+print('arm0 approach',robo.move_to(g0.tolist(),1,arm=0,step_clip=.035,max_steps=7)); print(robo.state(0))

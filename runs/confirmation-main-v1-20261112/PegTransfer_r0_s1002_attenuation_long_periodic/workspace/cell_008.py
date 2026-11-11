@@ -1,0 +1,1 @@
+print('Attachment after lift:', robo.state())

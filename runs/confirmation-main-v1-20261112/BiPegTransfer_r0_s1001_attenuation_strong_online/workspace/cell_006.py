@@ -1,0 +1,2 @@
+s=robo.state(0); p=np.array(s.place_point); p[:2]+=np.array(s.tip_pos)[:2]-np.array(s.grasp_point)[:2]; p[2]=high
+print('deliver',robo.move_to(p.tolist(),-1,arm=0,step_clip=.035,max_steps=5)); print('release',robo.set_gripper(False,arm=0,steps=6)); print(robo.state(0))

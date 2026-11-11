@@ -1,0 +1,214 @@
+{
+  "proposal": {
+    "decision": "replace",
+    "reason": "The remaining program would finish despite an unverified source grasp and an unsatisfied task predicate. Replace it with a live-state, budget-bounded grasp recovery, parallel handoff, and placement sequence.",
+    "cells": [
+      {
+        "title": "Recover grasp and complete the transfer using live public state",
+        "code": "import numpy as np\nimport math\n\ndef active_transfer():\n    s = robo.state(0)\n    return not s.terminated and not s.truncated and s.steps_left > 0\n\ndef aligned_angle(s):\n    delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n    return s.tip_euler[2] + delta\n\ndef transfer_move(p, grip, arm, speed, count, yaw=None, tolerance=None):\n    if not active_transfer():\n        return None\n    n = min(count, robo.state(0).steps_left)\n    if n < 1:\n        return None\n    r = robo.move_to(list(p), grip, arm=arm, target_yaw=yaw, step_clip=speed, max_steps=n, tol=tolerance)\n    print('move', arm, r)\n    return r\n\ndef transfer_pair(p0, q0, p1, q1, speed, count, yaw0=None, yaw1=None):\n    if not active_transfer():\n        return None\n    n = min(count, robo.state(0).steps_left)\n    if n < 1:\n        return None\n    r = robo.move_to_both(list(p0), q0, list(p1), q1, target_angle0=yaw0, target_angle1=yaw1, step_clip=speed, max_steps=n, tol=0.0004 * robo.world_scale)\n    print('paired motion', r)\n    return r\n\ndef transfer_jaw(closed, arm, count):\n    if active_transfer() and count > 0:\n        r = robo.set_gripper(closed, arm=arm, steps=min(count, robo.state(0).steps_left))\n        print('jaw', arm, r)\n\ndef recover_and_transfer():\n    a = robo.state(0)\n    b = robo.state(1)\n    print('live checkpoint', a, b)\n    if not active_transfer():\n        return\n    u = 0.01 * a.world_scale\n    ceiling = max(a.tip_pos[2], b.tip_pos[2])\n    high = min(ceiling - 0.5 * u, max(b.grasp_point[2] + 3 * u, b.desired_goal[2] + 2.8 * u))\n    # Complete the partly closed jaw, then test the grasp by lifting.\n    if not b.holding:\n        transfer_jaw(True, 1, 2)\n        b = robo.state(1)\n        lift = np.array(b.tip_pos)\n        lift[2] = high\n        hover = np.array(a.tip_pos)\n        hover[0] = a.grasp_point[0]\n        hover[1] = 0.3 * u\n        hover[2] = ceiling\n        transfer_pair(hover, 1, lift, -1, 0.8 * u, 4, aligned_angle(a))\n    if not active_transfer():\n        return\n    b = robo.state(1)\n    print('source lift verification', b)\n    if not b.holding:\n        # One bounded retry at the updated grasp link, not the stale target.\n        if b.steps_left < 23:\n            print('Insufficient budget for another full source acquisition')\n            return\n        g = np.array(b.grasp_point)\n        hover = g.copy()\n        hover[2] += 0.8 * u\n        transfer_move(hover, 1, 1, u, 3, aligned_angle(b))\n        if not active_transfer():\n            return\n        b = robo.state(1)\n        g = np.array(b.grasp_point)\n        transfer_move(g, 1, 1, 0.4 * u, 3, tolerance=0.0003 * b.world_scale)\n        transfer_jaw(True, 1, 3)\n        b = robo.state(1)\n        lift = np.array(b.tip_pos)\n        lift[2] = high\n        transfer_move(lift, -1, 1, 0.8 * u, 4)\n        if not active_transfer() or not robo.state(1).holding:\n            print('Source recovery did not establish a rigid grasp')\n            return\n    a = robo.state(0)\n    b = robo.state(1)\n    # Translate both tools together; receiver remains above the object.\n    carry = np.array(b.tip_pos)\n    shift = 0.3 * u - a.grasp_point[1]\n    carry[1] = min(-0.1 * u, carry[1] + shift)\n    carry[2] = high\n    receiver = np.array(a.grasp_point)\n    receiver[1] += carry[1] - b.tip_pos[1]\n    receiver[2] = ceiling\n    transfer_pair(receiver, 1, carry, -1, 0.7 * u, 8, aligned_angle(a))\n    if not active_transfer():\n        return\n    a = robo.state(0)\n    b = robo.state(1)\n    print('handoff approach state', a, b)\n    if not b.holding:\n        return\n    # Correct for any sliding during transport while still above the bar.\n    receiver = np.array(a.grasp_point)\n    receiver[2] = ceiling\n    transfer_move(receiver, 1, 0, u, 2, aligned_angle(a), 0.0004 * a.world_scale)\n    if not active_transfer():\n        return\n    a = robo.state(0)\n    target = np.array(a.grasp_point)\n    r = transfer_move(target, 1, 0, 0.5 * u, 3, tolerance=0.0003 * a.world_scale)\n    if not active_transfer():\n        return\n    a = robo.state(0)\n    if np.linalg.norm(np.array(a.tip_pos) - np.array(a.grasp_point)) > 0.1 * u:\n        print('Receiver did not reach the live grasp point')\n        return\n    transfer_jaw(True, 0, 3)\n    transfer_jaw(False, 1, 1)\n    if not active_transfer():\n        return\n    b = robo.state(1)\n    retreat = np.array(b.tip_pos)\n    retreat[2] = ceiling\n    transfer_move(retreat, 1, 1, u, 2, tolerance=0.0004 * b.world_scale)\n    if not active_transfer():\n        return\n    a = robo.state(0)\n    print('receiving grasp verification', a)\n    if not a.holding:\n        transfer_jaw(True, 0, 1)\n        a = robo.state(0)\n        if not a.holding:\n            return\n    # Correct the delivery using the measured tip-to-block displacement.\n    destination = np.array(a.tip_pos)\n    destination[:2] += np.array(a.desired_goal[:2]) - np.array(a.object_pos[:2])\n    remaining = a.steps_left\n    if remaining <= 3:\n        return\n    transfer_move(destination, -1, 0, 0.7 * u, remaining - 3, tolerance=0.0004 * a.world_scale)\n    if not active_transfer():\n        return\n    a = robo.state(0)\n    error = np.linalg.norm(np.array(a.object_pos[:2]) - np.array(a.desired_goal[:2]))\n    if error > 0.15 * u and a.steps_left > 4:\n        correction = np.array(a.tip_pos)\n        correction[:2] += np.array(a.desired_goal[:2]) - np.array(a.object_pos[:2])\n        transfer_move(correction, -1, 0, 0.5 * u, a.steps_left - 3)\n    if active_transfer():\n        transfer_jaw(False, 0, min(6, robo.state(0).steps_left))\n    if active_transfer():\n        transfer_jaw(False, 0, min(6, robo.state(0).steps_left))\n\nrecover_and_transfer()\nprint('Authoritative final state', robo.state(0), robo.state(1))"
+      }
+    ]
+  },
+  "previous_plan_sha256": "dba57c917799f4adaeceb4c9aa45476ec230f3ee6c247f9b42e5699c5e7035b9",
+  "previous_index": 3,
+  "previous_revision": 1,
+  "decision": "replace",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_8fc5c60433c1db922790",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"import numpy as np\\nimport math\\ndef active_transfer():\\n    s = robo.state(0)\\n    return not s.terminated and (not s.truncated) and (s.steps_left > 0)\\ndef aligned_angle(s):\\n    delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\\n    return s.tip_euler[2] + delta\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_5c3e77f59af7069750ee",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"def transfer_move(p, grip, arm, speed, count, yaw=None, tolerance=None):\\n    if not active_transfer():\\n        return None\\n    n = min(count, robo.state(0).steps_left)\\n    if n < 1:\\n        return None\\n    r = robo.move_to(list(p), grip, arm=arm, target_yaw=yaw, step_clip=speed, max_steps=n, tol=tolerance)\\n    print('move', arm, r)\\n    return r\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_548e842e0b39493479f8",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"def transfer_pair(p0, q0, p1, q1, speed, count, yaw0=None, yaw1=None):\\n    if not active_transfer():\\n        return None\\n    n = min(count, robo.state(0).steps_left)\\n    if n < 1:\\n        return None\\n    r = robo.move_to_both(list(p0), q0, list(p1), q1, target_angle0=yaw0, target_angle1=yaw1, step_clip=speed, max_steps=n, tol=0.0004 * robo.world_scale)\\n    print('paired motion', r)\\n    return r\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_a3e5c9760452ec7f39f2",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"def transfer_jaw(closed, arm, count):\\n    if active_transfer() and count > 0:\\n        r = robo.set_gripper(closed, arm=arm, steps=min(count, robo.state(0).steps_left))\\n        print('jaw', arm, r)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_92926e238aff0bc8c8ff",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"def recover_and_transfer():\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    print('live checkpoint', a, b)\\n    if not active_transfer():\\n        return\\n    u = 0.01 * a.world_scale\\n    ceiling = max(a.tip_pos[2], b.tip_pos[2])\\n    high = min(ceiling - 0.5 * u, max(b.grasp_point[2] + 3 * u, b.desired_goal[2] + 2.8 * u))\\n    if not b.holding:\\n        transfer_jaw(True, 1, 2)\\n        b = robo.state(1)\\n        lift = np.array(b.tip_pos)\\n        lift[2] = high\\n        hover = np.array(a.tip_pos)\\n        hover[0] = a.grasp_point[0]\\n        hover[1] = 0.3 * u\\n        hover[2] = ceiling\\n        transfer_pair(hover, 1, lift, -1, 0.8 * u, 4, aligned_angle(a))\\n    if not active_transfer():\\n        return\\n    b = robo.state(1)\\n    print('source lift verification', b)\\n    if not b.holding:\\n        if b.steps_left < 23:\\n            print('Insufficient budget for another full source acquisition')\\n            return\\n        g = np.array(b.grasp_point)\\n        hover = g.copy()\\n        hover[2] += 0.8 * u\\n        transfer_move(hover, 1, 1, u, 3, aligned_angle(b))\\n        if not active_transfer():\\n            return\\n        b = robo.state(1)\\n        g = np.array(b.grasp_point)\\n        transfer_move(g, 1, 1, 0.4 * u, 3, tolerance=0.0003 * b.world_scale)\\n        transfer_jaw(True, 1, 3)\\n        b = robo.state(1)\\n        lift = np.array(b.tip_pos)\\n        lift[2] = high\\n        transfer_move(lift, -1, 1, 0.8 * u, 4)\\n        if not active_transfer() or not robo.state(1).holding:\\n            print('Source recovery did not establish a rigid grasp')\\n            return\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    carry = np.array(b.tip_pos)\\n    shift = 0.3 * u - a.grasp_point[1]\\n    carry[1] = min(-0.1 * u, carry[1] + shift)\\n    carry[2] = high\\n    receiver = np.array(a.grasp_point)\\n    receiver[1] += carry[1] - b.tip_pos[1]\\n    receiver[2] = ceiling\\n    transfer_pair(receiver, 1, carry, -1, 0.7 * u, 8, aligned_angle(a))\\n    if not active_transfer():\\n        return\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    print('handoff approach state', a, b)\\n    if not b.holding:\\n        return\\n    receiver = np.array(a.grasp_point)\\n    receiver[2] = ceiling\\n    transfer_move(receiver, 1, 0, u, 2, aligned_angle(a), 0.0004 * a.world_scale)\\n    if not active_transfer():\\n        return\\n    a = robo.state(0)\\n    target = np.array(a.grasp_point)\\n    r = transfer_move(target, 1, 0, 0.5 * u, 3, tolerance=0.0003 * a.world_scale)\\n    if not active_transfer():\\n        return\\n    a = robo.state(0)\\n    if np.linalg.norm(np.array(a.tip_pos) - np.array(a.grasp_point)) > 0.1 * u:\\n        print('Receiver did not reach the live grasp point')\\n        return\\n    transfer_jaw(True, 0, 3)\\n    transfer_jaw(False, 1, 1)\\n    if not active_transfer():\\n        return\\n    b = robo.state(1)\\n    retreat = np.array(b.tip_pos)\\n    retreat[2] = ceiling\\n    transfer_move(retreat, 1, 1, u, 2, tolerance=0.0004 * b.world_scale)\\n    if not active_transfer():\\n        return\\n    a = robo.state(0)\\n    print('receiving grasp verification', a)\\n    if not a.holding:\\n        transfer_jaw(True, 0, 1)\\n        a = robo.state(0)\\n        if not a.holding:\\n            return\\n    destination = np.array(a.tip_pos)\\n    destination[:2] += np.array(a.desired_goal[:2]) - np.array(a.object_pos[:2])\\n    remaining = a.steps_left\\n    if remaining <= 3:\\n        return\\n    transfer_move(destination, -1, 0, 0.7 * u, remaining - 3, tolerance=0.0004 * a.world_scale)\\n    if not active_transfer():\\n        return\\n    a = robo.state(0)\\n    error = np.linalg.norm(np.array(a.object_pos[:2]) - np.array(a.desired_goal[:2]))\\n    if error > 0.15 * u and a.steps_left > 4:\\n        correction = np.array(a.tip_pos)\\n        correction[:2] += np.array(a.desired_goal[:2]) - np.array(a.object_pos[:2])\\n        transfer_move(correction, -1, 0, 0.5 * u, a.steps_left - 3)\\n    if active_transfer():\\n        transfer_jaw(False, 0, min(6, robo.state(0).steps_left))\\n    if active_transfer():\\n        transfer_jaw(False, 0, min(6, robo.state(0).steps_left))\\nrecover_and_transfer()\\nprint('Authoritative final state', robo.state(0), robo.state(1))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_8b777411adb60836_02",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Replacement program ended; backend determines actual success.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "mapping": [
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 1,
+          "last_line": 1,
+          "block_sha256": "8b9ab99311c569fddbcb25208267d8ca0dacc9dc88ec2c0289793936ab21c940"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 2,
+          "last_line": 2,
+          "block_sha256": "cae965162d8c2c991916d008d4cc54290c80ddd98e0185a2f6079d36b81d4441"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 4,
+          "last_line": 6,
+          "block_sha256": "1c4648a370c7c6cc4a94730323f6e8e7b44331e9c337a541372ede79fa424350"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 8,
+          "last_line": 10,
+          "block_sha256": "e0f7d0f86c1627f241011a791e3e7d6596dca6687ee09d90068a95e7c96d5ea2"
+        }
+      ],
+      "block_sha256": "8fc5c60433c1db92279016e364dc9f3ca39efd6edbf3d4c6bf0c09619be94a36"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 12,
+          "last_line": 20,
+          "block_sha256": "5c3e77f59af7069750eee05f8066925e1c161112353bbe900213db1d8045f17e"
+        }
+      ],
+      "block_sha256": "5c3e77f59af7069750eee05f8066925e1c161112353bbe900213db1d8045f17e"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 22,
+          "last_line": 30,
+          "block_sha256": "548e842e0b39493479f877189551e269499317c77a98fb23ecc61ce7b17162a1"
+        }
+      ],
+      "block_sha256": "548e842e0b39493479f877189551e269499317c77a98fb23ecc61ce7b17162a1"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 32,
+          "last_line": 35,
+          "block_sha256": "a3e5c9760452ec7f39f27c7eb15e4c4237abf7e82b86eda2c885a3f1375ad681"
+        }
+      ],
+      "block_sha256": "a3e5c9760452ec7f39f27c7eb15e4c4237abf7e82b86eda2c885a3f1375ad681"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 37,
+          "last_line": 151,
+          "block_sha256": "55a704ab6d7a454a1a49124216cf5981e0d2f10735d1557d0d1a21450d14c9a5"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 153,
+          "last_line": 153,
+          "block_sha256": "e6e166d703479fa8644a39917b17376a36455f2506ddfb5f51fdd0e7831aba4e"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "cdb1a19fbec707dd4d701f3e7cd9798b7d0fe6a072281edd347fb2cab2c02d2e",
+          "first_line": 154,
+          "last_line": 154,
+          "block_sha256": "cc62475c5a9e37463de1bc3eea004a9b0782bc94ccd30a3333b912ec4a98434f"
+        }
+      ],
+      "block_sha256": "92926e238aff0bc8c8ff23b29e30cc1f765ffedfbea7157f54fe3fec38dad515"
+    },
+    {
+      "source_response": 1,
+      "original": true
+    }
+  ],
+  "next_plan_sha256": "2a36f7010523e9aff9c6a54410e8ac8c5181fcc1c71dfd5d68a459d63061b17b"
+}

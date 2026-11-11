@@ -1,0 +1,1 @@
+q=robo.state(1); print(robo.move_to([q.grasp_point[0],q.grasp_point[1],q.grasp_point[2]+0.05],1,arm=1,target_yaw=q.object_yaw,step_clip=0.05,max_steps=4)); print(robo.state(1))

@@ -1,0 +1,5 @@
+handoff=robo.state(0); gh=np.array(handoff.grasp_point)
+print('align hover',robo.move_to([gh[0],gh[1],3.72],1,arm=0,target_yaw=handoff.object_yaw,step_clip=.05,max_steps=3))
+print('receive descent',robo.move_to(gh,1,arm=0,step_clip=.02,max_steps=3))
+print('receive close',robo.set_gripper(True,arm=0,steps=3))
+print(robo.state(0))

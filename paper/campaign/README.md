@@ -5,6 +5,10 @@ manuscript revision. They contain **development results only**. They do not read
 the active independent run and are not yet included in `paper/main.pdf`.
 
 - `methods.tex`: exact execution, monitoring, continuation and inference rules.
+- `related_work.tex`: supplemental comparisons for scheduling, reusable recovery,
+  optimization and local diagnosis; merge with the existing related-work section
+  during final manuscript integration. Primary source metadata was checked on
+  2026-11-12, including RoboDoctor (arXiv:2610.35604).
 - `development.tex`: complete screen findings, including strong simple controls,
   rejected helper requests, negative mechanisms and research costs.
 - `*_rows.tex`, `numbers.tex`: generated tables and numerical macros.
