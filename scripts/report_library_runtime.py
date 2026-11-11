@@ -1,5 +1,6 @@
 """Audit autonomous helper selection, bounded execution, raw usage and parity."""
 import argparse
+import ast
 from collections import defaultdict
 import json
 import math
@@ -16,6 +17,20 @@ from repro.cohort.bundle import verify as verify_source
 from repro.guarded.blocks import segment
 from repro.recovery.contract import helper_code
 from repro.repair.generation import validate_request, _usage, _parse_candidate
+from repro.library_contract_runtime.transport import static_contract
+
+
+def validate_helper_invocation(code, definition, ctx):
+    prefix = definition + "\n"
+    need(code.startswith(prefix), "helper definition differs")
+    tree = ast.parse(code[len(prefix):])
+    need(len(tree.body) == 1 and isinstance(tree.body[0], ast.Expr), "helper invocation statements")
+    call = tree.body[0].value
+    need(isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "recover"
+         and len(call.args) == 1 and not call.keywords, "helper invocation shape")
+    # Public dataclasses contain tuples; JSON evidence represents them as arrays.
+    # Compare the literal's canonical JSON value, not its Python repr spelling.
+    need(json.loads(json.dumps(ast.literal_eval(call.args[0]))) == ctx, "helper context differs")
 
 
 def audit(root):
@@ -25,6 +40,9 @@ def audit(root):
     parity = manifest["stage"] == "parity"
     sources, policies, conditions = ((1,), ("p0", "handwritten"), ("clean",)) if parity else (
         (1, 2), ("handwritten", "library_r0", "library_r1", "fresh"), ("position6", "attenuation_long", "attenuation_strong"))
+    explicit_contract = manifest["schema"] == "autonomous-library-contract-suite-v1"
+    if explicit_contract and not parity:
+        policies = ("fresh",)
     expected = {(s,t,3,c,a) for s in sources for t in TASKS for c in conditions for a in policies}
     need(len(manifest["cases"]) == len(expected) and {
         (c["source"],c["task"],c["seed"],c["condition"],c["policy"]) for c in manifest["cases"]} == expected, "declared full matrix")
@@ -70,6 +88,11 @@ def audit(root):
                 need(read(model / "result.json") == record, "generation record changed")
                 raw = (model / "request.body.json").read_bytes()
                 validate_request(raw)
+                if explicit_contract:
+                    marker = "The helper must satisfy the same static contract supplied when generating the reusable library:\n"
+                    messages = json.loads(raw)["messages"]
+                    contracts = [m["content"][len(marker):] for m in messages if isinstance(m.get("content"),str) and m["content"].startswith(marker)]
+                    need(len(contracts) == 1 and json.loads(contracts[0]) == static_contract(), "explicit static contract missing or changed")
                 need(sha(raw) == record["request_sha256"], "request hash")
                 reply = (model / "response.body").read_bytes()
                 need(sha(reply) == record["response_sha256"], "response hash")
@@ -103,7 +126,7 @@ def audit(root):
                     need(r["protocol_error"] == "RecoveryStepLimit", "step violation not classified")
                 if case["policy"] in ("library_r0", "library_r1", "fresh"):
                     candidate = entry["candidate"] if entry else read(folder / "arbitration" / h["generation_ref"] / "candidate.json")
-                    need(h["code"] == helper_code(candidate) + "\nrecover(" + repr(h["ctx"]) + ")", "executed helper differs")
+                    validate_helper_invocation(h["code"], helper_code(candidate), h["ctx"])
             if parity:
                 arm = "p0" if case["policy"] == "p0" else "recover"
                 reference = ROOT / "runs/deployment-normal-r1-v1-20261112" / f'{case["task"]}_r1_s3_clean_{arm}'

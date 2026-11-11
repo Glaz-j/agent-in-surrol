@@ -1,6 +1,6 @@
 # Efficiency and recovery campaign, 2026-11-12
 
-Status: implementation and calibration. This reopens research after the previous
+Status: development screening and cross-source evaluation. This reopens research after the previous
 phase closeout. The published native/paired/offline/repair results remain frozen.
 The objective is to investigate all ten mechanisms, combine complementary ones,
 independently confirm the resulting algorithm, and update the paper and GitHub
@@ -13,7 +13,7 @@ with measured evidence. A successful pilot does not complete this objective.
 | 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | 288/288 generated-program executions audited; profile replicates 30/36 and 34/36 vs parameter-only 36/36 |
 | 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | 144-episode checkpoint/monitor ablation and 24 speed-plus-flags controls audited; speed plus either flags or successor checks reaches 24/24 |
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | complete 84-episode grid audited; local-only and hybrid both 6/6, hybrid never calls the model; separate 40-call native reference 4/6 with 31 actual calls |
-| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12 generated helpers and 18 checkpoint executions audited; library replicates 4/6 and 1/6, conditioned helpers 4/6; autonomous integration pending |
+| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12 generated helpers and 18 checkpoint executions audited; six autonomous-runtime parity cases pass; 72 full-program comparisons running, with an additional 18-scene explicit-contract fresh control declared |
 | 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 108 initial executions and guarded checkpoint ablations audited; guarded speed flags preserve 24/24 while reducing state queries from 897 to 569 versus short blocks |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | 84/84 executions audited; contrast has no incremental benefit in this pilot |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | full matrix audited: generic 34/36 in both replicates; specified range 31/36 and 34/36; no demonstrated range-specific advantage |
@@ -30,7 +30,9 @@ in the record. Do not label an untested combination a contribution.
 The [all-task development protocol](deployment-development-protocol-v1.md) now
 extends the screened mechanisms to three complete source-program cohorts. All
 30 native parity cases pass; the predeclared 150 normal-condition plus 90
-perturbation comparisons are running. This remains development work before
+perturbation comparisons are complete and audited. P0 reaches 28/30 normal
+task/cohort cases and 13/18 stress cases; both combined arms reach 30/30 and
+18/18 respectively. This remains development work before
 algorithm selection and independent confirmation. The manuscript's related
 work is updated to 23 references, while its numerical claims still describe the
 completed first phase until the new campaign can be reported coherently.
@@ -72,6 +74,15 @@ reducing public-state queries from 898 to 570. The completed speed-plus-short-fl
 control also reaches 24/24 with equal common-success steps; guarded speed flags
 reduce queries from 897 to 569. Independent confirmation, repeated source programs and all-task
 assessment remain required; the selected final algorithm is not yet frozen.
+
+The [autonomous library protocol](autonomous-recovery-library-protocol-v1.md)
+extends checkpoint-conditioned helpers to live alarm detection and resumption
+of the original Python program. A separate explicit-checker-contract control
+addresses prompt-information asymmetry in the first fresh-helper arm; all
+original attempts remain counted. The [campaign cost ledger](campaign-cost-accounting-v1.md)
+now inventories actual attempts, deduplicates nested provider records, and keeps
+unknown usage separate from zero. Its current snapshots are incomplete while
+development and confirmation work remains.
 
 All 24 generated programs were evaluated on all twelve per-task development
 cases, for 288 audited episodes. Report each independent generation separately:

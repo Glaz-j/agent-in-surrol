@@ -71,8 +71,37 @@ backend explicitly defines ActiveTrack survival as truncation without loss.
 The corrected audit checks that rule and the full 500-step horizon, retaining
 the failed checker report; no simulation was rerun to change that outcome.
 
-With the complete gate frozen, the declared 240-case matrix is running through
+With the complete gate frozen, the declared 240-case matrix ran through
 `scripts/run_deployment_development.py`, with two independent simulator workers.
 Shared-machine process times are retained, but this concurrent screen is not a
 controlled latency benchmark. Final speed claims require matched physical-step
 analysis and a separate timing experiment if wall-clock gains are asserted.
+
+## Complete development outcome
+
+All 240 episodes pass their artifact audits, and the paired aggregation verifies
+all five arms share initial scene, observations, images, trajectory, intervention
+and source identity within each case. The complete report is
+`results/efficiency-recovery-20261112/deployment-development-paired-final.json`.
+
+| Source / setting | P0 | Speed | Recovery | Speed + recovery | Speed + simple flags |
+|---|---:|---:|---:|---:|---:|
+| Source 0 / all ten normal tasks | 10/10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| Source 1 / all ten normal tasks | 9/10 | 10/10 | 10/10 | 10/10 | 10/10 |
+| Source 2 / all ten normal tasks | 9/10 | 10/10 | 9/10 | 10/10 | 10/10 |
+| Source 1 / manipulation stress | 5/9 | 7/9 | 9/9 | 9/9 | 9/9 |
+| Source 2 / manipulation stress | 8/9 | 7/9 | 9/9 | 9/9 | 9/9 |
+
+Speed alone regresses on one source-two stress scene that P0 completes; recovery
+removes that failure in the combined arms. Across the sixteen normal PSM cases
+where all arms succeed, P0 takes 473 physical steps and speed/fusion/simple take
+407 (13.95% fewer). ECM retains native behavior, including ActiveTrack's 500
+steps, and is reported separately rather than included in this PSM percentage.
+
+Both recovery and fusion complete all eighteen stress cases. Recovery uses 723
+steps and fusion 629 (13.00% fewer); the simple-flag combination uses 630.
+Fusion uses ten local continuations versus thirteen for simple flags, but has no
+additional success. These are small exposed-scene differences. Monitoring also
+increases public-state queries relative to fixed execution; the full report
+retains that overhead. Neither independent generalization nor controlled wall
+latency is established by this screen.

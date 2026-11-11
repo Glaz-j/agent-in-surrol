@@ -66,3 +66,28 @@ checker validates source identity against the archived execution manifest; the
 initial failed report is retained and no simulation was resampled. Four runtime
 unit tests cover unchanged P0, suffix resumption, two-intervention limits, guard
 restoration and charged termination of an invalid freshly generated signature.
+
+The 72-case suite is now running. In its first two fresh-helper attempts, the
+candidate checker rejected generator expressions. The existing libraries were
+generated with explicit static-check limitations in their prompt; the first live
+fresh prompt states the helper signature and API restrictions but omits that
+detailed list. All 72 declared cases will remain in the record. Before comparing
+generation strategies substantively, add a separately versioned fresh arm on all
+18 declared scenes, with the same explicit static contract as library generation.
+This is an interface-information control, not replacement samples for failed
+cases. Its construction and execution costs must also be counted.
+
+The explicit-contract control is implemented separately in
+`repro/library_contract_runtime`, binding the frozen original runtime as a
+dependency. It changes only the fresh generation prompt, inserting the same
+versioned static-check contract used during library generation. Six additional
+P0/handwritten parity episodes reproduce all physical actions. Its eighteen
+fresh-helper episodes are now running; the original 72-case comparison continues.
+
+The first partial autonomous deployment audit compared Python literal `repr`
+strings after JSON serialization, incorrectly distinguishing tuple-valued public
+states from their JSON arrays. The corrected audit verifies the exact helper
+definition, parses the sole `recover(...)` invocation and compares its literal
+argument after canonical JSON conversion. A regression test rejects altered
+coordinates and extra statements. The failed partial audit is retained; the
+next audit validates all sixteen then-complete episodes without errors.
