@@ -48,3 +48,9 @@ manuscript, run `python paper/build.py` and visually inspect the newly rendered
 pages. A separately labeled synthetic fixture has exercised the tables and
 figures and exposed a float-only appendix heading, which was corrected. Fixture
 numbers, images and PDF are internal QA material and are not paper results.
+
+Use `\input{research_appendices.tex}` after `\appendix` for the combined research
+appendices. This wrapper flushes each experiment family's pending tables before
+the next section, then starts a separate execution-evidence section. Directly
+concatenating all three components lets LaTeX move development tables below the
+independent-comparison heading and split case-study prose around unrelated floats.

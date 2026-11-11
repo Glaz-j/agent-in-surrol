@@ -1,0 +1,1 @@
+print('Lift', robo.move_to(g + [0, 0, 3.5 * u], gripper=-1, max_steps=11))
