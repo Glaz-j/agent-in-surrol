@@ -11,7 +11,7 @@ GENERATION = "pyrua-surrol-repair-generation-v1"
 PHYSICAL = {"pyrua-surrol-adaptive-episode-v1", "pyrua-surrol-cohort-replay-episode-v1", "prefix-counterfactual-v1",
     "deployment-runtime-episode-v1", "pyrua-surrol-efficiency-episode-v1", "guarded-runtime-episode-v1",
     "pyrua-surrol-joint-episode-v1", "autonomous-library-episode-v1", "autonomous-library-contract-episode-v1", "local-recovery-episode-v1",
-    "scheduled-runtime-episode-v1", "stress-factorial-episode-v1"}
+    "scheduled-runtime-episode-v1", "stress-factorial-episode-v1", "confirmation-runtime-episode-v1"}
 FIELDS = ("input_tokens", "output_tokens", "total_tokens", "cached_input_tokens", "reasoning_output_tokens")
 
 

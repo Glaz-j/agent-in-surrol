@@ -1,0 +1,21 @@
+{
+  "slot": "BiPegTransfer_library_r1",
+  "path": "runs/efficiency-recovery-generation-v1-20261112/attempts/BiPegTransfer_library_r1/generation/candidate.json",
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "BiPegTransfer",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "parent_policy_sha256": "59732c5b0bf043b530bde9a2b826d9ee9777fa4b43e63b2101cc99a17d78d2c2",
+    "cells": [
+      {
+        "title": "Bounded local grasp-approach recovery",
+        "code": "def recover(ctx):\n    s0 = robo.state()\n    if robo.done or s0.success or s0.terminated or s0.truncated:\n        return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s0.steps_left - 2)\n    if budget <= 0:\n        return\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', True):\n        return\n    arm = args.get('arm', 0)\n    if arm not in range(s0.n_arms):\n        return\n    s = robo.state(arm=arm)\n    if s.holding or s.success or s.terminated or s.truncated:\n        return\n    if args.get('gripper', -1.0) <= 0 or s.jaw_opening < 0.4:\n        return\n    g = s.grasp_point\n    target = args.get('xyz')\n    if g is None or target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    target_error = sum([(target[i] - g[i]) ** 2 for i in range(3)]) ** 0.5\n    lateral_error = sum([(s.tip_pos[i] - g[i]) ** 2 for i in range(2)]) ** 0.5\n    height = s.tip_pos[2] - g[2]\n    if target_error > 0.2 * u or lateral_error > 0.2 * u:\n        return\n    if height <= 0.02 * u or height > 1.5 * u:\n        return\n    # Finish the interrupted vertical approach; do not close, lift, or transfer.\n    # One bounded call accounts for the entire recovery step allowance.\n    try:\n        robo.move_to(list(g), gripper=1.0, arm=arm,\n                     tol=0.02 * u, step_clip=0.8 * u,\n                     max_steps=budget)\n    except (RuntimeError, ValueError):\n        return\n"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Provides one guarded recovery function that spends at most six extra steps completing an unfinished open-jaw grasp approach, without releasing a held object or attempting the remaining transfer."
+    },
+    "candidate_sha256": "2810cc60702e847671766c073b63ccf2366680730dd87ac7258397f275bf12ed"
+  }
+}

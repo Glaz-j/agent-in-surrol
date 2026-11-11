@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "BiPegTransfer",
+  "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+  "parent_policy_sha256": "191fbb0c9b90bdf14663cba0f5643779f2078291545811e76ad36d118e45447a",
+  "cells": [
+    {
+      "title": "Bounded continuation of an incomplete held-object carry",
+      "code": "def recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', False) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    if args.get('gripper', 1.0) >= 0:\n        return\n    arm = args.get('arm', 0)\n    if arm not in (0, 1) or arm >= robo.n_arms:\n        return\n    s = robo.state(arm)\n    if s.success or s.terminated or s.truncated or not s.holding:\n        return\n    budget = min(3, 6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0:\n        return\n    target = args.get('xyz')\n    start = outcome.get('start_xyz')\n    if target is None or start is None or len(target) != 3 or len(start) != 3:\n        return\n    if outcome.get('steps_used', 0) < args.get('max_steps', 40):\n        return\n    if not outcome.get('angle_reached', True):\n        return\n    u = 0.01 * s.world_scale\n    if u <= 0:\n        return\n    remaining = sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]) ** 0.5\n    original = sum([(target[i] - start[i]) ** 2 for i in range(3)]) ** 0.5\n    if not (0.02 * u < remaining <= 1.5 * u):\n        return\n    if original - remaining < 0.5 * u:\n        return\n    if abs(target[2] - s.tip_pos[2]) > 0.15 * u:\n        return\n    if s.tip_pos[2] <= s.desired_goal[2] + u:\n        return\n    clip = args.get('step_clip')\n    if clip is None:\n        clip = 0.4 * u\n    clip = min(clip, 0.7 * u)\n    if clip <= 0:\n        return\n    robo.move_to(list(target), gripper=-1.0, arm=arm,\n                 step_clip=clip, tol=0.02 * u, max_steps=budget)"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one bounded local helper that completes a short, progressing held-object carry without changing the original program. It uses at most three additional simulator steps, respects max_extra_steps, and reserves two physical steps. Execution success remains determined by the simulator."
+  },
+  "candidate_sha256": "d7ced67a63f9a8ce840e030e5fff7a9144aa10b01c2dadf847be10a7ec68587f"
+}

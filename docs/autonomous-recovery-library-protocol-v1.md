@@ -91,3 +91,37 @@ definition, parses the sole `recover(...)` invocation and compares its literal
 argument after canonical JSON conversion. A regression test rejects altered
 coordinates and extra statements. The failed partial audit is retained; the
 next audit validates all sixteen then-complete episodes without errors.
+
+## Final paired outcome
+
+All 72 original deployments and all 18 explicit-contract fresh deployments are
+complete and pass their artifact audits. All eighteen handwritten controls also
+match the physical actions of their earlier screened recovery counterparts.
+
+| Arm | Source 1 | Source 2 | Online calls | Online tokens |
+|---|---:|---:|---:|---:|
+| Handwritten continuation | 9/9 | 9/9 | 0 | 0 |
+| Library replicate 0 | 6/9 | 9/9 | 0 | 0 |
+| Library replicate 1 | 6/9 | 9/9 | 0 | 0 |
+| Fresh, initial prompt | 3/9 | 7/9 | 8 | 120,579 |
+| Fresh, explicit checker contract | 9/9 | 9/9 | 10 | 166,224 |
+
+The two banks additionally cost 42,460 and 42,428 construction tokens,
+respectively (three calls each). Both fail on the three source-one NeedlePick
+scenes: the learned helper is specific to an open-jaw grasp approach, whereas
+the live alarm is an unfinished closed-jaw movement. It correctly declines that
+out-of-scope intervention, but the resulting program fails. Task-only retrieval
+does not cover this phase shift. Both banks take 606 steps on their fifteen
+common successes with handwritten recovery, versus handwritten's 604.
+
+All eight original fresh requests were rejected by static candidate validation;
+these are interface failures, not evidence of inadequate robot recovery logic.
+Supplying the explicit contract removes those observed rejections. Corrected
+fresh recovery matches handwritten success but uses 730 versus 723 physical
+steps across all eighteen successes, plus the reported online inference. This
+screen supports keeping bounded handwritten continuation in the selected core;
+it does not establish an advantage for a generated bank or fresh helper.
+
+The complete paired report is `library-runtime-paired-final.json`. No outcomes
+were substituted after failures, and construction plus all failed requests
+remain in the campaign cost ledger.

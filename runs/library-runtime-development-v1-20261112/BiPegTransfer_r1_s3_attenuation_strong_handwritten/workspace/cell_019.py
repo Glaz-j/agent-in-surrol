@@ -1,0 +1,1 @@
+print(robo.move_to([place[0], place[1], sp.tip_pos[2]], -1, arm=0, step_clip=0.035, max_steps=11))

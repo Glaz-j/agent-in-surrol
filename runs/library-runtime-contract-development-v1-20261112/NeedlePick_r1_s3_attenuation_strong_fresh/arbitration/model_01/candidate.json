@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "NeedlePick",
+  "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+  "parent_policy_sha256": "066fb5f48cefacedc8414b251981f31262a11077422cf9348b40ed50fd1e8559",
+  "cells": [
+    {
+      "title": "Bounded continuation of an interrupted carrying move",
+      "code": "def recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', False) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    if outcome.get('steps_used', 0) < outcome.get('max_steps', 1):\n        return\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    if s.success or s.terminated or s.truncated or not s.holding:\n        return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0 or args.get('gripper', 1) >= 0:\n        return\n    target = outcome.get('target_xyz')\n    if target is None or len(target) != 3:\n        return\n    unit = 0.01 * s.world_scale\n    clip = args.get('step_clip')\n    if clip is None:\n        clip = 0.4 * unit\n    clip = min(clip, 0.4 * unit)\n    if clip <= 0:\n        return\n    distance = sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]) ** 0.5\n    goal_distance = sum([(target[i] - s.desired_goal[i]) ** 2 for i in range(3)]) ** 0.5\n    if distance <= 0.02 * unit or distance > budget * clip or goal_distance > 0.5 * unit:\n        return\n    return robo.move_to(list(target), gripper=-1.0, arm=arm,\n                        step_clip=clip, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one bounded local helper that continues only a nearby interrupted carrying move, preserves the closed grip, and reserves at least two remaining simulator steps. Simulator success is not claimed."
+  },
+  "candidate_sha256": "3e6ce8700186e4bb403e2a42b2eb97fcb6a9dae22fac694794b686e7ef3eb9ec"
+}

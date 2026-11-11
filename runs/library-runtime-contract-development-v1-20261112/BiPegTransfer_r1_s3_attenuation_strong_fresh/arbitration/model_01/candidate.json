@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "BiPegTransfer",
+  "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+  "parent_policy_sha256": "191fbb0c9b90bdf14663cba0f5643779f2078291545811e76ad36d118e45447a",
+  "cells": [
+    {
+      "title": "Bounded recovery for an obstructed final grasp descent",
+      "code": "import math\n\ndef recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    outcome = event.get('outcome', {})\n    args = event.get('arguments', {})\n    if outcome.get('reached', False) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    if args.get('gripper', -1) <= 0:\n        return\n    arm = args.get('arm', 0)\n    if arm not in (0, 1):\n        return\n    s = robo.state(arm=arm)\n    if s.success or s.terminated or s.truncated or s.holding:\n        return\n    for other_arm in range(s.n_arms):\n        other = robo.state(arm=other_arm)\n        if other.success or other.terminated or other.truncated or other.holding:\n            return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget < 1:\n        return\n    g = s.grasp_point\n    target = args.get('xyz')\n    if g is None or target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    if not all([math.isfinite(float(v)) for v in target]):\n        return\n    target_error = math.sqrt(sum([(target[i] - g[i]) ** 2 for i in range(3)]))\n    lateral_error = math.hypot(s.tip_pos[0] - g[0], s.tip_pos[1] - g[1])\n    height = s.tip_pos[2] - g[2]\n    if target_error > 0.1 * u or lateral_error > 0.2 * u:\n        return\n    if height <= 0.02 * u or height > 1.2 * u or s.jaw_opening < 0.3:\n        return\n    result = robo.move_to(list(g), gripper=-1.0, arm=arm,\n                          step_clip=0.5 * u, max_steps=budget)\n    return {'reached': result.reached, 'steps_used': result.steps_used,\n            'terminated': result.terminated, 'truncated': result.truncated}\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one bounded local recovery helper. It conditionally completes an interrupted short grasp descent, respects the extra-step allowance and reserves two remaining horizon steps. No simulator success is claimed."
+  },
+  "candidate_sha256": "34c5240edd1af26a6dbfb8fc1757a9ed200d3f41698f63855e697131292c75b2"
+}

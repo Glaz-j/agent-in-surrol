@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "NeedlePick",
+  "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+  "parent_policy_sha256": "066fb5f48cefacedc8414b251981f31262a11077422cf9348b40ed50fd1e8559",
+  "cells": [
+    {
+      "title": "Bounded continuation of an incomplete held-object transport",
+      "code": "import math\n\ndef recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', False) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    args = event.get('arguments', {})\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    if s.success or s.terminated or s.truncated or not s.holding:\n        return\n    budget = min(4, int(ctx.get('max_extra_steps', 0)), int(s.steps_left) - 2)\n    if budget <= 0 or args.get('gripper', 1) >= 0:\n        return\n    target = args.get('xyz')\n    if target is None or len(target) != 3:\n        return\n    target = [float(v) for v in target]\n    if not all([math.isfinite(v) for v in target]):\n        return\n    unit = 0.01 * s.world_scale\n    distance = math.sqrt(sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]))\n    goal_error = math.sqrt(sum([(target[i] - s.desired_goal[i]) ** 2 for i in range(3)]))\n    if goal_error > unit or distance <= 0.02 * unit or distance > budget * 0.4 * unit:\n        return\n    return robo.move_to(target, gripper=-1.0, arm=arm, step_clip=0.4 * unit, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Supplied one bounded recovery helper that continues only a short, incomplete held-object delivery, preserves the closed grip, and reserves at least two remaining simulator steps. No simulator success is claimed."
+  },
+  "candidate_sha256": "58326a545390c3004ba1ea1417bdf3b840eb55de7ee681d3261d5f14ed4733b5"
+}

@@ -1,0 +1,21 @@
+{
+  "slot": "BiPegTransfer_library_r0",
+  "path": "runs/efficiency-recovery-generation-v1-20261112/attempts/BiPegTransfer_library_r0/generation/candidate.json",
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "BiPegTransfer",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "parent_policy_sha256": "59732c5b0bf043b530bde9a2b826d9ee9777fa4b43e63b2101cc99a17d78d2c2",
+    "cells": [
+      {
+        "title": "Bounded recovery of an unfinished grasp descent",
+        "code": "def recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    progress = event.get('outcome', {})\n    if progress.get('reached', True):\n        return\n    if progress.get('terminated', False) or progress.get('truncated', False):\n        return\n    arm = args.get('arm', 0)\n    initial = robo.state()\n    if robo.done or initial.success or initial.terminated or initial.truncated:\n        return\n    if arm not in range(initial.n_arms):\n        return\n    s = robo.state(arm=arm)\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0 or s.holding or args.get('gripper', -1.0) <= 0:\n        return\n    for other in range(s.n_arms):\n        if other != arm and robo.state(arm=other).holding:\n            return\n    g = s.grasp_point\n    target = args.get('xyz')\n    start = progress.get('start_xyz')\n    if g is None or target is None or start is None:\n        return\n    u = 0.01 * s.world_scale\n    if sum([(target[i] - g[i]) ** 2 for i in range(3)]) > (0.1 * u) ** 2:\n        return\n    if sum([(s.tip_pos[i] - g[i]) ** 2 for i in range(2)]) > (0.15 * u) ** 2:\n        return\n    gap = s.tip_pos[2] - g[2]\n    if gap <= 0.02 * u or gap > 1.5 * u:\n        return\n    if start[2] - s.tip_pos[2] < 0.05 * u:\n        return\n    if s.jaw_opening < 0.4:\n        return\n    # Continue only the short, already aligned vertical approach. The\n    # archived close/lift remains responsible for acquiring the block.\n    # A larger travel cap offsets servo lag; the exact stopping tolerance\n    # remains unchanged, and no extra gripper or transport steps are used.\n    try:\n        robo.move_to(list(g), gripper=1.0, arm=arm,\n                     tol=0.02 * u, step_clip=0.8 * u,\n                     max_steps=budget)\n    except BaseException:\n        return"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Submitted one local helper that checks live grasp geometry and continues only a short unfinished open-jaw descent, using at most six extra steps while reserving two episode steps. It preserves terminal states and existing grasps and leaves the archived suffix unchanged."
+    },
+    "candidate_sha256": "da5d61f7d898b2ee81988614aeef725b9438fe1318a50597b2e34bc55d8eaec8"
+  }
+}

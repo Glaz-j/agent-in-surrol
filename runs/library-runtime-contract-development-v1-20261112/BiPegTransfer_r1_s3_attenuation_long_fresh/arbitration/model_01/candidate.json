@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "BiPegTransfer",
+  "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+  "parent_policy_sha256": "191fbb0c9b90bdf14663cba0f5643779f2078291545811e76ad36d118e45447a",
+  "cells": [
+    {
+      "title": "Bounded final-grasp approach recovery",
+      "code": "def recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', False) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    args = event.get('arguments', {})\n    if args.get('gripper', -1) <= 0:\n        return\n    arm = args.get('arm', 0)\n    if arm not in (0, 1) or arm >= robo.n_arms:\n        return\n    s = robo.state(arm)\n    if s.success or s.terminated or s.truncated or s.holding:\n        return\n    allowance = int(ctx.get('max_extra_steps', 0))\n    budget = min(4, allowance, s.steps_left - 2)\n    if budget <= 0:\n        return\n    g = s.grasp_point\n    target = args.get('xyz')\n    if g is None or target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    if u <= 0:\n        return\n    target_error = sum([(target[i] - g[i]) ** 2 for i in range(3)]) ** 0.5\n    lateral_error = sum([(s.tip_pos[i] - g[i]) ** 2 for i in range(2)]) ** 0.5\n    height = s.tip_pos[2] - g[2]\n    if target_error > 0.08 * u or lateral_error > 0.08 * u:\n        return\n    if height <= 0.02 * u or height > 0.35 * u:\n        return\n    if s.jaw_opening < 0.4:\n        return\n    if outcome.get('rot_kind') != 'yaw' or s.object_yaw is None:\n        return\n    pi = 3.141592653589793\n    yaw_error = (s.tip_euler[2] - s.object_yaw + pi / 2) % pi - pi / 2\n    if abs(yaw_error) > 0.15:\n        return\n    robo.move_to(list(target), gripper=-1.0, arm=arm,\n                 step_clip=0.3 * u, tol=0.02 * u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one local recovery helper, not executed here. It attempts only a short closing descent near an aligned grasp target, uses at most four additional steps within the supplied allowance, and leaves at least two horizon steps for the original program."
+  },
+  "candidate_sha256": "e93df299a6b2f27a3740633fc9ecae90db6d7061944605e46a92cf0822039c94"
+}

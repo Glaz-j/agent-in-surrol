@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "BiPegTransfer",
+  "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+  "parent_policy_sha256": "c8d720fbf5eaf89a82b9c5c57d8b5d721ebf5caec000e22a0b94a1346b4e4095",
+  "cells": [
+    {
+      "title": "Bounded completion of an unfinished grasp descent",
+      "code": "def recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', True) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    if args.get('gripper', -1) <= 0:\n        return\n    arm = args.get('arm', 0)\n    if arm not in (0, 1) or arm >= robo.n_arms:\n        return\n    s = robo.state(arm=arm)\n    if s.success or s.terminated or s.truncated or s.holding:\n        return\n    allowance = min(6, max(0, int(ctx.get('max_extra_steps', 0))))\n    budget = min(max(0, allowance - 2), max(0, s.steps_left - 2))\n    if budget == 0 or s.grasp_point is None:\n        return\n    for other in range(s.n_arms):\n        other_state = robo.state(arm=other)\n        if other_state.success or other_state.terminated or other_state.truncated or other_state.holding:\n            return\n    target = args.get('xyz')\n    if target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    grasp = s.grasp_point\n    tip = s.tip_pos\n    target_error = sum([(target[i] - grasp[i]) ** 2 for i in range(3)])\n    lateral_error = sum([(tip[i] - target[i]) ** 2 for i in range(2)])\n    residual = sum([(tip[i] - target[i]) ** 2 for i in range(3)])\n    if target_error > (0.04 * u) ** 2:\n        return\n    if lateral_error > (0.08 * u) ** 2:\n        return\n    if tip[2] <= target[2] or residual <= (0.02 * u) ** 2 or residual > (0.4 * u) ** 2:\n        return\n    if s.jaw_opening < 0.5:\n        return\n    return robo.move_to(list(target), gripper=1.0, arm=arm,\n                        step_clip=0.3 * u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one bounded local helper that completes only a near-grasp open-jaw descent, reserves two steps, and leaves the original program to close, lift, and transfer. Simulator success has not been independently verified."
+  },
+  "candidate_sha256": "bdc83013444de45c9589f24d700da23195a3a639bc8155e6a05f8707e7edd1e3"
+}

@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "NeedlePick",
+  "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+  "parent_policy_sha256": "066fb5f48cefacedc8414b251981f31262a11077422cf9348b40ed50fd1e8559",
+  "cells": [
+    {
+      "title": "Bounded continuation of interrupted delivery",
+      "code": "import math\n\ndef recover(ctx):\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', True) or outcome.get('terminated', False) or outcome.get('truncated', False):\n        return\n    args = event.get('arguments', {})\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    if s.success or s.terminated or s.truncated or not s.holding or s.n_arms != 1:\n        return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0 or args.get('gripper', 1) >= 0:\n        return\n    target = args.get('xyz')\n    if target is None or len(target) != 3:\n        return\n    if not all([math.isfinite(v) for v in target]):\n        return\n    unit = 0.01 * s.world_scale\n    residual = math.sqrt(sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]))\n    goal_offset = math.sqrt(sum([(target[i] - s.desired_goal[i]) ** 2 for i in range(3)]))\n    if residual <= 0.02 * unit or residual > 2.0 * unit or goal_offset > 0.1 * unit:\n        return\n    if s.place_point is not None:\n        fixture_offset = math.sqrt(sum([(s.place_point[i] - s.desired_goal[i]) ** 2 for i in range(3)]))\n        if fixture_offset > 0.02 * unit:\n            return\n    robo.move_to(list(target), gripper=-1.0, arm=arm, step_clip=0.4 * unit, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted one bounded recovery helper that continues only a nearby interrupted held-object delivery, uses no more than six extra steps, and reserves two remaining physical steps. Native task success remains unverified until execution."
+  },
+  "candidate_sha256": "e04eb85a649fb1d13b95c08f0c057d2d5bcb85523bd26dcb3e5e069336d223f5"
+}
