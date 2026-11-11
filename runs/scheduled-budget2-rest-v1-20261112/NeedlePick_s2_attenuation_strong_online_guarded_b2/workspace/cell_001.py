@@ -1,0 +1,6 @@
+s=robo.state(); g=np.array(s.grasp_point); u=0.01*s.world_scale; goal=np.array(s.desired_goal)
+print('hover',robo.move_to(g+[0,0,2.5*u],gripper=1,target_yaw=s.object_yaw,step_clip=0.8*u,max_steps=12))
+print('descend',robo.move_to(g,gripper=1,target_yaw=s.object_yaw,step_clip=0.3*u,max_steps=12))
+print('close',robo.set_gripper(True,steps=4))
+print('lift',robo.move_to(g+[0,0,3.5*u],gripper=-1,max_steps=12))
+print(robo.state())

@@ -27,6 +27,14 @@ all-ten-task assessment, auditable aggregate costs, updated manuscript and
 reproducible code/results pushed to Glaz-j/pyrua-surrol. Negative results remain
 in the record. Do not label an untested combination a contribution.
 
+The [all-task development protocol](deployment-development-protocol-v1.md) now
+extends the screened mechanisms to three complete source-program cohorts. All
+30 native parity cases pass; the predeclared 150 normal-condition plus 90
+perturbation comparisons are running. This remains development work before
+algorithm selection and independent confirmation. The manuscript's related
+work is updated to 23 references, while its numerical claims still describe the
+completed first phase until the new campaign can be reported coherently.
+
 The parameter-only 1.30 multiplier completes 36/36 development cases, compared
 with P0's 33/36. Across the 33 common successes it uses 13.06% fewer environment
 steps, while summed tip path is 0.15% longer. This is a strong zero-inference

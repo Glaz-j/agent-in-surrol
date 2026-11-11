@@ -20,3 +20,21 @@ Verified on 2026-11-10. The bibliography expands from 7 to 19 cited entries. Add
 The manuscript describes these mechanisms and relates them to the questions studied here. It does not present their published success rates as matched SurRoL baselines. PyRUA-Lean, PyRUA-RSI, and SurRoL remain explicitly credited as upstream components. The existing RoboRSI, Voyager, Reflexion, and Code as Policies references are retained and incorporated into the expanded discussion.
 
 No new robot experiments or model requests were used for this revision. The data tables, figure data, frozen protocols, and source evidence retain their previous identities.
+
+## Revision 3: adaptive inference and code performance
+
+Verified on 2026-11-12 against the primary pages below. This revision adds four
+cited references (23 total); it does not add unfinished experiment results to
+the manuscript.
+
+| Added reference | Primary source | Connection |
+|---|---|---|
+| PyRUA-REAL | [Wang et al., 2026](https://arxiv.org/abs/2611.06768) | Physical exploration accumulates memory and executable skills, including deployment without an online agent |
+| React When You Need To | [Wu et al., 2026](https://arxiv.org/abs/2609.22587) | Visual events adapt VLA inference intervals during execution |
+| ECO | [Lin et al., OSDI 2026](https://www.usenix.org/conference/osdi26/presentation/lin-hannah) | Profiling localizes opportunities; staged checks validate generated performance changes |
+| PerfCoder | [Yang et al., Findings ACL 2026](https://aclanthology.org/2026.findings-acl.675/) | Annotated optimization trajectories and runtime feedback support interpretable strategies |
+
+The discussion distinguishes inference interaction, physical movement and
+end-to-end completion time. It does not treat these papers' results as matched
+SurRoL controls, nor claim that the software optimizers were fully reproduced.
+The ongoing robot campaign is recorded separately in the development protocols.

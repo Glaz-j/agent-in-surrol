@@ -100,3 +100,10 @@ rejections of `try/finally`. The latter restriction is specific to program
 replacement validation and must be considered when comparing native online and
 replacement methods. All four attempts and their token consumption remain in
 the denominator. Caps two and four are still underway.
+
+A separate generous-budget native reference is declared for the same six
+strong-attenuation scenes: 40 calls, unchanged 50-step physical horizon, and the
+same 900-second wall budget as the call curves. This prevents interpreting a
+one- or four-call truncation as the capability of native online PyRUA with ample
+inference. All six cases are retained by task/seed, without selecting outcomes.
+It is a supplementary reference, not a resampling of the cap-one/two/four grid.

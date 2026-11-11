@@ -1,0 +1,1 @@
+print('Before release:', robo.state())

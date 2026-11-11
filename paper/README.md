@@ -2,9 +2,9 @@
 
 **Zhaoye Wu (吴昭烨) · School of Informatics, Xiamen University (厦门大学信息学院)**
 
-Project preprint, November 10, 2026. Written in the official ICLR 2027 LaTeX format. This is a GitHub preprint, with no conference submission or acceptance implied.
+Project preprint, November 12, 2026. Written in the official ICLR 2027 LaTeX format. This is a GitHub preprint, with no conference submission or acceptance implied.
 
-Revision 2 expands the related-work discussion to 19 cited references, covering grounded planning, executable policies, feedback-driven refinement, robot self-improvement, and evaluation platforms. The introduction, result interpretation, discussion, and conclusion have been edited for a more direct and connected argument. The experimental results and source evidence are unchanged. [Literature verification notes](literature-notes.md) link the added references to primary sources.
+Revision 3 expands the related-work discussion to 23 cited references, adding PyRUA-REAL, event-triggered VLA inference and verified code-performance optimization. The reported experimental results remain those of the completed first phase. The reopened [efficiency and recovery campaign](../docs/efficiency-recovery-protocol-v1.md) is still being evaluated; its independent-confirmation results have not yet been added to this manuscript. [Literature verification notes](literature-notes.md) link the added references to primary sources.
 
 **[Read the paper (PDF)](main.pdf)** · [LaTeX source](main.tex) · [References](references.bib) · [Evidence and generated numbers](evidence.json)
 
@@ -47,4 +47,4 @@ The completed experimental snapshot is `d014694ade27a75ce9d9b85c58a06f317b71e86c
 
 本稿以“成功率接近饱和之后，如何减少模型交互并复用机器人程序”为主线。正文采用明确、直接的论述，实验设置统一交代状态观测和专家知识条件。文章包括摘要、引言、相关工作、系统与协议、配对实验、固定程序与修复、讨论、结论、复现说明、参考文献和附录。
 
-这一阶段以现有结果收尾。未执行的多重复扩展、知识消融及第二平台模型 benchmark 不计入本文，也不在本次论文整理中继续启动。历史记录、原始失败和审计文件完整保留。
+本文当前实验部分保留第一阶段的完整结果。2026-11-12 已按新的研究目标重新启动效率、恢复、多来源程序与独立确认实验；这些实验完成后再统一改写论文主线。知识消融及第二平台 benchmark 尚未执行，不计入本文。历史记录、原始失败和审计文件完整保留。
