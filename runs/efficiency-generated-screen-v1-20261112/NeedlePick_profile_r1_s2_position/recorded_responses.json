@@ -1,0 +1,44 @@
+[
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_0b02de6b9ca831e8_01",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"import math\\n\\nu = 0.01 * robo.state().world_scale\\n\\ndef active():\\n    q = robo.state()\\n    return not q.terminated and not q.truncated and q.steps_left > 0\\n\\ndef travel(point, jaw, speed, tolerance, limit, yaw=None):\\n    q = robo.state()\\n    if q.terminated or q.truncated or q.steps_left <= 0:\\n        return None\\n    return robo.move_to(list(point), gripper=jaw, target_yaw=yaw,\\n                        step_clip=speed, tol=tolerance,\\n                        max_steps=min(limit, q.steps_left))\\n\\ndef grip_command(closed, count):\\n    q = robo.state()\\n    if not q.terminated and not q.truncated and q.steps_left > 0:\\n        result = robo.set_gripper(closed, steps=min(count, q.steps_left))\\n        print('Jaw', closed, result)\\n\\ndef pick_and_deliver():\\n    for attempt in range(2):\\n        if not active():\\n            return\\n        q = robo.state()\\n        if not q.holding:\\n            if q.grasp_point is None:\\n                return\\n            g = list(q.grasp_point)\\n            yaw = q.object_yaw\\n            if yaw is not None:\\n                yaw = q.tip_euler[2] + (yaw - q.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\\n            hover = [g[0], g[1], g[2] + 1.0 * u]\\n            result = travel(hover, 1.0, 1.0 * u, 0.04 * u, 16, yaw)\\n            print('Approach', attempt, result)\\n            if not active():\\n                return\\n            if result is None:\\n                return\\n            if not result.reached or not result.angle_reached:\\n                # A different, higher pose gives stalled alignment another opportunity.\\n                hover = [g[0], g[1], g[2] + 2.5 * u]\\n                result = travel(hover, 1.0, 0.8 * u, 0.04 * u, 10, yaw)\\n                print('Approach recovery', result)\\n                if not active():\\n                    return\\n                if result is None or not result.reached:\\n                    continue\\n            q = robo.state()\\n            g = list(q.grasp_point)\\n            result = travel(g, 1.0, 0.3 * u, 0.02 * u, 12, yaw)\\n            print('Precise descent', result)\\n            if not active():\\n                return\\n            if result is None or not result.reached:\\n                continue\\n            q = robo.state()\\n            if q.object_yaw is not None:\\n                error = (q.object_yaw - q.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\\n                if abs(error) > 0.15:\\n                    # Do not close across a misaligned needle.\\n                    continue\\n            grip_command(True, 4)\\n            if not active():\\n                return\\n            # Freeze the pre-grasp height. First clear the tray vertically.\\n            result = travel([g[0], g[1], g[2] + 1.2 * u], -1.0,\\n                            0.4 * u, 0.02 * u, 6)\\n            print('Clearance lift', result)\\n            if not active():\\n                return\\n            q = robo.state()\\n            if not q.holding:\\n                # Preserve the proven full lift if attachment is delayed.\\n                result = travel([g[0], g[1], g[2] + 3.5 * u], -1.0,\\n                                0.4 * u, 0.02 * u, 10)\\n                print('Full lift recovery', result)\\n                if not active():\\n                    return\\n                q = robo.state()\\n            if not q.holding:\\n                print('No attachment; retry from current grasp geometry')\\n                continue\\n        # The needle is now clear and rigidly attached. There is no fixture\\n        # requiring a tall horizontal traverse or a release in NeedlePick.\\n        for correction in range(6):\\n            if not active():\\n                return\\n            q = robo.state()\\n            if not q.holding:\\n                break\\n            target = [q.tip_pos[i] + q.desired_goal[i] - q.achieved_goal[i]\\n                      for i in range(3)]\\n            result = travel(target, -1.0, 0.4 * u, 0.02 * u, 4)\\n            print('Attached transport', correction, result)\\n            if not active():\\n                return\\n        if robo.state().holding:\\n            # Continue goal correction rather than dropping a successfully\\n            # acquired needle or declaring success from tool position.\\n            while active() and robo.state().holding:\\n                q = robo.state()\\n                target = [q.tip_pos[i] + q.desired_goal[i] - q.achieved_goal[i]\\n                          for i in range(3)]\\n                result = travel(target, -1.0, 0.4 * u, 0.01 * u, 4)\\n                print('Final correction', result)\\n                if result is None:\\n                    return\\n                if result.steps_used == 0 and active():\\n                    grip_command(True, 1)\\n            if not active():\\n                return\\n\\npick_and_deliver()\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_0b02de6b9ca831e8_02",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"final_state = robo.state()\\ntip_travel = 0.0\\nfor k in range(1, final_state.step + 1):\\n    previous_tip = robo.state(step=k - 1).tip_pos\\n    current_tip = robo.state(step=k).tip_pos\\n    tip_travel += math.dist(previous_tip, current_tip)\\nprint('Native success:', final_state.success,\\n      'simulator steps:', final_state.step,\\n      'tip travel (world units):', tip_travel,\\n      'goal distance:', final_state.goal_dist,\\n      'steps remaining:', final_state.steps_left)\\nif not final_state.success:\\n    print('Not a speedup: native successful completion was not observed.')\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_0b02de6b9ca831e8_03",
+        "type": "function",
+        "function": {
+          "name": "finish",
+          "arguments": "{\"status\":\"success\",\"summary\":\"Submitted a complete, unexecuted NeedlePick replacement using live geometry and the unchanged native 50-step horizon. It shortens the approach and post-clearance carry, preserves precision and grasp verification, includes recovery, and reports native success alongside measured steps and tip travel.\"}"
+        }
+      }
+    ]
+  }
+]

@@ -10,15 +10,15 @@ with measured evidence. A successful pilot does not complete this objective.
 
 | ID | Mechanism | Required comparisons | State |
 |---|---|---|---|
-| 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | first screen running |
+| 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | 288/288 generated-program executions audited; profile replicates 30/36 and 34/36 vs parameter-only 36/36 |
 | 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | original screens audited; successor-aware contact check passes six-case diagnostic; 144-episode checkpoint/monitor ablation running |
-| 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | first heuristic pilot audited; full scheduler/budget curves pending |
+| 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | repeated-program scheduler implemented; five native parity gates pass; twelve-episode online pilot running, full budget curves pending |
 | 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12 generated helpers and 18 checkpoint executions audited; library replicates 4/6 and 1/6, conditioned helpers 4/6; autonomous integration pending |
 | 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | all 108 executions audited; progress monitor 10/12 long, 12/12 short and adaptive; stronger-stress short flags recover both BiPeg failures; guarded checkpoint ablation running |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | 84/84 executions audited; contrast has no incremental benefit in this pilot |
-| 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
+| 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | full matrix audited: generic 34/36 in both replicates; specified range 31/36 and 34/36; no demonstrated range-specific advantage |
 | 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations and six exact parent replays audited; 144-episode joint matrix running |
-| 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | query-only replay implementation frozen before candidate evaluation; results pending |
+| 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | 219 frozen-policy replays complete; no incremental benefit over uniform eight-query selection on this development probe |
 | 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | 4 smoke + 24 stress executions audited; verified fresh-prefix diagnostics, no snapshot speedup claim |
 
 Final deliverables also require a selected algorithm, A/B/A+B factorial
@@ -43,6 +43,27 @@ On 17 common successes, speed and fusion both use 554 steps versus P0's 631
 (12.20% fewer), with summed tip path 0.62% longer. Fusion adds four interventions
 without an additional success. This direct combination has no demonstrated
 incremental benefit; it is not the selected final algorithm.
+
+## Completed synthesis screen
+
+All 24 generated programs were evaluated on all twelve per-task development
+cases, for 288 audited episodes. Report each independent generation separately:
+
+| Synthesis arm | Replicate 0 | Replicate 1 |
+|---|---:|---:|
+| Independent rewrite | 30/36 | 30/36 |
+| Trace-profile rewrite | 30/36 | 34/36 |
+| Generic robustness prompt | 34/36 | 34/36 |
+| Explicit variation specification | 31/36 | 34/36 |
+
+P0 completes 33/36 and the simple 1.30 parameter baseline completes 36/36. Every
+generated candidate completes all twelve NeedlePick and all twelve PegTransfer
+cases, but some regress on BiPegTransfer. This supports retaining the original
+program as a strong reference instead of assuming a full rewrite is better.
+Common-success motion reductions are reported separately for each arm in
+`generated-paired.json`; the paired-success denominators differ and must not be
+used as a like-for-like ranking of speed. Construction costs remain 24 model
+attempts and 451,122 total tokens, plus all 288 evaluations.
 
 ## Calibration before mechanism selection
 

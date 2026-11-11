@@ -1,0 +1,30 @@
+[
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_1539e9924a49ec21_01",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"import math\\n\\n\\ndef active():\\n    s = robo.state()\\n    return not (s.success or s.terminated or s.truncated) and s.steps_left > 0\\n\\n\\ndef travel(target, grip, speed, tolerance, angle=None, reserve=0, limit=20):\\n    if not active():\\n        return False\\n    allowance = min(limit, robo.state().steps_left - reserve)\\n    if allowance <= 0:\\n        return False\\n    result = robo.move_to(list(target), gripper=grip, target_yaw=angle,\\n                          step_clip=speed, tol=tolerance, max_steps=allowance)\\n    print('move', result.steps_used, result.reached, result.final_dist)\\n    return result.reached\\n\\n\\ndef jaws(closed, count):\\n    if active():\\n        result = robo.set_gripper(closed, steps=min(count, robo.state().steps_left))\\n        print('jaws', closed, result.steps_used, result.grasp_constraint)\\n\\n\\ndef transfer():\\n    initial = robo.state()\\n    u = 0.01 * initial.world_scale\\n    precise = 0.02 * u\\n    high = None\\n    acquired = initial.holding\\n    if acquired:\\n        high = initial.tip_pos[2]\\n\\n    for attempt in range(2):\\n        if acquired or not active():\\n            break\\n        if attempt > 0:\\n            if robo.state().steps_left < 14:\\n                break\\n            jaws(False, 2)\\n        s = robo.state()\\n        if s.grasp_point is None or not active():\\n            return\\n        g = list(s.grasp_point)\\n        high = g[2] + 3.5 * u\\n        yaw = None\\n        if s.object_yaw is not None:\\n            current = s.tip_euler[2]\\n            yaw = current + (s.object_yaw - current + math.pi / 2) % math.pi - math.pi / 2\\n        hover = [g[0], g[1], g[2] + 1.5 * u]\\n        print('approach', attempt, 'remaining', s.steps_left)\\n        arrived = travel(hover, 1, u, 0.06 * u, yaw, reserve=12)\\n        if not active():\\n            return\\n        if not arrived:\\n            continue\\n        # Refresh the contact location in case the object moved during approach.\\n        s = robo.state()\\n        g = list(s.grasp_point)\\n        high = g[2] + 3.5 * u\\n        arrived = travel(g, 1, 0.4 * u, precise, yaw, reserve=10, limit=10)\\n        if not active():\\n            return\\n        if not arrived:\\n            error = math.dist(robo.state().tip_pos, g)\\n            if error < 0.2 * u:\\n                arrived = travel(g, 1, 0.3 * u, precise, reserve=10, limit=3)\\n            if not arrived:\\n                continue\\n        jaws(True, 4)\\n        # Freeze the pre-grasp height: a live grasp point rises with the block.\\n        lifted = travel([g[0], g[1], high], -1, 0.4 * u,\\n                        0.04 * u, reserve=7, limit=12)\\n        if not active():\\n            return\\n        acquired = robo.state().holding\\n        print('lift', lifted, 'holding', acquired)\\n        if acquired and not lifted:\\n            lifted = travel([g[0], g[1], high], -1, 0.4 * u,\\n                            0.04 * u, reserve=7, limit=4)\\n            if not lifted and active():\\n                return\\n\\n    if not active() or not acquired:\\n        return\\n    s = robo.state()\\n    p = s.place_point\\n    if p is None:\\n        p = s.desired_goal\\n    destination = [p[0], p[1], high]\\n    arrived = travel(destination, -1, 0.7 * u, 0.04 * u, reserve=6)\\n    if not active():\\n        return\\n    if not arrived:\\n        # Spend available slack on actual positioning, not a premature drop.\\n        arrived = travel(destination, -1, 0.4 * u, 0.04 * u,\\n                         reserve=3, limit=6)\\n    if not active():\\n        return\\n    if not arrived or not robo.state().holding:\\n        print('delivery incomplete', robo.state())\\n        return\\n    # PegTransfer requires a high release, never a descent onto the target peg.\\n    jaws(False, 6)\\n    if active():\\n        jaws(False, 6)\\n\\n\\ntransfer()\\ns = robo.state()\\nprint('native result', s.success, 'steps', s.step, 'remaining', s.steps_left,\\n      'goal distance', s.goal_dist)\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_1539e9924a49ec21_02",
+        "type": "function",
+        "function": {
+          "name": "finish",
+          "arguments": "{\"status\":\"success\",\"summary\":\"Submitted a complete observation-driven PegTransfer replacement with a shorter approach, concurrent yaw alignment, verified grasp/lift, reserved release budget, and bounded recovery. No simulator execution or efficiency measurement was performed offline.\"}"
+        }
+      }
+    ]
+  }
+]

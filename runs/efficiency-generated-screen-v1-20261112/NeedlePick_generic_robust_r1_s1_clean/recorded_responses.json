@@ -1,0 +1,44 @@
+[
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_d81a72b2a881b38d_01",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"import math\\n\\nu = 0.01 * robo.state().world_scale\\n\\ndef active():\\n    s = robo.state()\\n    return not (s.success or s.terminated or s.truncated) and s.steps_left > 0\\n\\ndef motion(label, point, jaw, speed, allowance, tolerance, yaw=None):\\n    if not active():\\n        return None\\n    result = robo.move_to(list(point), gripper=jaw, target_yaw=yaw,\\n                          step_clip=speed*u, tol=tolerance*u,\\n                          max_steps=min(allowance, robo.state().steps_left))\\n    print(label, 'steps', result.steps_used, 'reached', result.reached,\\n          'angle', result.angle_reached, 'holding', robo.state().holding,\\n          'goal distance', robo.state().goal_dist)\\n    return result\\n\\ndef jaws(closed, count):\\n    if active():\\n        result = robo.set_gripper(closed, steps=min(count, robo.state().steps_left))\\n        print('close' if closed else 'reopen', result.steps_used,\\n              'blocked', result.jaws_blocked)\\n\\ndef aligned_yaw(s):\\n    if s.object_yaw is None:\\n        return None\\n    current = s.tip_euler[2]\\n    return current + (s.object_yaw-current+math.pi/2) % math.pi - math.pi/2\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_d81a72b2a881b38d_02",
+        "type": "function",
+        "function": {
+          "name": "python",
+          "arguments": "{\"code\":\"def perform_pick():\\n    for attempt in range(2):\\n        if not active():\\n            return\\n        s = robo.state()\\n        if s.holding:\\n            break\\n        if s.grasp_point is None:\\n            return\\n        if attempt > 0:\\n            if s.steps_left < 14:\\n                return\\n            jaws(False, 2)\\n            if not active():\\n                return\\n            s = robo.state()\\n        g = list(s.grasp_point)\\n        yaw = aligned_yaw(s)\\n        # This lower hover still leaves a vertical, slow final approach.\\n        hover = [g[0], g[1], g[2] + 1.2*u]\\n        result = motion('hover and align', hover, 1, 1.0, 16, 0.04, yaw)\\n        if not active():\\n            return\\n        if not result.reached:\\n            result = motion('complete hover', hover, 1, 0.8, 5, 0.04, yaw)\\n            if not active():\\n                return\\n            if not result.reached:\\n                continue\\n        if not result.angle_reached and abs(result.angle_error) > 0.20:\\n            # A different pose, rather than repeated rotation at a stalled pose.\\n            higher = [g[0], g[1], g[2] + 2.0*u]\\n            motion('alignment clearance', higher, 1, 0.8, 6, 0.04, yaw)\\n            if not active():\\n                return\\n        s = robo.state()\\n        g = list(s.grasp_point)\\n        yaw = aligned_yaw(s)\\n        result = motion('precise vertical descent', g, 1, 0.3, 12, 0.02, yaw)\\n        if not active():\\n            return\\n        if not result.reached:\\n            result = motion('finish precise approach', list(robo.state().grasp_point),\\n                            1, 0.3, 4, 0.02)\\n            if not active():\\n                return\\n            if not result.reached:\\n                continue\\n        # Freeze the resting height before grasping; never add lift to a moving link.\\n        s = robo.state()\\n        resting_z = s.grasp_point[2]\\n        high = max(resting_z + 1.2*u,\\n                   s.desired_goal[2] + s.tip_pos[2] - s.achieved_goal[2])\\n        jaws(True, 4)\\n        if not active():\\n            return\\n        s = robo.state()\\n        result = motion('straight lift', [s.tip_pos[0], s.tip_pos[1], high],\\n                        -1, 0.4, 15, 0.04)\\n        if not active():\\n            return\\n        s = robo.state()\\n        if s.holding:\\n            if s.tip_pos[2] < resting_z + 0.7*u:\\n                motion('complete tray clearance', [s.tip_pos[0], s.tip_pos[1], high],\\n                       -1, 0.4, 6, 0.04)\\n                if not active():\\n                    return\\n                if robo.state().tip_pos[2] < resting_z + 0.7*u:\\n                    return\\n            break\\n        print('Lift did not acquire needle; remaining', s.steps_left)\\n\\n    if not active() or not robo.state().holding:\\n        return\\n    # Translate only after lifting clear. The observed offset accounts for\\n    # imperfect seating of the needle inside the closed jaws.\\n    s = robo.state()\\n    target = [s.tip_pos[i] + s.desired_goal[i] - s.achieved_goal[i] for i in range(3)]\\n    result = motion('clearance transport', [target[0], target[1], s.tip_pos[2]],\\n                    -1, 0.4, 16, 0.04)\\n    for correction in range(4):\\n        if not active():\\n            return\\n        s = robo.state()\\n        if not s.holding:\\n            print('Needle lost during delivery')\\n            return\\n        target = [s.tip_pos[i] + s.desired_goal[i] - s.achieved_goal[i] for i in range(3)]\\n        result = motion('tracked-point correction', target, -1, 0.4, 8, 0.01)\\n        if not active():\\n            return\\n        if result.steps_used == 0:\\n            # Keep the needle supported while allowing the native predicate\\n            # and any delayed physical motion another simulator step.\\n            jaws(True, 1)\\n\\nperform_pick()\\ns = robo.state()\\nprint('Native outcome:', s.success, 'steps:', s.step,\\n      'remaining:', s.steps_left, 'goal distance:', s.goal_dist)\\n\"}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+      {
+        "id": "repair_d81a72b2a881b38d_03",
+        "type": "function",
+        "function": {
+          "name": "finish",
+          "arguments": "{\"status\":\"success\",\"summary\":\"Submitted a complete observation-driven NeedlePick replacement. It reduces approach travel and slow descent, retains conservative held-object motion, verifies acquisition, and performs live goal correction with a bounded retry inside the original 50-step horizon. Offline execution was not available; native success remains authoritative.\"}"
+        }
+      }
+    ]
+  }
+]

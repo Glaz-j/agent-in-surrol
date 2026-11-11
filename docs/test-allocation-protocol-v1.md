@@ -44,3 +44,21 @@ Entry points: `scripts/test_allocation.py`, `scripts/replay_test_allocation.py`.
 The replay requires complete independent generation/screen audits and checks
 their manifests, candidate identities and raw result hashes. Tests cover unique
 queries, budgets, no reward for early failure, and invariance to unqueried data.
+
+## Completed replay
+
+The complete audited matrix supports 219 replay records: three tasks times
+(four uniform caps, four halving caps, 64 random schedules and one single-program
+reference). Every selected program and every unselected reference succeeds on
+all three seed-3 probe conditions. Thus this probe does not distinguish the
+methods' success reliability.
+
+Uniform selection chooses the same program at caps 8/16/32/64 for each task.
+Halving selects those same programs with actual query counts 8/16/22/36. Since
+eight uniform queries already yield the same choice and probe behavior, the
+larger-budget halving query reduction is not evidence of an advantage over the
+small uniform baseline. Selected probe step totals are 72 for NeedlePick, 111
+for PegTransfer and 92 for BiPegTransfer; random selection can be slightly worse
+on the latter two. These scheduler repetitions share the same candidate and
+scene data. The replay does not establish independent generalization, actual
+wall-time savings, or a reason to add adaptive allocation to the final algorithm.
