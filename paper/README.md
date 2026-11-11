@@ -8,6 +8,14 @@ Revision 3 expands the related-work discussion to 23 cited references, adding Py
 
 The completed development screens now have [prepared manuscript components](campaign/README.md): exact methods, four generated tables, three scientific figures and source hashes. They retain all program sources, simple controls, rejected helpers and negative results. The 1,584-case independent matrix is running; these components will be integrated with its audited results before the next complete PDF revision.
 
+The final-result entry points are `scripts/render_confirmation_report.py` and
+`paper/prepare_confirmation.py`. Both require a complete audited comparison and
+reconstruct it before rendering. They currently reject the incomplete matrix;
+no provisional independent numbers are baked into the published paper. A
+[documented provider outage](../docs/confirmation-provider-outage-20261112.md)
+left two original attempts unresolved while unchanged offline and online work
+continued.
+
 **[Read the paper (PDF)](main.pdf)** · [LaTeX source](main.tex) · [References](references.bib) · [Evidence and generated numbers](evidence.json)
 
 The paper connects three completed results:

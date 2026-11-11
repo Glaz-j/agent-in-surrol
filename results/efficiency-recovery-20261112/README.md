@@ -4,8 +4,13 @@
 240-case cross-source gate and 90-case autonomous-helper comparison are audited;
 the 1,584-case independent confirmation was frozen and published before launch.
 Its [second checkpoint](confirmation-main-checkpoint02-audit.json) validates 191
-episodes with no audit errors; the remaining cases are still running. This is
-not a final method ranking. [Read-only failure descriptions](confirmation-main-checkpoint02-failures.json)
+episodes with no audit errors. Subsequently, the original dispatcher stopped at
+310 terminal attempts after two upstream provider errors; [checkpoint 03](confirmation-main-checkpoint03-audit.json)
+retains 308 validated episodes and both unresolved faults. Separate published
+offline and online continuations have resumed unopened cases; live inference is
+working again. See the [outage and continuation record](../../docs/confirmation-provider-outage-20261112.md).
+The remaining matrix is running, and this is not a final method ranking.
+[Read-only failure descriptions](confirmation-main-checkpoint02-failures.json)
 preserve the four failures present in that checkpoint, without changing the
 frozen algorithm.
 

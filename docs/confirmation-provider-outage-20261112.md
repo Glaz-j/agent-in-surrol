@@ -53,3 +53,10 @@ original combined dispatcher cannot concurrently claim the same matrix. This
 restores the original maximum of two offline and two online workers. The two
 original faults remain unresolved for statistical reporting; a complete final
 analysis is not yet permitted.
+
+The first resumed native request sequence (`NeedlePick_r0_s1008_clean_online`)
+completed normally with four model calls; the resumed periodic-control episode
+also completed with two calls. This verifies live inference after the outage,
+not merely availability of the model catalog. Both continuation processes are
+running. The two retained provider-fault attempts still require an explicit
+statistical disposition and, if used, a separately labeled supplemental follow-up.
