@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "PegTransfer",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "9ae4a21fb35ec49c87b4b4c4b7f2b67ccc42697057308f5fd48eedfa00213f37",
+  "cells": [
+    {
+      "title": "Bounded carry-alignment recovery",
+      "code": "def recover(ctx):\n    s = robo.state()\n    if robo.done or s.success or s.terminated or s.truncated:\n        return\n    budget = min(6, s.steps_left - 2, int(ctx.get('max_extra_steps', 0)))\n    if budget <= 0 or robo.task != 'PegTransfer' or not s.holding:\n        return\n    event = ctx.get('event', {})\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if event.get('name') != 'move_to' or outcome.get('reached', True):\n        return\n    if args.get('arm', 0) != 0 or args.get('gripper', 1) >= 0:\n        return\n    previous_target = args.get('xyz')\n    if previous_target is None or s.place_point is None:\n        return\n    u = 0.01 * s.world_scale\n    if abs(previous_target[2] - s.tip_pos[2]) > 0.2 * u:\n        return\n    intended_error = sum([(previous_target[i] - s.place_point[i]) ** 2 for i in range(2)]) ** 0.5\n    if intended_error > 0.5 * u:\n        return\n    # Align the tracked block base, not merely the tool, over the peg.\n    delta = [s.desired_goal[i] - s.achieved_goal[i] for i in range(2)]\n    distance = sum([v * v for v in delta]) ** 0.5\n    tolerance = 0.1 * u\n    if distance <= tolerance or distance > budget * u:\n        return\n    target = [s.tip_pos[0] + delta[0], s.tip_pos[1] + delta[1], s.tip_pos[2]]\n    allowance = min(budget, max(1, int(distance / u) + 1))\n    # One bounded continuation only; the archived suffix owns release/settling.\n    robo.move_to(target, gripper=-1.0, arm=0, tol=tolerance,\n                 step_clip=u, max_steps=allowance)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "One local recovery function completes a short interrupted PegTransfer carry using live geometry, keeps the holding jaws closed, and leaves release to the archived suffix within the extra-step allowance."
+  },
+  "candidate_sha256": "6fb6dd996ff519d905039c682af14c1a3db7d0a08ab9b24f55df94e4921d548c"
+}

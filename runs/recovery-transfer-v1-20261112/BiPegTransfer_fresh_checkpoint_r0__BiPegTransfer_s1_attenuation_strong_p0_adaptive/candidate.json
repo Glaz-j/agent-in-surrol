@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "BiPegTransfer",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "59732c5b0bf043b530bde9a2b826d9ee9777fa4b43e63b2101cc99a17d78d2c2",
+  "cells": [
+    {
+      "title": "Bounded recovery of the unfinished grasp descent",
+      "code": "def recover(ctx):\n    s = robo.state(arm=1)\n    if robo.done or s.success or s.terminated or s.truncated:\n        return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0 or s.n_arms != 2 or s.holding:\n        return\n    event = ctx.get('event', {})\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if event.get('name') != 'move_to' or args.get('arm') != 1:\n        return\n    if args.get('gripper', -1.0) <= 0 or outcome.get('reached', True):\n        return\n    other = robo.state(arm=0)\n    if other.holding:\n        return\n    g = s.grasp_point\n    target = args.get('xyz')\n    if g is None or target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    # Only continue this local vertical approach if its archived target\n    # still agrees with the object; do not chase a displaced block.\n    target_error = sum([(target[i] - g[i]) ** 2 for i in range(3)]) ** 0.5\n    lateral = ((s.tip_pos[0] - g[0]) ** 2 + (s.tip_pos[1] - g[1]) ** 2) ** 0.5\n    height = s.tip_pos[2] - g[2]\n    if target_error > 0.1 * u or lateral > 0.15 * u:\n        return\n    if height <= 0.02 * u or height > 1.5 * u:\n        return\n    # The interrupted move already aligned the jaws. Keep that orientation,\n    # finish the descent, and leave closing and lifting to the suffix.\n    robo.move_to(list(g), gripper=1.0, arm=1,\n                 tol=0.02 * u, step_clip=0.5 * u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Submitted a single bounded recovery helper that continues the interrupted arm-1 approach using live grasp geometry, preserves terminal states and existing grasps, and reserves at least two episode steps for the archived suffix."
+  },
+  "candidate_sha256": "bc0d5f4582e0c41feb40878da42c46424caa248f3355ba4d4781e3cf2947c511"
+}

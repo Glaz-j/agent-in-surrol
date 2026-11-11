@@ -47,7 +47,7 @@ the helper structure checker additionally rejects top-level execution, decorator
 default-argument calls and alternate signatures. All checks are operational
 guards, not a formal safety proof.
 
-Deployment will execute each helper inside the native ArmToolkit sandbox after
+Deployment executes each helper inside the native ArmToolkit sandbox after
 prefix validation, with an environment-step guard of at most six extra steps
 and at least two steps reserved for the suffix. The step guard is tested to
 prevent an extra environment action and to restore the original backend method
@@ -65,3 +65,30 @@ The recovery requests are immutable and use the existing exact Astra route,
 high reasoning, 8192 output-token cap and one-attempt provider contract. All
 raw requests/responses and failed attempts are retained. Structure-valid helpers
 are not evidence of successful recovery until executed and audited.
+
+## Completed checkpoint results
+
+All twelve generation slots produced structure-valid helpers. Their measured
+construction cost is 150,189 input plus 13,781 output tokens (163,970 total;
+38,144 cached input tokens are included in input). Both task-indexed library
+replicates and the checkpoint-conditioned control were evaluated on all six
+failed development scenes, with eighteen independently audited executions.
+
+| Method | Valid successes / six checkpoints | Needle | Peg | BiPeg |
+|---|---:|---:|---:|---:|
+| Library replicate 0 | 4/6 | 1/1 | 3/3 | 0/2 |
+| Library replicate 1 | 1/6 | 1/1 | 0/3 | 0/2 |
+| Checkpoint-conditioned helpers | 4/6 | 1/1 | 3/3 | 0/2 |
+
+No helper exceeded its action cap or raised an execution error. Recovering four
+of six equals the simple four-step continuation and faster two-step continuation
+diagnostics; no advantage over those controls has been established. The second
+library generation also demonstrates synthesis variability. Do not select the
+best library per scene or pool replicates as independent environments.
+
+These checkpoints were chosen retrospectively from failed traces, so these
+numbers measure conditional repair ability, not an autonomous monitor's task
+success. All prefix replay, helper and suffix actions count. The fixed archived
+suffix does not recompute targets after a changed state. Remaining requirements
+are live detection/arbitration, compatibility with the actual continuing program,
+and independently chosen test scenes.

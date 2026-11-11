@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "NeedlePick",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "3d7b0b6e16d8433f9577f775c75d9cfb8c35b0aa7559b3991444e782673d03ff",
+  "cells": [
+    {
+      "title": "Bounded recovery of the unfinished grasp approach",
+      "code": "def recover(ctx):\n    s = robo.state()\n    if robo.done or s.success or s.terminated or s.truncated or s.holding:\n        return\n    budget = min(6, int(ctx.get('max_extra_steps', 0)), s.steps_left - 2)\n    if budget <= 0 or s.n_arms != 1 or s.grasp_point is None:\n        return\n    event = ctx.get('event', {})\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if event.get('name') != 'move_to' or outcome.get('reached', True):\n        return\n    if args.get('arm', 0) != 0 or args.get('gripper', -1) <= 0:\n        return\n    target = args.get('xyz')\n    if target is None or len(target) != 3:\n        return\n    u = 0.01 * s.world_scale\n    g = s.grasp_point\n    # Do not chase a displaced needle: the archived lift target is fixed.\n    drift = sum([(g[i] - target[i]) ** 2 for i in range(3)]) ** 0.5\n    lateral = sum([(s.tip_pos[i] - g[i]) ** 2 for i in range(2)]) ** 0.5\n    gap = s.tip_pos[2] - g[2]\n    if drift > 0.1 * u or lateral > 0.2 * u:\n        return\n    if gap <= 0.02 * u or gap > 1.5 * u:\n        return\n    # The gripper is already open; stop exactly at the public grasp height.\n    # This single primitive accounts for the entire extra-step allowance.\n    robo.move_to(list(g), gripper=1.0, arm=0,\n                 target_yaw=s.object_yaw, tol=0.02 * u,\n                 step_clip=0.5 * u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Provides one bounded local descent helper, using at most six extra steps while reserving two steps and leaving the archived grasp-and-lift suffix unchanged. No backend success is claimed."
+  },
+  "candidate_sha256": "2d033255bdc757023ec8e62b71c353d31021491d5f8fdc6f52f41250a928dcde"
+}

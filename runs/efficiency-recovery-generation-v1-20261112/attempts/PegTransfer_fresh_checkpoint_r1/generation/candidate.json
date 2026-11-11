@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "PegTransfer",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "9ae4a21fb35ec49c87b4b4c4b7f2b67ccc42697057308f5fd48eedfa00213f37",
+  "cells": [
+    {
+      "title": "Bounded completion of unfinished held transport",
+      "code": "def recover(ctx):\n    s = robo.state()\n    if robo.done or s.success or s.terminated or s.truncated:\n        return\n    budget = min(6, s.steps_left - 2, int(ctx.get('max_extra_steps', 0)))\n    if budget <= 0 or s.n_arms != 1 or not s.holding:\n        return\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    progress = event.get('outcome', {})\n    if progress.get('reached', True):\n        return\n    if args.get('arm', 0) != 0 or args.get('gripper', 1.0) >= 0:\n        return\n    target = args.get('xyz')\n    if target is None or len(target) != 3 or s.place_point is None:\n        return\n    u = 0.01 * s.world_scale\n    # Only repair the nearly completed, level transport above the peg.\n    lateral_error = sum([(target[i] - s.place_point[i]) ** 2 for i in range(2)]) ** 0.5\n    if lateral_error > 0.5 * u or abs(target[2] - s.tip_pos[2]) > 0.25 * u:\n        return\n    if target[2] <= s.place_point[2]:\n        return\n    remaining = sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]) ** 0.5\n    tolerance = 0.05 * u\n    if remaining <= tolerance or remaining > budget * u:\n        return\n    # The short residual traverse uses the legal speed cap to leave time\n    # for the archived release and settling; the jaws stay closed throughout.\n    robo.move_to(list(target), gripper=-1.0, arm=0,\n                 tol=tolerance, step_clip=u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Provides one non-invoked recovery function that conditionally completes the short held transport within the extra-step allowance, reserving at least two steps for the unchanged release suffix."
+  },
+  "candidate_sha256": "58aff5be098f2174552d4ac5fb45b4441f066e855b200501479fd665fa21f906"
+}

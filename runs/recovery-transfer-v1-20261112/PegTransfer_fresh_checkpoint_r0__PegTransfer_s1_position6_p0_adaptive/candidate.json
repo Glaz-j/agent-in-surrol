@@ -1,0 +1,17 @@
+{
+  "schema": "pyrua-surrol-repair-policy-v1",
+  "task": "PegTransfer",
+  "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+  "parent_policy_sha256": "9ae4a21fb35ec49c87b4b4c4b7f2b67ccc42697057308f5fd48eedfa00213f37",
+  "cells": [
+    {
+      "title": "Bounded completion of the interrupted transport",
+      "code": "def recover(ctx):\n    s = robo.state()\n    if robo.done or s.success or s.terminated or s.truncated:\n        return\n    budget = min(6, s.steps_left - 2, int(ctx.get('max_extra_steps', 0)))\n    if budget <= 0 or not s.holding or s.n_arms != 1:\n        return\n    event = ctx.get('event', {})\n    if event.get('name') != 'move_to':\n        return\n    args = event.get('arguments', {})\n    outcome = event.get('outcome', {})\n    if outcome.get('reached', False):\n        return\n    if args.get('arm', 0) != 0 or args.get('gripper', 1.0) >= 0:\n        return\n    target = args.get('xyz')\n    if target is None or len(target) != 3 or s.place_point is None:\n        return\n    u = 0.01 * s.world_scale\n    # Only resume a high, nearly horizontal delivery to the release column.\n    if abs(target[2] - s.tip_pos[2]) > 0.2 * u:\n        return\n    if target[2] <= s.place_point[2] + u:\n        return\n    lateral_error = sum([(target[i] - s.place_point[i]) ** 2 for i in range(2)]) ** 0.5\n    if lateral_error > 0.5 * u:\n        return\n    distance = sum([(target[i] - s.tip_pos[i]) ** 2 for i in range(3)]) ** 0.5\n    if distance <= 0.02 * u:\n        return\n    # Keep the archived destination and grip; leave release to the suffix.\n    robo.move_to(list(target), gripper=-1.0, arm=0,\n                 step_clip=0.8 * u, max_steps=budget)\n"
+    }
+  ],
+  "finish": {
+    "status": "success",
+    "summary": "Defines a single bounded recovery helper that resumes an unfinished held-block transport toward its archived release position, preserves the closed grip, and reserves at least two simulator steps for the suffix."
+  },
+  "candidate_sha256": "0a23bb6c76b214e094f355c4e42aae91eb3dbf6ebf45a0acb47f726c07057413"
+}

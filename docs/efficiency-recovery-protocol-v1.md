@@ -13,11 +13,11 @@ with measured evidence. A successful pilot does not complete this objective.
 | 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | first screen running |
 | 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | 72/72 offline screen and 12/12 online pilot audited |
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | first heuristic pilot audited; full scheduler/budget curves pending |
-| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12-slot helper generation started; structure/step-cap gates implemented; deployment pending |
-| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 9/9 parity gate and short/adaptive screen audited; full comparison pending |
+| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | 12 generated helpers and 18 checkpoint executions audited; library replicates 4/6 and 1/6, conditioned helpers 4/6; autonomous integration pending |
+| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 9/9 parity gate and short/adaptive screen audited; matched 36-episode long-block extension running |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | 84/84 executions audited; contrast has no incremental benefit in this pilot |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
-| 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations audited; joint pending |
+| 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations audited; lineage-preserving joint executor implemented, parity gate running |
 | 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | query-only replay implementation frozen before candidate evaluation; results pending |
 | 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | 4 smoke + 24 stress executions audited; verified fresh-prefix diagnostics, no snapshot speedup claim |
 
@@ -36,6 +36,13 @@ parity gates, heuristics and incomplete periodic-scheduling comparison.
 The [stress/factorial protocol](stress-factorial-protocol-v1.md) freezes stronger
 conditions and the first speed-plus-recovery combination, retaining all expert
 and policy failures. It does not upgrade development cases to confirmation data.
+
+The completed 96-episode factorial extends 24 paired baseline scenes: P0 17/24,
+flag retries 19/24, progress retries 21/24, speed 22/24, speed plus progress 22/24.
+On 17 common successes, speed and fusion both use 554 steps versus P0's 631
+(12.20% fewer), with summed tip path 0.62% longer. Fusion adds four interventions
+without an additional success. This direct combination has no demonstrated
+incremental benefit; it is not the selected final algorithm.
 
 ## Calibration before mechanism selection
 
