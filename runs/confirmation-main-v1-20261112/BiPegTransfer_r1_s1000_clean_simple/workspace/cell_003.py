@@ -1,0 +1,1 @@
+print(robo.move_to_both(hover0, 1, hover1, 1, target_angle0=a0, target_angle1=a1, step_clip=min(0.01 * robo.world_scale, 0.05 * 1.3), max_steps=9))

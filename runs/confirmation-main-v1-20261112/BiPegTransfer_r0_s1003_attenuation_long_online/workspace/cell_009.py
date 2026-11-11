@@ -1,0 +1,1 @@
+p=robo.state(0).place_point; print(robo.move_to([p[0],p[1],3.69291],-1,arm=0,step_clip=.04,max_steps=6)); print(robo.state(0))

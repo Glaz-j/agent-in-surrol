@@ -1,0 +1,1 @@
+a=robo.state(0); b=robo.state(1); print(robo.move_to_both(a.tip_pos,-1,[b.tip_pos[0],b.tip_pos[1],3.725],1,step_clip=.05,max_steps=1)); print(robo.state(0))

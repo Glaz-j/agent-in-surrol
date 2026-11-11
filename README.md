@@ -48,6 +48,9 @@ Regenerate figures and numerical tables from the audited reports with `python pa
 | Matched-interface protocol and evaluator | [Protocol](docs/paired-mechanism-protocol-20261107.md), [code](repro/paired/README.md) |
 | Frozen-policy execution | [Code and commands](repro/offline/README.md) |
 | Repair protocol and evaluator | [Frozen v3 protocol](docs/repair-development-protocol-v3.md), [code](repro/repair/README.md) |
+| Ten-mechanism efficiency/recovery campaign | [Progress and evidence](docs/efficiency-recovery-progress-20261112.md), [development manuscript components](paper/campaign/README.md) |
+| Frozen independent confirmation | [Protocol](docs/independent-confirmation-protocol-v1.md), [analysis and manuscript commands](paper/confirmation/README.md) |
+| Campaign resource accounting | [Scope and current inventory](docs/campaign-cost-accounting-v1.md) |
 | Remaining BiPegTransfer seed-4 failure | [Physics diagnostic](docs/bipeg-seed4-physics-diagnostic-20261107.md) |
 | Complete earlier project notes and setup commands | [Historical README](HISTORY.md) |
 

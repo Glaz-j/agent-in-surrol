@@ -1,0 +1,1 @@
+print(robo.move_to(g1.tolist(),1,arm=1,target_yaw=s1.object_yaw,step_clip=.025,max_steps=4)); print(robo.set_gripper(True,arm=1,steps=3)); print(robo.state(1))

@@ -1,0 +1,1 @@
+print(robo.set_gripper(True, steps=4))

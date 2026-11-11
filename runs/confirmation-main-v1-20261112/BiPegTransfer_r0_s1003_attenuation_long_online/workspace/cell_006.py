@@ -1,0 +1,1 @@
+print(robo.move_to(hand1.tolist(),-1,arm=1,step_clip=.04,max_steps=6)); print(robo.state(0)); print(robo.state(1))

@@ -1,0 +1,1 @@
+print('Live handoff geometry', robo.state(0), robo.state(1))

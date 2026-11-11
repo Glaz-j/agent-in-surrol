@@ -1,0 +1,5 @@
+print(left)
+print(right)
+jaws(True, 1, 3)
+move_one([original_grasp[0], original_grasp[1], carry_height], -1, 1, 0.8 * u, 6)
+print('Donor lift:', robo.state(1))
