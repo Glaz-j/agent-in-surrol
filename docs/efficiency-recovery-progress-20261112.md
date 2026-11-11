@@ -114,3 +114,9 @@ GauzeRetrieve 源程序 0、种子 1000 的提速组合出现 `lift_without_obje
 已从检查点 07 生成[三场景轨迹图](../paper/confirmation/cases/execution_traces.png)及[逐项证据](../paper/confirmation/cases/evidence.json)。场景是事后选择的解释性例子：源程序 0、种子 1000 的 GauzeRetrieve 正常条件、PegTransfer 长时衰减、BiPegTransfer 强衰减。每个场景保留全部五个离线对照；生成器检查初态一致、结果和轨迹哈希，并要求图中动作区间完整覆盖实际步数，拒绝空隙或重复计数。三项针对性检查通过，无新增仿真或模型调用。
 
 图中同时保留了相反方向的观察：GauzeRetrieve 原程序成功，提速组合未完成且告警后没有局部续执行；PegTransfer 提速单独已成功，组合并未进一步缩短该例步数；BiPegTransfer 的恢复单独与组合都完成，组合及简单标志法同为 37 步。配套[论文案例文字](../paper/confirmation/case_studies.tex)据此解释动作成本、恢复适用范围与任务完成的区别，不把三个选例当作总体效应或失败类型分布。全部矩阵结束后将用最终审计重新绑定这些固定示例。
+
+## 第八个运行检查点
+
+[检查点 08](../results/efficiency-recovery-20261112/confirmation-main-checkpoint08-audit.json)已审计 1,205/1,584 个计划尝试：1,203 个无服务故障结果，以及此前两例已分类服务中断，审计错误为零。[失败描述](../results/efficiency-recovery-20261112/confirmation-main-checkpoint08-failures.json)保留全部 78 个后端未完成案例。该快照覆盖源程序 0 的全部 924 个槽位及源程序 1 的 281 个槽位；源程序 2 尚未纳入此快照。各组覆盖仍不齐，最终比较等待完整矩阵。
+
+三场景轨迹附录已在两页内部 ICLR 样本中编译、渲染并逐页检查，动作区间、干预符号、结果列和图注均清晰可读。说明文字进一步区分选例的执行过程与完整配对分析的总体比较。正式 PDF 仍保持此前归档阶段，完整结果生成后再统一整合。
