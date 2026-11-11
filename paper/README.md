@@ -6,6 +6,8 @@ Project preprint, November 12, 2026. Written in the official ICLR 2027 LaTeX for
 
 Revision 3 expands the related-work discussion to 23 cited references, adding PyRUA-REAL, event-triggered VLA inference and verified code-performance optimization. The reported experimental results remain those of the completed first phase. The reopened [efficiency and recovery campaign](../docs/efficiency-recovery-protocol-v1.md) is still being evaluated; its independent-confirmation results have not yet been added to this manuscript. [Literature verification notes](literature-notes.md) link the added references to primary sources.
 
+The completed development screens now have [prepared manuscript components](campaign/README.md): exact methods, four generated tables, three scientific figures and source hashes. They retain all program sources, simple controls, rejected helpers and negative results. The 1,584-case independent matrix is running; these components will be integrated with its audited results before the next complete PDF revision.
+
 **[Read the paper (PDF)](main.pdf)** · [LaTeX source](main.tex) · [References](references.bib) · [Evidence and generated numbers](evidence.json)
 
 The paper connects three completed results:

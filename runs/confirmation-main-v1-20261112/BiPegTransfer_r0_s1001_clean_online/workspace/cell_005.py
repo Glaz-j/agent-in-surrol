@@ -1,0 +1,6 @@
+handoff=np.array(robo.state(0).grasp_point)
+print('correct hover',robo.move_to([handoff[0],handoff[1],3.725],1,arm=0,step_clip=.05,max_steps=3))
+print('receive descend',robo.move_to(handoff,1,arm=0,step_clip=.015,max_steps=4))
+print('receive close',robo.set_gripper(True,arm=0,steps=3))
+print('giver release',robo.set_gripper(False,arm=1,steps=2))
+print(robo.state(0)); print(robo.state(1))

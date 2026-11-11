@@ -1,0 +1,81 @@
+% Manuscript component. Include from paper/main.tex after independent results are complete.
+\section{Separating execution, recovery, and inference}
+\label{sec:budgeted-execution}
+
+A reusable robot program spends resources at three different levels: physical
+actions move the robot, state queries support local decisions, and model calls
+revise the program. We study these levels separately. Let $P$ be the retained
+program, $x_t$ the public robot state, $b_t$ its remaining physical horizon, and
+$q_t$ the remaining model-call budget. At a checkpoint, the runtime chooses
+between executing the next block, continuing an unfinished target locally, and
+requesting a replacement for the unexecuted program. The design question is
+which intervention improves completion enough to justify its cost. Our screened
+controller implements explicit rules for these choices; the experiments compare
+them with simpler controls rather than assuming that richer supervision helps.
+
+\paragraph{Preserving the source program.}
+Each source comprises the complete assistant response sequence from one native
+episode, including non-code responses and finish calls. Python executes in the
+native persistent namespace and retains its live state queries, variables, and
+conditional branches. The three source cohorts were generated at original seeds
+0, 1, and 2. They therefore differ in their original scenes and conversations;
+they are three program sources, not identical-prompt generation replicates.
+Parity gates replay all thirty task--source combinations at their own source
+scene and match initial fingerprints, primitive-call ledgers, physical steps,
+and backend outcomes.
+
+\paragraph{Motion parameterization.}
+An AST transformation modifies direct single-arm and bimanual PSM motion calls,
+replacing the displacement clip $v$ by $\min(1.30v,0.01)$ in metres.
+When no clip is specified, the native
+0.004\,m default supplies $v$. This changes neither the requested target nor the
+physical horizon. Function aliases and indirect calls are outside this
+transformation. The four ECM tasks keep their complete native program and
+controller configuration, including ActiveTrack's 500-step survival horizon.
+
+\paragraph{Checkpoints and progress.}
+Guarded segmentation exposes observations around contact operations and between
+at most two direct motion statements; compound Python statements remain atomic.
+The progress monitor distinguishes unfinished motion from an immediately useful
+intervention. For an open-gripper single-arm approach, it can defer intervention
+when at least 25\% of the target distance has been traversed and the tip remains
+more than 3\,mm above the public grasp point. It separately checks whether a
+closed lift has moved the object. A recognizable, unconditional next gripper
+closure requires completion of the preceding open-gripper approach. This last
+check recognizes a restricted Python pattern; it is neither a general program
+proof nor a guarantee of a successful grasp. The simple-flag control omits these
+progress and successor checks while sharing the same checkpoints and budgets.
+
+\paragraph{Bounded continuation.}
+When the last single-arm motion has an unfinished target, the local mechanism
+estimates the necessary continuation steps as $\lceil d/v\rceil$, where $d$ is
+the returned residual distance. It intervenes only when that estimate fits both
+the five-step continuation cap and $b_t-2$, reserving two physical steps for the
+remaining program. At most two continuations are permitted. The helper preserves
+the target, gripper setting, and orientation parameters, after which the original
+program resumes. It does not invent a regrasp or solve a new handoff geometry.
+Native arrival stopping and the backend success predicate remain authoritative.
+
+\paragraph{Model-based controls.}
+The periodic, flag-triggered, and local-first schedules use the same program
+management tool. The model either continues execution or supplies the entire
+remaining program. Periodic calls follow every two additional
+cached state-changing primitives; event-driven calls follow the corresponding
+alarm. Local-first attempts a feasible bounded continuation before asking the
+model. Replacements must satisfy the disclosed static candidate contract, and
+an invalid proposal consumes its request without a free replacement sample.
+The independent online reference instead uses native tools and unchanged native
+request bodies, with no cached-program or controller-observation messages. The
+earlier development online condition includes those runtime observations and is
+reported separately.
+
+\paragraph{Experimental separation.}
+Development screens select mechanisms. A subsequently published freeze fixes the
+algorithm, source programs, scenarios, controls, and analysis before opening the
+independent scenes. Five factorial arms separate original execution, motion
+parameterization, recovery, their combination, and motion parameterization with
+simple-flag recovery. All share the task's physical horizon. Model-call caps are
+explicit and actual use is measured: a higher permitted budget is not evidence
+that more inference occurred. Model usage, state queries, motion steps, and path
+length are reported independently. All-attempt costs retain failures; physical
+efficiency is additionally compared on explicitly paired successful cases.

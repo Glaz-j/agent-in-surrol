@@ -1,0 +1,5 @@
+s = robo.state()
+print(s)
+g = np.array(s.desired_goal)
+hover = g + np.array([0, 0, 0.08])
+print(robo.move_to(hover.tolist(), gripper=1.0, step_clip=0.05, max_steps=15))

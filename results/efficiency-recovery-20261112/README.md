@@ -1,5 +1,19 @@
 # Efficiency and recovery: development evidence
 
+**Current status:** all ten first-round mechanism screens are complete. The
+240-case cross-source gate and 90-case autonomous-helper comparison are audited;
+the 1,584-case independent confirmation was frozen and published before launch.
+Its [second checkpoint](confirmation-main-checkpoint02-audit.json) validates 191
+episodes with no audit errors; the remaining cases are still running. This is
+not a final method ranking. [Read-only failure descriptions](confirmation-main-checkpoint02-failures.json)
+preserve the four failures present in that checkpoint, without changing the
+frozen algorithm.
+
+See the [current research summary](../../docs/efficiency-recovery-progress-20261112.md)
+and [generated manuscript components](../../paper/campaign/README.md). The notes
+below preserve the chronological development record; their earlier “running”
+and “not selected” statements describe those earlier snapshots.
+
 The first common evaluation bank is complete: **72/72 audited executions**,
 36 paired scenes, zero model calls during calibration. These results characterize
 the fixed original program and native expert; they are not a new-method result.

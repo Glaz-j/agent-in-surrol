@@ -56,3 +56,11 @@ python scripts/compare_confirmation.py runs/confirmation-main-v1-20261112 --audi
 ```
 
 分析器拒绝把不完整矩阵当作最终比较。第一阶段论文保持原样，待完整确认结果后再更新结论和图表。
+
+## 第二个独立运行检查点
+
+[检查点 02](../results/efficiency-recovery-20261112/confirmation-main-checkpoint02-audit.json)已审计 191 次执行，记录错误为零，矩阵尚未完成。其中四次失败保留在[只读证据描述](../results/efficiency-recovery-20261112/confirmation-main-checkpoint02-failures.json)中。各方法已完成场景数不相同，不据此作最终排名。
+
+GauzeRetrieve 源程序 0、种子 1000 的提速组合出现 `lift_without_object` 告警，但未执行局部恢复；运动目标已到达、物体未被带动，剩余物理预算仍有 20 步。当前局部助手只支持继续未到达的单臂目标，检测到异常不等于拥有适用的恢复动作。这是已观察到的机制边界，不用于修改正在确认的算法或剔除该场景。
+
+已完成的筛选结果现有[论文方法与结果组件](../paper/campaign/README.md)，包括四份自动生成表格、三张图及十四份源报告哈希。生成器重建主要配对比较，不访问正在运行的独立结果；当前 PDF 尚未加入这些组件。

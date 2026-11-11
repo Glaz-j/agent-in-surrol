@@ -1,0 +1,4 @@
+print(robo.set_gripper(False,arm=0,steps=1))
+a=np.array(robo.state(0).tip_pos); a[0]-=.10
+print(robo.move_to(a.tolist(),1,arm=0,step_clip=.5*u,max_steps=5))
+print(robo.state(0)); print(robo.state(1))
