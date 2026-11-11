@@ -1,0 +1,37 @@
+# Independent-confirmation manuscript components
+
+These are presentation components for the frozen 1,584-attempt matrix. The
+matrix is still running; no complete independent result or final generated
+tables have been published in this directory. `paper/main.pdf` remains the
+previous completed phase.
+
+- `design.tex` describes the frozen coverage, disturbances, controls, statistical
+  estimands, service-fault disposition and accounting.
+- `results.tex` places the complete success and scheduling tables and paired
+  effect figure. Interpretive conclusions must be written from the final audit.
+- `appendix.tex` presents all 24 predeclared contrasts, 24 conditional PSM motion
+  comparisons, all 39 source/setting/task rows, native service bounds and unique
+  resource totals.
+
+Only after the matrix is terminal and all evidence checks pass, from the
+repository root:
+
+```bash
+python scripts/report_confirmation_suite.py runs/confirmation-main-v1-20261112 --disposition results/efficiency-recovery-20261112/confirmation-infrastructure-disposition-v1.json --out results/efficiency-recovery-20261112/confirmation-main-final-audit.json
+python scripts/compare_confirmation.py runs/confirmation-main-v1-20261112 --audit results/efficiency-recovery-20261112/confirmation-main-final-audit.json --out results/efficiency-recovery-20261112/confirmation-main-paired-final.json
+python scripts/render_confirmation_report.py results/efficiency-recovery-20261112/confirmation-main-paired-final.json --out results/efficiency-recovery-20261112/confirmation-main-report.md
+python paper/prepare_confirmation.py results/efficiency-recovery-20261112/confirmation-main-paired-final.json
+```
+
+The analysis rejects partial coverage and unclassified faults. The presentation
+generator reconstructs the comparison before writing numeric macros, tables,
+PNG/SVG figures and their evidence hashes. Provider-censored original attempts
+remain present: complete artifact coverage does not imply a clean service run.
+Known tokens inside interrupted episodes are included; unknown usage is neither
+zero nor a basis for a claimed exact amortization threshold.
+
+After including these components and the development components in the main
+manuscript, run `python paper/build.py` and visually inspect the newly rendered
+pages. A separately labeled synthetic fixture has exercised the tables and
+figures and exposed a float-only appendix heading, which was corrected. Fixture
+numbers, images and PDF are internal QA material and are not paper results.

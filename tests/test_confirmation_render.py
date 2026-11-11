@@ -56,6 +56,12 @@ class ConfirmationRender(unittest.TestCase):
             self.assertEqual(len((out/"success_rows.tex").read_text().splitlines()),6)
             self.assertEqual(len((out/"contrast_rows.tex").read_text().splitlines()),24)
             self.assertEqual(len((out/"task_rows.tex").read_text().splitlines()),39)
+            self.assertEqual(len((out/"motion_rows.tex").read_text().splitlines()),24)
+            self.assertEqual(len((out/"native_rows.tex").read_text().splitlines()),6)
+            self.assertEqual(len((out/"scheduling_rows.tex").read_text().splitlines()),5)
+            for source in (0,1,2):
+                self.assertEqual(len((out/f"task_rows_s{source}.tex").read_text().splitlines()),13)
+            self.assertIn("13,600",(out/"cost_rows.tex").read_text())
             self.assertIn("ConfirmNativeTokens}{10,000}",(out/"numbers.tex").read_text())
 
 

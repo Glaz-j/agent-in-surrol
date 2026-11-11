@@ -8,7 +8,7 @@ HERE=Path(__file__).resolve().parent
 ROOT=HERE.parent
 sys.path.insert(0,str(ROOT))
 from scripts.render_confirmation_report import LABELS, read, sha, validate
-from scripts.compare_confirmation import ARMS, compare
+from scripts.compare_confirmation import ARMS, COST_FIELDS, ECM, compare, pair_effect, scene
 from paper.prepare_campaign import equivalent
 
 
@@ -37,6 +37,49 @@ def tables(report,out):
             source,setting,_,task=key.split("/")
             tasks.append(f"{source[-1]}/{setting} & {task} & "+" & ".join(f"{g['arms'][a]['successes']}/{g['arms'][a]['n']}" for a in ARMS)+r" \\")
     (out/"task_rows.tex").write_text("\n".join(tasks)+"\n",encoding="utf-8")
+    for source in (0,1,2):
+        (out/f"task_rows_s{source}.tex").write_text("\n".join(r for r in tasks if r.startswith(f"{source}/"))+"\n",encoding="utf-8")
+    motion=[]
+    for source in (0,1,2):
+        for setting in ("normal","stress"):
+            scenes={}
+            for r in report["episodes"]:
+                if r["source"]==source and r["analysis_group"]==setting and r["task"] not in ECM and r["policy"] in ARMS:
+                    scenes.setdefault(scene(r),{})[r["policy"]]=r
+            for reference in ("p0","speed","recover","simple"):
+                c=pair_effect(scenes,reference,"fusion")
+                a=c["common_success_costs"][reference]["env_steps"]["reported_sum"]
+                b=c["common_success_costs"]["fusion"]["env_steps"]["reported_sum"]
+                reduction=c["common_success_task_macro_relative_step_reduction"]
+                boot=c["shared_success_steps_task_macro_paired_bootstrap"]
+                ci="--" if boot["estimate"] is None else f"{boot['estimate']:+.2f} [{boot['ci95'][0]:+.2f}, {boot['ci95'][1]:+.2f}]"
+                ratio="--" if reduction is None else f"{100*reduction:.2f}"
+                motion.append(f"{source}/{setting} & {LABELS[reference]} & {c['common_success_n']} & {a}/{b} & {ratio} & {ci}"+r" \\")
+    (out/"motion_rows.tex").write_text("\n".join(motion)+"\n",encoding="utf-8")
+    native=[]
+    for key,g in report["native_reference_comparisons_exploratory"].items():
+        a=g["arms"]["online"]
+        lo,hi=a["completion_sensitivity_count_bounds"]
+        tokens=a["all_attempt_costs"]["total_tokens"]
+        marker=r"$^{\dagger}$" if tokens["unknown_episodes"] else ""
+        native.append(f"{key.replace('source','')} & {a['successes']}/{a['n']} & {a['infrastructure_faults']}/{a['unknown_policy_endpoints']} & "
+                      f"{lo}--{hi} & {a['all_attempt_costs']['model_calls']['reported_sum']} & {tokens['reported_sum']:,}{marker}"+r" \\")
+    (out/"native_rows.tex").write_text("\n".join(native)+"\n",encoding="utf-8")
+    scheduling=[]
+    for arm,a in report["scheduling_comparison_exploratory"]["arms"].items():
+        c=a["all_attempt_costs"]
+        marker=r"$^{\dagger}$" if c["total_tokens"]["unknown_episodes"] else ""
+        replacements=sum(r["plan_replacements"] for r in report["episodes"] if r["source"]==0 and r["condition"]!="clean" and r["policy"]==arm)
+        scheduling.append(f"{LABELS[arm]} & {a['successes']}/{a['n']} & {c['model_calls']['reported_sum']} & {replacements} & "
+                          f"{c['total_tokens']['reported_sum']:,}{marker} & {a['invalid_proposals']} & {a['infrastructure_faults']}"+r" \\")
+    (out/"scheduling_rows.tex").write_text("\n".join(scheduling)+"\n",encoding="utf-8")
+    costs=[]
+    for field in COST_FIELDS:
+        c=report["unique_all_attempt_costs"][field]
+        label=field.replace('_',r'\_')
+        value=f"{c['reported_sum']:,.3f}" if field.endswith('_s') or field=='path_m_total' else f"{c['reported_sum']:,}"
+        costs.append(f"\\texttt{{{label}}} & {value} & {c['unknown_episodes']}"+r" \\")
+    (out/"cost_rows.tex").write_text("\n".join(costs)+"\n",encoding="utf-8")
     group=report["groups"]["source0/normal"]["arms"]
     online=report["native_reference_comparisons_exploratory"]["source0/normal"]["arms"]["online"]
     macros={"ConfirmOriginalSuccess":group["p0"]["successes"],"ConfirmFusionSuccess":group["fusion"]["successes"],
