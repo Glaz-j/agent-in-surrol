@@ -20,6 +20,7 @@ from repro.confirmation.protocol import cases as declared_cases
 from repro.confirmation.transport import CONTRACT_MARKER
 from repro.library_contract_runtime.transport import static_contract
 from scripts.run_confirmation_matrix import terminal_outcome
+from scripts.confirmation_infrastructure import registry, validate_fault, usage_parts
 from repro.offline.bundle import verify as verify_original
 from repro.cohort.bundle import verify as verify_cohort, SCHEMA as COHORT_SCHEMA
 from repro.paired.suite import TASKS
@@ -62,7 +63,7 @@ def validate_ecm_actions(actions,spec,task):
     return total
 
 
-def audit(root):
+def audit(root, disposition=None):
     root = Path(root)
     manifest = read(root / "manifest.json")
     need(manifest["sha256"] == digest({k:v for k,v in manifest.items() if k != "sha256"}), "manifest identity")
@@ -76,6 +77,7 @@ def audit(root):
         need(len(manifest["cases"]) == 30 and {(c["task"],c["source"],c["seed"],c["policy"],c["condition"]) for c in manifest["cases"]} ==
              {(t,s,s,"p0","clean") for t in TASKS for s in (0,1,2)}, "complete native parity selection")
     need(len({c["id"] for c in manifest["cases"]}) == len(manifest["cases"]), "duplicate cases")
+    fault_entries, disposition_evidence = registry(disposition, root, manifest)
     rows, errors, missing, parity = [], [], [], []
     for case in manifest["cases"]:
         folder = root / case["id"]
@@ -84,7 +86,8 @@ def audit(root):
             continue
         try:
             result, process = read(folder / "result.json"), read(folder / "process.json")
-            need(terminal_outcome(case, process, result), "episode process/runtime fault")
+            infrastructure = validate_fault(fault_entries[case["id"]], result, process) if case["id"] in fault_entries else None
+            need(infrastructure is not None or terminal_outcome(case, process, result), "episode process/runtime fault")
             need(result["split"] == manifest["stage"], "episode split")
             need(all(result[k] == case[k] for k in ("task", "seed", "condition", "policy")), "case identity")
             config = configuration(case["task"],case["policy"])
@@ -124,7 +127,7 @@ def audit(root):
             path_length = validate_ecm_actions(actions,spec,case["task"]) if case["task"] in ECM_TASKS else validate_actions(actions,spec,len(states))
             need(math.isclose(path_length/states[0]["world_scale"],result["path_m_total"],abs_tol=1e-12),"path accounting")
             accounting = result["accounting"]
-            need(not accounting["provider_failed"], "provider failed; unknown outcome/cost")
+            need(bool(accounting["provider_failed"]) == bool(infrastructure), "unclassified provider fault")
             model_records = accounting["model_records"]
             active_plan=read(folder / "blocks.json")["responses"]
             revision=0
@@ -136,20 +139,27 @@ def audit(root):
                 need(sha((model / "request.body").read_bytes()) == record["request_sha256"], "provider request hash")
                 need(sha((model / "response.body").read_bytes()) == record["response_sha256"], "provider response hash")
                 request, response = read(model / "request.body"), read(model / "response.body")
-                need(request["model"] == response["model"] == "gpt-6-astra", "provider model")
+                need(request["model"] == "gpt-6-astra", "request model")
                 need(request["max_tokens"] == 8192 and request["reasoning_effort"] == "high", "model settings")
-                usage = response["usage"]
-                tokens = {"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
-                          "total_tokens": usage["total_tokens"],
-                          "cached_input_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
-                          "reasoning_output_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")}
-                need(tokens == record["tokens"], "provider usage record")
                 if case["method"] == "online":
                     need(not any(CONTRACT_MARKER in m.get("content", "") for m in request["messages"] if isinstance(m.get("content"),str)), "native request received replacement constraints")
                     need("# Cached-program execution" not in (folder / "prompt.txt").read_text(encoding="utf-8"), "native prompt modified for caching")
                 else:
                     contracts = [m["content"][len(CONTRACT_MARKER):] for m in request["messages"] if isinstance(m.get("content"),str) and m["content"].startswith(CONTRACT_MARKER)]
                     need(len(contracts) == 1 and json.loads(contracts[0]) == static_contract(), "replacement checker contract missing")
+                if record["status"] == "provider_error":
+                    need(infrastructure is not None and index == len(model_records), "unreviewed or nonterminal provider error")
+                    need(record["http_status"] == infrastructure["http_status"] and record["tokens"] is None, "reviewed response status/usage")
+                    need(isinstance(response.get("error"),dict) and not response.get("choices") and response.get("usage") is None,
+                         "HTTP error body must not contain a model completion or known usage")
+                    continue
+                need(response["model"] == "gpt-6-astra", "response model")
+                usage = response["usage"]
+                tokens = {"input_tokens": usage["prompt_tokens"], "output_tokens": usage["completion_tokens"],
+                          "total_tokens": usage["total_tokens"],
+                          "cached_input_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
+                          "reasoning_output_tokens": (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")}
+                need(tokens == record["tokens"], "provider usage record")
                 if case["method"]!="online":
                     need(request["tools"]==[CONTROL_TOOL],"shared controller interface")
                     if record.get("proposal_valid"):
@@ -166,7 +176,7 @@ def audit(root):
                         need(result["protocol_error"] and index==len(model_records),"invalid proposal stops without retry")
                 need(tokens["input_tokens"] + tokens["output_tokens"] == tokens["total_tokens"], "provider total")
             for field in ("input_tokens", "output_tokens", "total_tokens", "cached_input_tokens", "reasoning_output_tokens"):
-                values = [record["tokens"][field] for record in model_records]
+                values = [record["tokens"][field] if record["tokens"] is not None else None for record in model_records]
                 expected = sum(values) if all(v is not None for v in values) else None
                 need(accounting[field] == expected, "aggregate usage")
             decisions = [json.loads(line) for line in (folder / "arbitration/decisions.jsonl").read_text().splitlines()]
@@ -192,6 +202,7 @@ def audit(root):
                 need(result["success"] == source["source_environment_success"] and result["env_steps"] == source["source_development_cost"]["counts"]["env_steps"], "native outcome/steps")
                 parity.append(case["id"])
             rows.append({**case, "success": result["success"], "valid_success": result["success"] and not result["protocol_error"], "runtime_status":result["status"],
+                         "infrastructure_fault":infrastructure, "request_usage":usage_parts(model_records),
                          "tracking_quality":tracking_quality(normalized_ledger(folder / "calls.jsonl"),result["env_steps"],500) if case["task"] == "ActiveTrack" else None,
                          "protocol_error":result["protocol_error"],"plan_replacements":replacements,"env_steps": result["env_steps"],
                          "path_m_total": result["path_m_total"], "model_calls": accounting["model_calls"],
@@ -207,10 +218,15 @@ def audit(root):
     for row in rows:
         groups[(row["source"], row["policy"])].append(row)
     summary = [{"source": key[0], "policy": key[1], "n": len(group),
+                "provider_faults":sum(bool(r["infrastructure_fault"]) for r in group),
+                "unknown_policy_endpoints":sum(bool(r["infrastructure_fault"] and r["infrastructure_fault"]["unknown_policy_endpoint"]) for r in group),
                 "successes": sum(r["valid_success"] for r in group),"invalid_proposals":sum(bool(r["protocol_error"]) for r in group),"plan_replacements":sum(r["plan_replacements"] for r in group), "model_calls": sum(r["model_calls"] for r in group),
                 "local_retries": sum(r["local_retries"] for r in group)} for key, group in sorted(groups.items())]
-    return {"schema": "confirmation-audit-v1", "stage":manifest["stage"], "implementation":manifest["implementation"], "complete_valid": not errors and not missing,
-            "manifest_sha256": manifest["sha256"], "planned": len(manifest["cases"]), "valid": len(rows),
+    faults = [{"id":r["id"], **r["infrastructure_fault"]} for r in rows if r["infrastructure_fault"]]
+    return {"schema": "confirmation-audit-v2" if disposition_evidence else "confirmation-audit-v1", "stage":manifest["stage"], "implementation":manifest["implementation"], "complete_valid": not errors and not missing and not faults,
+            "complete_artifacts": not errors and not missing, "audited":len(rows),
+            "infrastructure_faults":faults, "disposition":disposition_evidence,
+            "manifest_sha256": manifest["sha256"], "planned": len(manifest["cases"]), "valid": len(rows)-len(faults),
             "errors": errors, "missing": missing, "native_primitive_parity": parity, "summary": summary, "episodes": rows}
 
 
@@ -218,13 +234,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--disposition", type=Path)
     args = p.parse_args()
-    report = audit(args.root)
+    report = audit(args.root, args.disposition)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8", newline="\n") as handle:
         json.dump(report, handle, indent=2, ensure_ascii=False)
-    print(json.dumps({k: report[k] for k in ("complete_valid", "planned", "valid", "errors", "native_primitive_parity", "summary")}))
-    return 0 if report["complete_valid"] else 2
+    print(json.dumps({k: report[k] for k in ("complete_valid", "complete_artifacts", "planned", "audited", "valid", "infrastructure_faults", "errors", "native_primitive_parity", "summary")}))
+    return 0 if report["complete_artifacts"] else 2
 
 
 if __name__ == "__main__":

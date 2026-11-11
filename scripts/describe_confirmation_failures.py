@@ -44,14 +44,14 @@ def observations(result,states,events,decisions):
 
 def describe(audit_path):
     audit=read(audit_path)
-    if audit["schema"]!="confirmation-audit-v1" or audit["stage"]!="confirmation" or audit["errors"]:
+    if audit["schema"] not in ("confirmation-audit-v1","confirmation-audit-v2") or audit["stage"]!="confirmation" or audit["errors"]:
         raise ValueError("error-free confirmation checkpoint required")
     rows=audit["episodes"]
     if len({r["id"] for r in rows})!=len(rows):
         raise ValueError("duplicate audited rows")
     paired=defaultdict(list)
     for r in rows:
-        paired[(r["source"],r["task"],r["seed"],r["condition"])].append({"policy":r["policy"],"success":r["valid_success"],"steps":r["env_steps"]})
+        paired[(r["source"],r["task"],r["seed"],r["condition"])].append({"policy":r["policy"],"success":r["valid_success"],"steps":r["env_steps"],"infrastructure_fault":r.get("infrastructure_fault")})
     failed=[]
     for row in rows:
         if row["valid_success"]:
@@ -69,9 +69,11 @@ def describe(audit_path):
         decisions=[json.loads(line) for line in (result_path.parent/files[2]).read_text(encoding="utf-8").splitlines()]
         failed.append({"id":row["id"],"task":row["task"],"source":row["source"],"seed":row["seed"],"condition":row["condition"],
             "policy":row["policy"],"result_path":row["result_path"],"result_sha256":row["result_sha256"],
+            "infrastructure_fault":row.get("infrastructure_fault"),
             "observations":observations(result,states,trace,decisions),
             "audited_same_source_comparators":paired[(row["source"],row["task"],row["seed"],row["condition"])]})
-    return {"schema":"confirmation-failure-description-v1","complete_matrix":audit["complete_valid"],
+    return {"schema":"confirmation-failure-description-v1","complete_matrix":audit.get("complete_artifacts",audit["complete_valid"]),
+        "complete_clean_matrix":audit["complete_valid"], "infrastructure_faults":audit.get("infrastructure_faults",[]),
         "audit_path":audit_path.resolve().relative_to(ROOT).as_posix(),"audit_sha256":sha(audit_path),
         "descriptor_sha256":sha(Path(__file__)),"audited_episodes":len(rows),"failed_episodes":len(failed),"failures":failed,
         "notes":["Read-only descriptions of already audited outcomes; no new simulator or model calls.",

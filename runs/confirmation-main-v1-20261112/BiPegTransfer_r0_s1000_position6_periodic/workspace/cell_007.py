@@ -1,0 +1,1 @@
+print('Source lift', robo.state(arm=1))

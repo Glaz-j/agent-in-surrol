@@ -44,6 +44,12 @@ def tables(report,out):
             "ConfirmNativeSuccess":online["successes"],"ConfirmNativeTokens":online["all_attempt_costs"]["total_tokens"]["reported_sum"],
             "ConfirmNativeCalls":online["all_attempt_costs"]["model_calls"]["reported_sum"]}
     (out/"numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v:,}}}\n" for k,v in macros.items()),encoding="utf-8")
+    faults=report.get("infrastructure_faults",[])
+    notes=(f"The original matrix retains {len(faults)} classified provider faults. Native and scheduling scores are observed service-inclusive completion; "
+           "physical success before a service fault is retained. Uncompleted interrupted attempts have unknown counterfactual policy endpoints. "
+           "Reported tokens include known request usage within interrupted episodes and exclude unknown amounts; they are lower bounds. "
+           "The five offline factorial arms and their predeclared contrasts are unaffected.\n") if faults else "No classified provider faults occur in this matrix.\n"
+    (out/"infrastructure_notes.tex").write_text(notes,encoding="utf-8")
 
 
 def figures(report,out):
@@ -97,7 +103,7 @@ def figures(report,out):
     x=np.arange(len(methods))
     scores=[schedules[m]["successes"] for m in methods]
     tokens=[schedules[m]["all_attempt_costs"]["total_tokens"]["reported_sum"]/1000 for m in methods]
-    axes[0].bar(x,scores,color=colors[0]); axes[0].set_ylim(0,40); axes[0].set_ylabel("Successes / 36")
+    axes[0].bar(x,scores,color=colors[0]); axes[0].set_ylim(0,40); axes[0].set_ylabel("Observed completions / 36")
     axes[1].bar(x,tokens,color=colors[1]); axes[1].set_ylabel("Reported online tokens (thousands)")
     for i,n in enumerate(scores):
         axes[0].text(i,n+.5,str(n),ha="center",fontsize=8)
@@ -106,7 +112,14 @@ def figures(report,out):
     axes[1].margins(y=.15)
     for ax in axes:
         ax.set_xticks(x,["Combined","Local-first","Periodic","Triggered","Native"],rotation=30,ha="right",fontsize=7)
-    fig.suptitle("Independent stress: scheduling outcomes and realized inference cost",fontsize=10)
+    fig.suptitle("Independent stress: service-inclusive outcomes and reported inference cost",fontsize=10)
+    if report.get("infrastructure_faults"):
+        for i,m in enumerate(methods):
+            a=schedules[m]
+            if a["unknown_policy_endpoints"]:
+                axes[0].vlines(i,a["successes"],a["successes"]+a["unknown_policy_endpoints"],color="#A22828",lw=2)
+        axes[0].set_title("Red extension: unknown endpoint bound",fontsize=8)
+        axes[1].set_title("Incomplete usage shown as a lower bound",fontsize=8)
     save(fig,"scheduling")
     for path in out.glob("*.svg"):
         path.write_text("\n".join(line.rstrip() for line in path.read_text(encoding="utf-8").splitlines())+"\n",encoding="utf-8")

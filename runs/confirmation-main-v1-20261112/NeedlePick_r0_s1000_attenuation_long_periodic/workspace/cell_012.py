@@ -1,0 +1,1 @@
+print('Attachment verification:', robo.state())

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts.confirmation_statistics import exact_discordance, holm, paired_bootstrap
 from scripts.compare_deployment_development import ARMS, ECM, TASKS, read, sha, need
+from scripts.confirmation_infrastructure import registry, validate_fault, usage_parts
 
 TOKEN_FIELDS = ("input_tokens", "output_tokens", "total_tokens", "cached_input_tokens", "reasoning_output_tokens")
 COST_FIELDS = ("env_steps", "path_m_total", "public_state_queries", "local_retries", "model_calls",
@@ -28,7 +29,7 @@ def scene(row):
 
 def totals(rows, fields=COST_FIELDS):
     # Cache/reasoning counts are subsets, not additions to total_tokens.
-    return {f: {"reported_sum": sum(r[f] for r in rows if r[f] is not None),
+    return {f: {"reported_sum": sum(r.get("request_usage",{}).get(f,{}).get("reported_sum", r[f] if r[f] is not None else 0) for r in rows),
                 "unknown_episodes": sum(r[f] is None for r in rows)} for f in fields}
 
 
@@ -36,7 +37,13 @@ def arm_summary(rows):
     tasks = defaultdict(list)
     for r in rows:
         tasks[r["task"]].append(r)
-    return {"n": len(rows), "successes": sum(r["valid_success"] for r in rows),
+    successes = sum(r["valid_success"] for r in rows)
+    faults = [r for r in rows if r.get("infrastructure_fault")]
+    unknown = sum(r["infrastructure_fault"]["unknown_policy_endpoint"] for r in faults)
+    return {"n": len(rows), "successes": successes,
+            "infrastructure_faults":len(faults), "unknown_policy_endpoints":unknown,
+            "completion_sensitivity_count_bounds":[successes,successes+unknown],
+            "outcome_scope":"observed service-inclusive completion; unknown-endpoint bounds are not confidence intervals",
             "backend_successes": sum(r["success"] for r in rows),
             "task_macro_success": sum(sum(r["valid_success"] for r in g)/len(g) for g in tasks.values())/len(tasks),
             "per_task": {t: {"n":len(g), "successes":sum(r["valid_success"] for r in g)} for t,g in sorted(tasks.items())},
@@ -99,9 +106,18 @@ def summarize(rows, arms=ARMS, *, statistics=True, primary_family=False):
 
 def load_verified(audit_path, root):
     report, manifest = read(audit_path), read(root / "manifest.json")
-    need(report["schema"]=="confirmation-audit-v1" and report["stage"]=="confirmation", "confirmation audit required")
-    need(report["complete_valid"] and report["valid"]==report["planned"]==1584 and not report["errors"] and not report["missing"],
-         "complete audited 1584-case matrix required")
+    need(report["schema"] in ("confirmation-audit-v1","confirmation-audit-v2") and report["stage"]=="confirmation", "confirmation audit required")
+    disposition = report.get("disposition")
+    entries, evidence = registry(ROOT/disposition["path"] if disposition else None, root, manifest)
+    need(evidence == disposition, "disposition evidence differs")
+    if entries:
+        need(report["schema"]=="confirmation-audit-v2" and report["complete_artifacts"] and not report["complete_valid"],
+             "classified infrastructure requires explicit non-clean artifact audit")
+        need(report["audited"]==report["planned"]==1584 and report["valid"]+len(entries)==1584, "complete classified matrix required")
+        need({r["id"] for r in report["infrastructure_faults"]}==set(entries), "disposition fault coverage")
+    else:
+        need(report["complete_valid"] and report["valid"]==report["planned"]==1584, "complete audited 1584-case matrix required")
+    need(not report["errors"] and not report["missing"], "unresolved audit errors or missing attempts")
     need(report["manifest_sha256"]==manifest["sha256"], "manifest differs from audit")
     from repro.offline.identity import digest
     need(manifest["sha256"]==digest({k:v for k,v in manifest.items() if k!="sha256"}),"manifest identity")
@@ -123,6 +139,9 @@ def load_verified(audit_path, root):
         need(path.resolve()==(root / row["id"] / "result.json").resolve(),"result path differs")
         need(sha(path)==row["result_sha256"],"audited result changed")
         result=read(path)
+        fault = validate_fault(entries[row["id"]],result,read(path.parent/"process.json")) if row["id"] in entries else None
+        need(row.get("infrastructure_fault") == fault, "infrastructure classification differs")
+        need(not result["accounting"]["provider_failed"] or fault is not None, "unclassified provider failure")
         for field in ("success","env_steps","path_m_total","protocol_error"):
             need(row[field]==result[field],"audited metric differs")
         need(row["valid_success"]==(result["success"] and not result["protocol_error"]),"valid success differs")
@@ -132,6 +151,10 @@ def load_verified(audit_path, root):
         source={k:result[k] for k in ("source_bundle_sha256","source_policy_sha256")}
         need(sources.setdefault(key,source)==source,"source program drift")
         row.update({f:result["accounting"][f] for f in TOKEN_FIELDS})
+        parts=usage_parts(result["accounting"]["model_records"])
+        if "request_usage" in row:
+            need(row["request_usage"]==parts,"audited request usage differs")
+        row["request_usage"]=parts
         row.update({f:result[f] for f in ("startup_s","execution_s")})
         rows.append(row)
     need(seen==set(expected),"missing declared case")
@@ -140,6 +163,7 @@ def load_verified(audit_path, root):
 
 def compare(audit_path, root):
     rows,manifest,freeze_path=load_verified(audit_path,root)
+    need(not any(r.get("infrastructure_fault") for r in rows if r["policy"] in ARMS), "primary factorial cannot contain infrastructure-censored rows")
     groups, details, native = {}, {}, {}
     for source in (0,1,2):
         factorial=[r for r in rows if r["source"]==source and r["policy"] in ARMS]
@@ -169,7 +193,10 @@ def compare(audit_path, root):
     saved=(normal["online"]["all_attempt_costs"]["total_tokens"]["reported_sum"]-normal["fusion"]["all_attempt_costs"]["total_tokens"]["reported_sum"])/normal["online"]["n"]
     known=pre["known_total_tokens_including_source_construction"]
     unknown=sum(v["tokens"]["total_tokens"]["unknown_records"] for v in pre["provider_summary"].values())
+    deployment_unknown=normal["online"]["all_attempt_costs"]["total_tokens"]["unknown_episodes"]+normal["fusion"]["all_attempt_costs"]["total_tokens"]["unknown_episodes"]
+    faults=[{"id":r["id"],**r["infrastructure_fault"]} for r in rows if r.get("infrastructure_fault")]
     return {"schema":"independent-confirmation-comparison-v1","complete":True,"unique_episodes":len(rows),
+            "complete_clean_matrix":not faults,"infrastructure_faults":faults,
             "analysis_source_sha256":sha(Path(__file__)),"manifest_sha256":manifest["sha256"],
             "inputs":[{"path":p.resolve().relative_to(ROOT).as_posix(),"sha256":sha(p)} for p in (audit_path,root/"manifest.json",freeze_path,ledger)],
             "groups":groups,"descriptive_details":details,"native_reference_comparisons_exploratory":native,
@@ -177,13 +204,16 @@ def compare(audit_path, root):
             "unique_all_attempt_costs":totals(rows),"unique_native_episodes":sum(r["policy"]=="online" for r in rows),
             "screening_cost_amortization":{"known_tokens":known,"unknown_usage_records":unknown,
                 "mean_online_minus_fusion_tokens_primary_normal":saved,
-                "campaign_lower_bound_deployments_equivalent":known/saved if saved>0 else None,
-                "scope":"All preconfirmation campaign research, failed candidates, parity and source construction; includes discarded methods. Token-only empirical amortization; not dollars or a deployment-only construction cost."},
+                "known_usage_deployments_equivalent":known/saved if saved>0 else None,
+                "deployment_unknown_usage_episodes":deployment_unknown,
+                "break_even_identified":saved>0 and unknown==0 and deployment_unknown==0,
+                "scope":"All preconfirmation campaign research, failed candidates, parity and source construction; includes discarded methods. Known-usage token ratio, not a bound when either side has unknown usage; not dollars or a deployment-only construction cost."},
             "episodes":rows,"notes":[
                 "Four Holm-adjusted fusion contrasts within each source/normal-or-stress setting; other pairwise and subgroup results are exploratory.",
                 "Paired bootstrap resamples scenes within tasks, with equal task weighting; source cohorts are not pooled.",
                 "Shared-success step analysis is conditional and retains its denominator; all-attempt costs retain failures.",
                 "Native reference is shared across source comparison views and counted once in unique costs.",
+                "Native/scheduling endpoints are observed service-inclusive outcomes. Classified provider faults remain explicit; unknown-endpoint sensitivity bounds do not identify policy capability under uninterrupted service.",
                 "Concurrent times do not establish controlled latency speedups; unchanged ECM controls are separate.",
                 "Unknown token usage is not zero. Cached/reasoning token fields are subsets of input/output."]}
 

@@ -60,3 +60,15 @@ also completed with two calls. This verifies live inference after the outage,
 not merely availability of the model catalog. Both continuation processes are
 running. The two retained provider-fault attempts still require an explicit
 statistical disposition and, if used, a separately labeled supplemental follow-up.
+
+## Reporting disposition after inspection
+
+The [explicit reporting addendum](confirmation-infrastructure-disposition-v1.md)
+now defines how these original faults remain in the full denominator. It binds
+their published hashes, distinguishes artifact completeness from a clean run,
+retains the already achieved tracking endpoint, and labels the unobserved
+NeedlePick policy endpoint as unknown. Online comparisons describe observed
+service-inclusive completion and show unknown-endpoint sensitivity bounds.
+Primary offline factorial comparisons are unchanged. Known request usage inside
+a partially unknown episode is retained. This disposition does not authorize a
+rerun or replace either original attempt.

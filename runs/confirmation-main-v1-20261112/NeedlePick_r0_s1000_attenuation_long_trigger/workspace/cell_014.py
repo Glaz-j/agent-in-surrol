@@ -1,0 +1,1 @@
+print('Acquisition result:', robo.state())

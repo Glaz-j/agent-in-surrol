@@ -1,0 +1,1 @@
+print(robo.set_gripper(False,arm=1,steps=2)); print(robo.move_to([hand1[0],hand1[1],3.724],1,arm=1,step_clip=.035,max_steps=2)); print(robo.state(0)); print(robo.state(1))

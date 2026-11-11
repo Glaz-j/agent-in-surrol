@@ -1,0 +1,1 @@
+print('Transport state:', robo.state())

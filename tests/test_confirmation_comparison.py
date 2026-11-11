@@ -62,12 +62,24 @@ class ConfirmationComparison(unittest.TestCase):
         self.assertEqual(report["unique_episodes"],1584)
         self.assertEqual(report["unique_native_episodes"],136)
         self.assertEqual(report["unique_all_attempt_costs"]["total_tokens"]["reported_sum"],13600)
+        self.assertTrue(report["complete_clean_matrix"])
+        self.assertTrue(report["screening_cost_amortization"]["break_even_identified"])
         self.assertEqual(report["groups"]["source0/normal"]["n_scenes"],100)
         self.assertEqual(report["groups"]["source1/normal"]["n_scenes"],30)
         self.assertEqual(report["groups"]["source2/stress"]["n_scenes"],36)
         self.assertEqual(report["native_reference_comparisons_exploratory"]["source1/normal"]["n_scenes"],30)
         self.assertEqual(report["scheduling_comparison_exploratory"]["n_scenes"],36)
         self.assertTrue(all(len(g["predeclared_four_contrasts"])==4 for g in report["groups"].values()))
+
+        # Missing usage in the screening numerator makes the known-usage ratio
+        # an illustration, not a proved amortization bound.
+        ledger["provider_summary"]={"runtime":{"tokens":{"total_tokens":{"unknown_records":1}}}}
+        with patch("scripts.compare_confirmation.load_verified",return_value=(rows,{"sha256":"synthetic"},ROOT/"fake-freeze.json")), \
+             patch("scripts.compare_confirmation.read",return_value=ledger), \
+             patch("scripts.compare_confirmation.sha",return_value="synthetic"):
+            uncertain=compare(ROOT/"fake-audit.json",ROOT/"runs/fake")
+        self.assertFalse(uncertain["screening_cost_amortization"]["break_even_identified"])
+        self.assertEqual(uncertain["screening_cost_amortization"]["known_usage_deployments_equivalent"],10)
 
 
 if __name__=="__main__":

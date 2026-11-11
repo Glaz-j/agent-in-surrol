@@ -61,6 +61,7 @@ def markdown(report,comparison_path):
     lines=["# Independent confirmation: complete paired results","",
         "All 1,584 declared episodes are included. Source cohorts remain separate; the 136 native online episodes are counted once.","",
         f"Machine-readable comparison: [{comparison_path.name}]({comparison_path.name}).", "",
+        f"Complete clean matrix: {report['complete_clean_matrix']}. Classified provider faults: {len(report['infrastructure_faults'])}. Artifact completeness does not imply uninterrupted service.", "",
         "## Completion and all-attempt resources","",
         "Physical steps include failures in this table and are not a speed ranking. Concurrent elapsed/process times are resource measurements, not controlled latency gains.","",
         "| Source / setting | Policy | Success | Steps | State queries | Local retries | Calls | Tokens | Model wait (s) |",
@@ -100,29 +101,34 @@ def markdown(report,comparison_path):
                     f"{value(ratio*100 if ratio is not None else None)}% | {interval(c['shared_success_steps_task_macro_paired_bootstrap'])} |")
     lines += ["","The full JSON also retains all five-arm common-success subsets, path lengths, per-task reductions and excluded tasks. PSM subset contrasts are descriptive; the predeclared success-test families are reported above.","",
         "## Native online reference and scheduling","",
-        "Native comparisons and schedule comparisons are exploratory. The online reference uses native prompts/tools without cached-program observations. Its repeated appearance below does not represent repeated executions.","",
-        "| Source / setting | Native success | Combined success | Native / combined calls | Native / combined tokens |",
-        "|---|---:|---:|---:|---:|"]
+        "Native comparisons and schedule comparisons are exploratory and service-inclusive. Physical completion achieved before a provider fault is retained; an interrupted attempt without completion has an unknown policy endpoint. Its completion sensitivity bounds are not confidence intervals. The online reference uses native prompts/tools without cached-program observations. Its repeated appearance below does not represent repeated executions.","",
+        "| Source / setting | Native observed completion | Combined success | Native faults / unknown endpoints | Native completion count bounds | Native / combined calls | Native / combined tokens |",
+        "|---|---:|---:|---:|---:|---:|---:|"]
     for key,g in report["native_reference_comparisons_exploratory"].items():
         a,b=(g["arms"][p] for p in ("online","fusion"))
         lines.append(f"| {key} | {a['successes']}/{a['n']} | {b['successes']}/{b['n']} | "
+            f"{a['infrastructure_faults']} / {a['unknown_policy_endpoints']} | {a['completion_sensitivity_count_bounds']} / {a['n']} | "
             f"{cost(a['all_attempt_costs']['model_calls'])} / {cost(b['all_attempt_costs']['model_calls'])} | "
             f"{cost(a['all_attempt_costs']['total_tokens'])} / {cost(b['all_attempt_costs']['total_tokens'])} |")
-    lines += ["","| Schedule, source 0 stress | Success | Calls | Replacements | Tokens | Invalid proposals |",
-              "|---|---:|---:|---:|---:|---:|"]
+    lines += ["","| Schedule, source 0 stress | Observed completion | Calls | Replacements | Tokens | Invalid proposals | Provider faults / unknown endpoints |",
+              "|---|---:|---:|---:|---:|---:|---:|"]
     for arm,a in report["scheduling_comparison_exploratory"]["arms"].items():
         c=a["all_attempt_costs"]
         replacement=sum(r["plan_replacements"] for r in report["episodes"] if r["source"]==0 and r["condition"]!="clean" and r["policy"]==arm)
-        lines.append(f"| {LABELS[arm]} | {a['successes']}/{a['n']} | {cost(c['model_calls'])} | {replacement} | {cost(c['total_tokens'])} | {a['invalid_proposals']} |")
+        lines.append(f"| {LABELS[arm]} | {a['successes']}/{a['n']} | {cost(c['model_calls'])} | {replacement} | {cost(c['total_tokens'])} | {a['invalid_proposals']} | {a['infrastructure_faults']} / {a['unknown_policy_endpoints']} |")
+    if report["infrastructure_faults"]:
+        lines += ["", "### Retained infrastructure outcomes", ""]
+        for fault in report["infrastructure_faults"]:
+            lines.append(f"- `{fault['id']}`: HTTP {fault['http_status']}; observed backend success {fault['observed_backend_success']}; unknown policy endpoint {fault['unknown_policy_endpoint']}.")
     lines += ["","## Unique confirmation cost and research amortization","",
               "| Resource | All 1,584 attempts |","|---|---:|"]
     for f in COST_FIELDS:
         lines.append(f"| {f} | {cost(report['unique_all_attempt_costs'][f],3 if f.endswith('_s') or f=='path_m_total' else 0)} |")
     a=report["screening_cost_amortization"]
     lines += ["",f"Preconfirmation research consumed {a['known_tokens']:,} known tokens, with {a['unknown_usage_records']} request(s) of unknown usage. "
-        f"The observed primary-normal online-minus-combined saving is {value(a['mean_online_minus_fusion_tokens_primary_normal'])} tokens per attempted episode. "
-        f"The known research cost corresponds to {value(a['campaign_lower_bound_deployments_equivalent'])} such deployments when savings are positive. "
-        "This is a lower-bound token amortization estimate, includes discarded research approaches, and is not a dollar break-even calculation.","",
+        f"The known-usage primary-normal online-minus-combined difference is {value(a['mean_online_minus_fusion_tokens_primary_normal'])} tokens per attempted episode, with {a['deployment_unknown_usage_episodes']} deployment episode(s) of incomplete usage. "
+        f"The known-usage ratio corresponds to {value(a['known_usage_deployments_equivalent'])} such deployments when savings are positive. "
+        f"Break-even identified from complete usage: {a['break_even_identified']}. With unknown usage in numerator or denominator, this ratio is neither a proven lower nor upper bound; it includes discarded research and is not a dollar calculation.","",
         "Cached input and reasoning output are subsets of input/output tokens and must not be added again. See the final campaign ledger for all screening, confirmation, source construction and failed attempts.","",
         "## Complete task and condition breakdown","",
         "| Source / setting / subgroup | Original | Speed | Recovery | Combined | Simple flags |",

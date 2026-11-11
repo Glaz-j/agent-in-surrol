@@ -1,0 +1,2 @@
+r=robo.state(0); g0=np.array(r.grasp_point); h0=g0.copy(); h0[2]=3.724
+print(robo.move_to(h0,1,arm=0,target_yaw=r.object_yaw+math.pi,step_clip=.05,max_steps=2)); print(robo.move_to(g0,1,arm=0,step_clip=.02,max_steps=4)); print(robo.set_gripper(True,arm=0,steps=3)); print(robo.state(0))

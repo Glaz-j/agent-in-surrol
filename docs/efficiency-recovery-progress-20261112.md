@@ -51,7 +51,7 @@
 最终分析入口：
 
 ```bash
-python scripts/report_confirmation_suite.py runs/confirmation-main-v1-20261112 --out results/efficiency-recovery-20261112/confirmation-main-final-audit.json
+python scripts/report_confirmation_suite.py runs/confirmation-main-v1-20261112 --disposition results/efficiency-recovery-20261112/confirmation-infrastructure-disposition-v1.json --out results/efficiency-recovery-20261112/confirmation-main-final-audit.json
 python scripts/compare_confirmation.py runs/confirmation-main-v1-20261112 --audit results/efficiency-recovery-20261112/confirmation-main-final-audit.json --out results/efficiency-recovery-20261112/confirmation-main-paired-final.json
 ```
 
@@ -64,3 +64,15 @@ python scripts/compare_confirmation.py runs/confirmation-main-v1-20261112 --audi
 GauzeRetrieve 源程序 0、种子 1000 的提速组合出现 `lift_without_object` 告警，但未执行局部恢复；运动目标已到达、物体未被带动，剩余物理预算仍有 20 步。当前局部助手只支持继续未到达的单臂目标，检测到异常不等于拥有适用的恢复动作。这是已观察到的机制边界，不用于修改正在确认的算法或剔除该场景。
 
 已完成的筛选结果现有[论文方法与结果组件](../paper/campaign/README.md)，包括四份自动生成表格、三张图及十四份源报告哈希。生成器重建主要配对比较，不访问正在运行的独立结果；当前 PDF 尚未加入这些组件。
+
+## 第四个运行检查点与服务故障统计
+
+[检查点 04](../results/efficiency-recovery-20261112/confirmation-main-checkpoint04-audit.json)审计了 483 个原始尝试：481 个无服务故障的结果，以及两个经过哈希绑定、逐项检查的服务中断。未发现其他审计错误；剩余矩阵继续运行。这不是完整 benchmark，也不据此比较尚未对齐的各组成功率。
+
+[服务故障报告补充协议](confirmation-infrastructure-disposition-v1.md)在观察到故障后明确发布，不冒称原先预注册的处理。ActiveTrack 已完成 500 步，后续 HTTP 503 不撤销物理完成；NeedlePick 在零动作时遭遇 HTTP 502，其正常服务下的策略结果未知。两例均保留在原分母中，在线比较标注实际服务条件下的完成率和未知结果界限，主要五臂离线比较保持不变。
+
+报告工具将“全部记录审计完成”与“全部运行无服务故障”分开；不会把两例抹去后呈现一个干净的 136 次在线参考。计费按请求累加已知部分，保留跟踪案例的 10,606 个已知 tokens 和后续未知用量。前期成本与部署节省都可能有未知部分，因此已知数值的回本比值只能作为说明，不能称作严格上下界。
+
+故障分类、完整矩阵分组、报告、冻结运行时与统计的 20 项检查通过。三张最终图的生成和布局使用单独的合成夹具验证，未把合成数据写入论文结果。实际完整结果与正式 PDF 仍待矩阵结束后生成。
+
+[成本检查点 02](../results/efficiency-recovery-20261112/cost-inventory-confirmation-checkpoint02.json)记录本轮截至该快照的 2,248 次物理尝试及含源程序构建的 9,653,042 个已知 tokens，另有三次请求用量未知。它与语义审计是分别取得的进行中快照，覆盖时点不同；全矩阵结束后仍需最终汇总。
