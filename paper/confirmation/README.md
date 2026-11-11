@@ -54,3 +54,12 @@ appendices. This wrapper flushes each experiment family's pending tables before
 the next section, then starts a separate execution-evidence section. Directly
 concatenating all three components lets LaTeX move development tables below the
 independent-comparison heading and split case-study prose around unrelated floats.
+The wrapper ends with `paper/reproducibility.tex`, which maps original reports,
+the independent freeze and the resource-accounting boundary.
+
+Auditors create their output with exclusive mode. When repeating an existing
+audit, use a fresh `--out` path inside the repository (for example a new ignored
+`_internal/recheck/` directory) and pass that audit to the comparison command.
+Do not delete or overwrite the published original report to make the command
+run. Presentation generation alone reads reports and makes no model requests or
+simulator episodes; rerunning physical trials is a separate operation.
