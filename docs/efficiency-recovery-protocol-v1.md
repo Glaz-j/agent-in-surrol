@@ -15,7 +15,7 @@ with measured evidence. A successful pilot does not complete this objective.
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | first heuristic pilot audited; full scheduler/budget curves pending |
 | 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | pending |
 | 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | 9/9 exact-action parity gate; short/adaptive screen running |
-| 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | pending |
+| 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | four-selector, two-generation PegTransfer pilot frozen |
 | 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
 | 8 | Separate structure/parameter optimization | parameters only, code only, joint | 72/72 parameter evaluations audited; joint pending |
 | 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | pending |
