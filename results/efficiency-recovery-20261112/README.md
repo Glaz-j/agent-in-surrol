@@ -126,9 +126,41 @@ Evidence: [full offline audit](adaptive-offline-screen-audit.json),
 [flag decisions](../../runs/adaptive-offline-screen-v1-20261112/PegTransfer_s1_attenuation_retry_flags_adaptive_b0/arbitration/decisions.jsonl),
 [progress decisions](../../runs/adaptive-offline-screen-v1-20261112/PegTransfer_s1_attenuation_retry_progress_adaptive_b0/arbitration/decisions.jsonl).
 
-The four-arm synthesis screen (two generations per task, 24 model requests) and
-matched-cap feedback generation are ongoing. Valid synthesis candidates will have
-288 evaluations if all generations pass. No winning method has been selected.
+## Generation cost and stronger stress bank
+
+All 24 four-arm synthesis attempts returned valid candidates and pass the
+[final generation audit](generation-final-audit.json). The provider reports
+372,344 input tokens, 78,778 output tokens, 451,122 total tokens and 167,808 cached
+input tokens. Cache tokens are a subset of input tokens, not an additional cost.
+The corresponding 288 execution evaluations are running; static validity alone
+does not establish successful or efficient robot control.
+
+The eight-slot feedback experiment ended with seven valid candidates and one
+HTTP failure. The seven known-usage attempts total 122,110 tokens; the failed
+attempt's usage is unknown. All seven candidates are undergoing twelve paired
+evaluations each (84 total). See the
+[feedback generation audit](feedback-generation-checkpoint02.json).
+
+The separate stronger-stress calibration is complete and audited:
+
+| Condition | P0 | Native expert |
+|---|---:|---:|
+| Initial geometry +6 mm x | 5/6 | 6/6 |
+| Translation gain 0.5, steps 6-17 | 4/6 | 6/6 |
+| Translation gain 0.25, steps 6-11 | 3/6 | 6/6 |
+| Total | **12/18** | **18/18** |
+
+These conditions introduce new failures beyond the mild v1 bank without changing
+the native 50-step horizons. They remain known development scenes. Evidence:
+[stress calibration audit](stress-calibration-audit.json),
+[first parity gate](stress-parity-audit.json),
+[remaining parity gate](stress-parity-rest-audit.json),
+[seed-2 clean reference](stress-clean-reference-audit.json),
+[factorial protocol](../../docs/stress-factorial-protocol-v1.md).
+The 96-episode factorial intervention screen is running against 24 reused P0
+references, comparing speed, flag retry, progress retry and speed+progress retry.
+
+No winning method has been selected.
 All cases are development; independent confirmation and all-ten-task evaluation
 remain outstanding.
 

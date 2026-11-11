@@ -36,6 +36,19 @@ and retry helper are unchanged from the first runtime implementation. All
 policies use adaptive blocks and zero model calls. This isolates motion tuning
 and recovery, not the still-incomplete model-call arbitration algorithm.
 
+Calibration has passed all 36 artifact audits: P0 succeeds in 12/18 stress cases
+and the native expert in 18/18. By condition, P0 is 5/6 for position6, 4/6 for
+long attenuation and 3/6 for strong attenuation. All 18 clean gate episodes also
+passed, including 15 exact reference comparisons and three new fusion checks.
+Three additional seed-2 clean P0 references passed exact action parity.
+
+The factorial run executes 96 new episodes (four intervention policies on
+24 scenes). Reuse 24 already completed P0 references: 18 stress calibration
+episodes, the three seed-1 clean parity episodes and three seed-2 clean reference
+episodes. This avoids rerunning unchanged controls. The paired comparator
+requires matching evaluator, source, scenario and initial-state hashes across
+these roots; count each reused reference once in the total experiment cost.
+
 Report success by task/condition; fix/regression pairs and action/path changes on
 common successes; extra state queries, local interventions and full execution
 time. Costs of prior parameter selection and development still count. A+B is
