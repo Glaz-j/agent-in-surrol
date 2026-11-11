@@ -4,10 +4,15 @@ These components prepare the completed efficiency/recovery screens for the next
 manuscript revision. They contain **development results only**. They do not read
 the active independent run and are not yet included in `paper/main.pdf`.
 
+- `framing.tex`: replacement introduction centered on the resources spent on
+  motion, local recovery and inference. It states the study design without
+  inserting independent outcome claims before the complete analysis.
+- `setting.tex`: consolidated system description and earlier interface/reuse
+  results, with development exposure and resource scopes explicit.
 - `methods.tex`: exact execution, monitoring, continuation and inference rules.
-- `related_work.tex`: supplemental comparisons for scheduling, reusable recovery,
-  optimization and local diagnosis; merge with the existing related-work section
-  during final manuscript integration. Primary source metadata was checked on
+- `related_work.tex`: consolidated replacement for the earlier related-work
+  section, covering all 24 bibliography entries without appending duplicate
+  paragraphs. Primary source metadata was checked on
   2026-11-12, including RoboDoctor (arXiv:2610.35604).
 - `development.tex`: complete screen findings, including strong simple controls,
   rejected helper requests, negative mechanisms and research costs.
