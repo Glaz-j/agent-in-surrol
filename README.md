@@ -12,7 +12,9 @@
 
 [PDF](paper/main.pdf) · [LaTeX / build instructions](paper/README.md) · [Evidence map](paper/evidence.json) · [Citation](CITATION.cff)
 
-2026-11-10 项目预印本，采用 ICLR 2027 官方格式。本阶段实验与论文整理已收尾；后续扩展暂停，见[阶段归档说明](docs/phase-closeout-20261110.md)。
+2026-11-10 项目预印本，采用 ICLR 2027 官方格式。该阶段已归档，见[阶段归档说明](docs/phase-closeout-20261110.md)。
+
+2026-11-12 开始新一轮效率与恢复研究：共同扰动评测、动作效率、按需推理及局部恢复等十个方向，见[完整计划与评测协议](docs/efficiency-recovery-protocol-v1.md)。三个任务的新评测框架已通过与历史原生重放的一致性核对；筛选实验进行中，新方法增益尚未确认。
 
 ## Main results
 

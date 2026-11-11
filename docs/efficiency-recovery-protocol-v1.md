@@ -1,0 +1,88 @@
+# Efficiency and recovery campaign, 2026-11-12
+
+Status: implementation and calibration. This reopens research after the previous
+phase closeout. The published native/paired/offline/repair results remain frozen.
+The objective is to investigate all ten mechanisms, combine complementary ones,
+independently confirm the resulting algorithm, and update the paper and GitHub
+with measured evidence. A successful pilot does not complete this objective.
+
+## Requirements and evidence
+
+| ID | Mechanism | Required comparisons | State |
+|---|---|---|---|
+| 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | pending |
+| 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | pending |
+| 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | pending |
+| 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | pending |
+| 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | pending |
+| 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | pending |
+| 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | pending |
+| 8 | Separate structure/parameter optimization | parameters only, code only, joint | pending |
+| 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | pending |
+| 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | pending |
+
+Final deliverables also require a selected algorithm, A/B/A+B factorial
+comparison, repeated generations, provenance-audited independent confirmation,
+all-ten-task assessment, auditable aggregate costs, updated manuscript and
+reproducible code/results pushed to Glaz-j/pyrua-surrol. Negative results remain
+in the record. Do not label an untested combination a contribution.
+
+## Calibration before mechanism selection
+
+Three tasks: NeedlePick, PegTransfer, BiPegTransfer. Seeds 0, 1, 2, 3 are known
+development scenes, never a held-out set. Cross each with three conditions:
+
+* `clean`: unchanged native environment.
+* `position`: translate initial manipulation geometry +2 mm along world x.
+  For needle pick translate the needle and goal. For peg tasks translate the
+  peg board, all blocks and goal together, preserving their relative placement.
+  Robot bases/workspace bounds remain fixed. Recompute expert waypoints before
+  either policy executes, and refresh observations. No uncounted simulation
+  actions are used. This is an initial geometry shift, not perception noise.
+* `attenuation`: multiply translational action channels by 0.5 for environment
+  steps 6 through 11 inclusive (zero-based action indices); preserve rotational
+  and gripper channels. Schedule depends on environment step, never policy ID.
+
+Run P0 and the native expert on the same 36 cases. Expert failure is diagnostic,
+not a proof of impossibility and not a reason to selectively remove a case.
+Inspect calibration before freezing a screening manifest. Any revised condition
+gets a new version and retains all earlier evidence. Public policies receive
+only existing exact-state APIs and task knowledge. Expert internal waypoints,
+scenario IDs, seeds and host action traces are not policy context.
+
+The new executor reuses the native ArmToolkit and run_openai_agent for recorded
+P0 or validated candidate responses. All new interventions live in the separate
+`repro/efficiency` package. Original responses remain byte-identified and ordered.
+Before comparison, clean P0 outcomes, action sequences and initial fingerprints
+must match the existing executor on identical scenes. Per-episode process
+watchdogs remain mandatory. Unfinished attempts are retained, not retried blindly.
+
+## Metrics and decision rules
+
+Record backend success, consumed environment steps, summed per-arm tip path
+length (world units and metres), end-to-end/execution/model times, model calls,
+provider input/output/cached tokens, candidate-generation and selection costs.
+Record failure outcomes too. Compare motion efficiency on paired successes and
+report total success counts alongside it; early failure is not a speedup.
+ActiveTrack's fixed 500-step survival horizon is not an optimization target.
+Actual currency cost remains unknown without a billing source.
+
+First screen individual mechanisms, then freeze the two complementary candidates
+for P0/A/B/A+B. Treat screening scenes as development. Freeze independent cases
+before execution after auditing historical seed exposure; repeat generation for
+finalists. Count every failed/invalid generation and all simulator evaluations.
+Use matched generation/feedback/evaluation budget controls. A remaining-step
+heuristic and outcome-aware trace compression are established strong baselines,
+not new contributions. Do not revive AST feedback selection without new evidence.
+
+## Literature anchors
+
+* React When You Need To: https://arxiv.org/abs/2609.22587 (VLA inference scheduling).
+* PyRUA-REAL: https://arxiv.org/abs/2611.06768 (memory, skills, offline deployment).
+* ASPIRE: https://arxiv.org/abs/2607.00272 (feedback, repair, program libraries).
+* RoboRSI: https://arxiv.org/abs/2610.12424 (hierarchical scoped skill revision).
+* AdaRSI: https://arxiv.org/abs/2610.20474 (diagnosis and selective adaptation).
+* ECO: https://www.usenix.org/conference/osdi26/presentation/lin-hannah
+  (software profiling/validation inspiration, not a robot baseline).
+* PerfCoder: https://aclanthology.org/2026.findings-acl.675/
+  (runtime-aware code optimization; prompting alone is not its reproduction).
