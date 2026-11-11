@@ -14,6 +14,12 @@ previous completed phase.
   resource totals. Supplemental all-attempt process-wall and model-wait medians
   and 90th percentiles describe observed durations without a controlled-speedup
   interpretation; failed and interrupted attempts remain included.
+- `case_studies.tex` and `cases/` contain three explicitly post-hoc illustrative
+  scenes with all five offline arms retained. The current figure is bound to
+  checkpoint 07 and is not an aggregate independent result. Its generator
+  verifies initial-state matching, result/trace hashes, and complete physical
+  step coverage. Regenerate it against the final audit before manuscript
+  integration.
 
 Only after the matrix is terminal and all evidence checks pass, from the
 repository root:
@@ -23,6 +29,7 @@ python scripts/report_confirmation_suite.py runs/confirmation-main-v1-20261112 -
 python scripts/compare_confirmation.py runs/confirmation-main-v1-20261112 --audit results/efficiency-recovery-20261112/confirmation-main-final-audit.json --out results/efficiency-recovery-20261112/confirmation-main-paired-final.json
 python scripts/render_confirmation_report.py results/efficiency-recovery-20261112/confirmation-main-paired-final.json --out results/efficiency-recovery-20261112/confirmation-main-report.md
 python paper/prepare_confirmation.py results/efficiency-recovery-20261112/confirmation-main-paired-final.json
+python paper/prepare_case_studies.py results/efficiency-recovery-20261112/confirmation-main-final-audit.json
 ```
 
 The analysis rejects partial coverage and unclassified faults. The presentation
