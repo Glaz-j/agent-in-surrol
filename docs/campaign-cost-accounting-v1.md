@@ -30,24 +30,24 @@ hashes, provider record hashes and known pending cases. A snapshot taken while
 jobs run is explicitly incomplete. Summed process wall time describes occupancy
 across concurrent processes, not elapsed experiment time or measured speedup.
 Semantic success and trace validity remain the responsibility of each run's
-independent artifact audit. Final accounting must refresh this inventory after
-the remaining development and confirmation experiments finish.
+independent artifact audit.
 
-## Completed inference, ongoing physical confirmation
+## Completed campaign inventory
 
-The [third confirmation inventory](../results/efficiency-recovery-20261112/cost-inventory-confirmation-checkpoint03.json)
-was captured after the online continuation exited successfully. All 244 online
-matrix slots have terminal records: 136 native-reference episodes and 36 each
-for local-first, periodic, and flag-triggered scheduling. The two classified
-service-fault attempts remain among those records. The other confirmation slots
-have a frozen zero-call configuration and continue to execute without inference.
+The [final inventory](../results/efficiency-recovery-20261112/cost-inventory-confirmation-final.json)
+was captured after both continuation processes exited successfully. It passes
+the inventory checks, has no pending declared cases, and contains all 1,584
+original confirmation attempts. The 244 online slots comprise 136 native-reference
+episodes and 36 each for local-first, periodic, and flag-triggered scheduling.
+The two classified service-fault attempts remain among those records. The other
+1,340 confirmation slots use the frozen zero-call configuration.
 
-| Cost category | Known input + output tokens |
-|---|---:|
-| Thirty source-program construction episodes | 1,351,230 |
-| Candidate and helper generation | 1,024,005 |
-| Runtime inference across development and confirmation | 10,735,229 |
-| Total within the optimization-campaign boundary | **13,110,464** |
+| Cost category | HTTP attempts | Known input + output tokens | Requests with unknown usage |
+|---|---:|---:|---:|
+| Thirty source-program construction episodes | 113 | 1,351,230 | 0 |
+| Candidate and helper generation | 62 | 1,024,005 | 1 |
+| Runtime inference across development and confirmation | 830 | 10,735,229 | 2 |
+| Total within the optimization-campaign boundary | **1,005** | **13,110,464** | **3** |
 
 The confirmation online subset accounts for 706 requests and 9,032,662 known
 tokens **within** the runtime row, not in addition to it. The complete campaign
@@ -56,8 +56,17 @@ and the two confirmation HTTP failures. Known usage from successful requests
 inside interrupted episodes remains included. No applicable currency bill is
 available, so these are resource totals rather than a monetary estimate.
 
-This snapshot contains 2,772 physical attempts, including 1,013 confirmation
-attempts, and 571 pending confirmation slots. It is not the final physical ledger
-or a success-rate audit. The pending list and physical inventory are observed
-separately while execution continues; the final ledger must be regenerated once
-the complete matrix is terminal.
+The final physical inventory contains 3,343 distinct attempts in the declared
+campaign run roots: 1,759 development, diagnostic and consistency executions,
+plus 1,584 independent-confirmation attempts. The thirty earlier native
+source-construction episodes are outside those dated run roots and are retained
+in the separate source category; they are not already included in 3,343.
+All physical record paths are unique, while separately executed reruns still
+count even when their contents match. This is a resource inventory; semantic
+task-outcome validation is provided by the independent experiment audits.
+
+The earlier [checkpoint 03](../results/efficiency-recovery-20261112/cost-inventory-confirmation-checkpoint03.json)
+remains as a historical snapshot of 2,772 physical attempts, including 1,013
+confirmation attempts and 571 pending slots. Its known token total is unchanged
+in the final inventory because the remaining confirmation executions made no
+model calls. Earlier snapshots and original attempts have not been overwritten.
