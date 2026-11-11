@@ -1,0 +1,5 @@
+s=robo.state(); g=np.array(s.grasp_point); goal=np.array(s.desired_goal)
+print('align',robo.move_to(g,gripper=1,target_yaw=s.object_yaw+math.pi,max_steps=1))
+print('grasp',robo.set_gripper(True,steps=3))
+print('lift',robo.move_to(g+[0,0,0.10],gripper=-1,step_clip=0.04,max_steps=3))
+print(robo.state())

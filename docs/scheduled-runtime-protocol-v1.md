@@ -81,8 +81,8 @@ hybrid solves 3/3 with zero calls and three bounded continuations. Native online
 control solves 2/3 with five calls. There are no invalid proposals or provider
 failures in this pilot. These small exposed-scene results validate execution
 and accounting, not a claim that the hybrid needs no reasoning in general.
-The declared cap-1/2/4 matrix and zero-call references are now running; later
-invalid proposals are retained as algorithm failures, not resampled.
+The declared cap-1/2/4 matrix and zero-call references are complete; invalid
+proposals are retained as algorithm failures, not resampled.
 
 The cap-one grid is now complete: on six strong-attenuation development scenes,
 hybrid succeeds 6/6 with zero model calls and six local continuations; periodic
@@ -99,7 +99,27 @@ two native private-attribute checks (`__name__`) and two conservative checker
 rejections of `try/finally`. The latter restriction is specific to program
 replacement validation and must be considered when comparing native online and
 replacement methods. All four attempts and their token consumption remain in
-the denominator. Caps two and four are still underway.
+the denominator. Caps two and four are now also complete.
+
+The final audited grid contains 84 unique episodes on the same six scenes.
+Each entry below is successes / six, followed by actual total model calls.
+
+| Method | Cap 1 | Cap 2 | Cap 4 |
+|---|---|---|---|
+| Periodic consultation | 5/6; 6 calls | 5/6; 10 calls | 6/6; 13 calls |
+| Flag-triggered consultation | 3/6; 5 calls | 5/6; 5 calls | 5/6; 5 calls |
+| Local-first hybrid | 6/6; 0 calls | 6/6; 0 calls | 6/6; 0 calls |
+| Native online | 0/6; 6 calls | 4/6; 11 calls | 4/6; 18 calls |
+
+Zero-call fixed execution succeeds 3/6; local-only execution succeeds 6/6.
+Thus these scenes support local recovery, but do not establish an incremental
+benefit for the hybrid's model fallback: it is never invoked. The cap-four
+periodic arm consumes 227,411 reported tokens, versus 76,535 for flag triggering
+and 229,112 for native online. Cached-program construction remains a separate
+cost, not a free source of knowledge. See `scheduled-budget-curves.json` for
+input/output/cache accounting and all-attempt physical and elapsed costs.
+Budget arms use separate model samples. Early termination is not a speed gain,
+and proposal-checker failures remain part of the reported outcomes.
 
 A separate generous-budget native reference is declared for the same six
 strong-attenuation scenes: 40 calls, unchanged 50-step physical horizon, and the

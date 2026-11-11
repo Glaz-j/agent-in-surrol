@@ -1,0 +1,6 @@
+s0=robo.state(0); s1=robo.state(1)
+g=np.array(s0.grasp_point)
+print('retry approach other end',robo.move_to(g,+1,arm=1,target_yaw=s0.object_yaw+math.pi,step_clip=.05,max_steps=5))
+print('close',robo.set_gripper(True,arm=1,steps=2))
+print('lift',robo.move_to([g[0],g[1],3.688],-1,arm=1,step_clip=.05,max_steps=4))
+print(robo.state(1))

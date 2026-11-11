@@ -1,0 +1,1 @@
+ready = active() and s1.holding

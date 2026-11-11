@@ -1,0 +1,1 @@
+print('Receiver after handoff:', robo.state(0))
