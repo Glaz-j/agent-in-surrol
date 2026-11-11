@@ -11,6 +11,11 @@ the active independent run and are not yet included in `paper/main.pdf`.
   2026-11-12, including RoboDoctor (arXiv:2610.35604).
 - `development.tex`: complete screen findings, including strong simple controls,
   rejected helper requests, negative mechanisms and research costs.
+- `appendix.tex`: seven detailed tables retaining all synthesis, block,
+  guarded-runtime, code/parameter, scheduling, allocation and diagnostic
+  configurations. Allocation rows report ranges over scheduler replays, not
+  independent physical success denominators; prefix reconstruction is charged
+  inside the diagnostic totals.
 - `*_rows.tex`, `numbers.tex`: generated tables and numerical macros.
 - `deployment`, `scheduling`, `helpers` (PNG and SVG): generated scientific figures.
 - `evidence.json`: report hashes and generation checks.

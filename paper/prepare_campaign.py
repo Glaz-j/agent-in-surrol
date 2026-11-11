@@ -4,6 +4,7 @@ This script deliberately does not read the in-progress confirmation directory.
 Its outputs are a manuscript component, not independent confirmation results.
 """
 import argparse
+from collections import defaultdict
 import hashlib
 import json
 import math
@@ -71,9 +72,51 @@ def collect():
     need(len(reports["generated-paired"]["groups"])==8,"all eight synthesis groups required")
     need(len(reports["feedback-paired"]["groups"])==7,"seven retained valid feedback candidates required")
     need(len(reports["block-length-comparison"]["summary"])==9,"full 3x3 block screen required")
+    need(len(reports["guarded-paired-final"]["summary"])==12,"all twelve guarded configurations required")
     need(len(reports["joint-factorial-paired"]["summary"])==4,"all code/parameter combinations required")
     need(len(reports["allocation-replay"]["results"])==219,"full allocation replay required")
     return reports,{str((BASE/(n+".json")).relative_to(ROOT)).replace("\\","/"):sha(BASE/(n+".json")) for n in names}
+
+
+def supplementary_rows(reports):
+    """Keep every screened configuration; allocation repeats are not new scenes."""
+    tables={}
+    def emit(name,rows):
+        tables[name]="\n".join(" & ".join(str(v).replace("_",r"\_") for v in row)+r" \\" for row in rows)+"\n"
+    emit("block_rows.tex",[(r["method"],r["blocks"],f"{r['successes']}/{r['n']}",
+        r["local_retries"],r["public_state_queries"],r["dispatches"],r["all_case_steps"])
+        for r in reports["block-length-comparison"]["summary"]])
+    emit("guarded_rows.tex",[(r["policy"],r["blocks"],f"{r['successes']}/{r['n']}",
+        f"{len(r['fixed'])}/{len(r['regressed'])}",r["local_retries"],r["public_state_queries"],
+        f"{r['baseline_steps_paired']}/{r['candidate_steps_paired']}")
+        for r in reports["guarded-paired-final"]["summary"]])
+    emit("joint_rows.tex",[(r["factor"],r["generation_replicate"],arm,
+        f"{r['arms'][arm]['successes']}/{r['n']}",r["common_successes_all_four"],
+        r["arms"][arm]["common_success_steps"],f"{r['arms'][arm]['common_success_path_m']:.3f}")
+        for r in reports["joint-factorial-paired"]["summary"] for arm in ("p0","parameters","code","joint")])
+    allocation=defaultdict(list)
+    for r in reports["allocation-replay"]["results"]:
+        allocation[(r["method"],r.get("budget_cap"))].append(r)
+    def interval(values):
+        lo,hi=min(values),max(values)
+        return str(lo) if lo==hi else f"{lo}--{hi}"
+    emit("allocation_rows.tex",[(method,cap if cap is not None else "--",len(rows),
+        interval([r["queries"] for r in rows]),interval([r["probe_successes"] for r in rows]),
+        interval([r["probe_n"] for r in rows]))
+        for (method,cap),rows in sorted(allocation.items())])
+    counter=reports["counterfactual-stress-audit"]
+    rows=[]
+    for summary in counter["summary"]:
+        runs=[r for r in counter["episodes"] if r["variant"]==summary["variant"]]
+        need(len(runs)==summary["n"] and sum(r["success"] for r in runs)==summary["successes"],
+             "counterfactual summary differs from retained episodes")
+        rows.append((summary["variant"],f"{summary['successes']}/{summary['n']}",
+                     sum(r["prefix_steps"] for r in runs),sum(r["intervention_steps"] for r in runs),
+                     sum(r["env_steps"] for r in runs)))
+    need(sum(r["env_steps"] for r in counter["episodes"])==counter["total_environment_steps"],"counterfactual total")
+    need(sum(r["prefix_steps"] for r in counter["episodes"])==counter["total_replayed_prefix_steps"],"counterfactual prefix total")
+    emit("counterfactual_rows.tex",rows)
+    return tables
 
 
 def tex_rows(reports):
@@ -121,6 +164,8 @@ def tex_rows(reports):
         budget.append(f"{method} & {r['call_cap']} & {r['successes']}/{r['n']} & "
                       f"{r['model_calls']} & {r['invalid_proposals']} & {r['total_tokens']:,}"+r" \\")
     (OUT/"budget_rows.tex").write_text("\n".join(budget)+"\n",encoding="utf-8")
+    for name,content in supplementary_rows(reports).items():
+        (OUT/name).write_text(content,encoding="utf-8")
 
 
 def figures(reports):
