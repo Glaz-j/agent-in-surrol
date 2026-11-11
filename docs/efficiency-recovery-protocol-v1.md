@@ -10,14 +10,14 @@ with measured evidence. A successful pilot does not complete this objective.
 
 | ID | Mechanism | Required comparisons | State |
 |---|---|---|---|
-| 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | pending |
+| 1 | Trace-guided motion optimization | P0, parameter search, trace-guided synthesis | first screen running |
 | 2 | Phase/progress anomaly detection | boolean flags, phase/progress checks | pending |
 | 3 | Cost-aware continue/recover/replan | online, periodic, simple trigger, adaptive arbitration; budget curves | pending |
 | 4 | Local recovery library | handwritten retry, fresh generation, retrieved recovery; construction cost | pending |
 | 5 | Adaptive code block length | fixed short, fixed long, adaptive; identical observation permissions | pending |
 | 6 | Contrastive feedback compression | tail, uniform, outcome-aware, success/failure contrast; matched byte cap and measured tokens | pending |
-| 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | pending |
-| 8 | Separate structure/parameter optimization | parameters only, code only, joint | pending |
+| 7 | Variation-aware synthesis | ordinary, generic robustness, explicit variation specification | first screen running |
+| 8 | Separate structure/parameter optimization | parameters only, code only, joint | speed-only baseline running; joint pending |
 | 9 | Candidate diversity and test allocation | single best, uniform, random, adaptive testing; total search cost | pending |
 | 10 | Local counterfactual diagnostics | full rerun vs validated prefix/state replay; replay-equivalence gate | pending |
 
@@ -74,6 +74,41 @@ finalists. Count every failed/invalid generation and all simulator evaluations.
 Use matched generation/feedback/evaluation budget controls. A remaining-step
 heuristic and outcome-aware trace compression are established strong baselines,
 not new contributions. Do not revive AST feedback selection without new evidence.
+
+## First screening round (frozen before new model requests)
+
+Four synthesis arms, two independent generations per task (24 total):
+`independent`, `profile`, `generic_robust`, `specified_robust`. All start from the
+same complete original P0 sequence, native API/knowledge and efficiency objective.
+The latter three share identical public calibration profiles, sampled uniformly
+as whole cases if necessary to fit 16,000 UTF-8 bytes. No expert actions, seeds,
+condition labels, host traces or case names enter that profile. The specified arm
+also receives the declared variation specification. Prompt lengths are not
+matched in this exploratory comparison; report actual input/cache/output tokens
+and add length controls if this mechanism survives screening.
+
+Each generation uses `gpt-6-astra`, high reasoning and 8192 maximum output tokens,
+the existing exact submit-candidate contract/static checker, one HTTP attempt,
+no output repair, and a 930-second outer process watchdog. Preserve all invalid
+outputs and costs. Method order rotates across tasks and generation replicates.
+This is not a reproduction of any external paper's complete algorithm.
+
+A parameter-only reference has two predeclared movement-speed multipliers per
+task (1.15 and 1.30), capped at the native maximum step displacement. Original
+waypoints, cell order, gripper actions and horizons are preserved. Its six
+candidates require zero model calls. This tests a limited numerical search; full
+joint code/parameter optimization remains pending.
+
+Every valid candidate is evaluated on all twelve task-matched development cases.
+With all generations valid, this means 288 synthesis-candidate evaluations plus
+72 parameter-candidate evaluations. Report each replicate, not an oracle choice
+of the best candidate per test scene. Candidate selection happens only after
+this development round; no independent confirmation cases have been opened.
+
+Entry points: `scripts/efficiency_candidates.py`,
+`scripts/efficiency_parameters.py`, `scripts/evaluate_efficiency_candidates.py`,
+and `scripts/report_efficiency_suite.py`. Prepared manifests are immutable;
+resuming never replaces a partially recorded attempt.
 
 ## Literature anchors
 

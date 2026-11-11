@@ -44,6 +44,11 @@ def audit(root, reference=None):
             need(result["source_bundle_sha256"] == manifest["bundle_sha256"], "source bundle")
             need(result["implementation_sha256"] == digest(manifest["implementation"]), "implementation drift")
             need(read(folder / "implementation.json") == manifest["implementation"], "implementation body")
+            if case["policy"] == "candidate":
+                candidate = read(folder / "candidate.json")
+                candidate_hash = digest({k: v for k, v in candidate.items() if k != "candidate_sha256"})
+                need(candidate_hash == candidate["candidate_sha256"] == case["candidate_sha256"], "candidate identity")
+                need(result["policy_sha256"] == digest(candidate), "executed candidate identity")
             for relative, expected in result["evidence_sha256"].items():
                 target = (folder / relative).resolve()
                 need(target.is_relative_to(folder.resolve()), "artifact path escaped episode")
@@ -90,6 +95,8 @@ def audit(root, reference=None):
                                            "final_dist": outcome.get("final_dist")})
             row = {key: result[key] for key in ("task", "seed", "condition", "policy", "success", "env_steps", "path_m_total", "execution_s", "total_wall_s")}
             row.update(id=case["id"], failed_reaches=failed_reaches, primitive_profile=primitive_profile,
+                       method=case.get("method", case["policy"]), replicate=case.get("replicate"),
+                       process_wall_s=process.get("wall_s"),
                        result_sha256=hashlib.sha256((folder / "result.json").read_bytes()).hexdigest())
             rows.append(row)
             pairs[(case["task"], case["seed"], case["condition"])].append(result)
@@ -101,11 +108,11 @@ def audit(root, reference=None):
                 errors.append({"case": list(key), "error": "pair mismatch: " + field})
     groups = defaultdict(list)
     for row in rows:
-        groups[(row["policy"], row["task"], row["condition"])].append(row)
+        groups[(row["method"], row["replicate"], row["task"], row["condition"])].append(row)
     summary = []
-    for (policy, task, condition), group in sorted(groups.items()):
+    for (method, replicate, task, condition), group in sorted(groups.items()):
         good = [r for r in group if r["success"]]
-        summary.append({"policy": policy, "task": task, "condition": condition,
+        summary.append({"policy": group[0]["policy"], "method": method, "replicate": replicate, "task": task, "condition": condition,
                         "n": len(group), "successes": len(good),
                         "mean_steps_all": statistics.mean(r["env_steps"] for r in group),
                         "mean_steps_success": statistics.mean(r["env_steps"] for r in good) if good else None,
@@ -117,6 +124,7 @@ def audit(root, reference=None):
             "notes": ["Development calibration, not independent confirmation.",
                       "Expert failure does not prove impossibility; no failed scenes excluded.",
                       "Timing includes per-step instrumentation; comparisons require the same instrumentation.",
+                      "process_wall_s includes validation, dependency hashing and startup; total_wall_s begins after preflight.",
                       "Historical parity checks primitive commands/results and initial states; old low-level actions were not archived."]}
 
 
@@ -128,7 +136,7 @@ def main():
     args = parser.parse_args()
     report = audit(args.root, args.reference)
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with args.out.open("x", encoding="utf-8") as handle:
+    with args.out.open("x", encoding="utf-8", newline="\n") as handle:
         json.dump(report, handle, indent=2, ensure_ascii=False, allow_nan=False)
     print(json.dumps({k: report[k] for k in ("complete_valid", "planned", "valid", "errors", "native_parity_verified")}))
     return 0 if report["complete_valid"] else 2
