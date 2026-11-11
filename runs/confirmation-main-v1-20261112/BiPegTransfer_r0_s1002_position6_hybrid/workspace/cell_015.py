@@ -1,0 +1,1 @@
+print('Receiver holding', robo.state(arm=0))

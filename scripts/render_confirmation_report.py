@@ -120,6 +120,17 @@ def markdown(report,comparison_path):
         lines += ["", "### Retained infrastructure outcomes", ""]
         for fault in report["infrastructure_faults"]:
             lines.append(f"- `{fault['id']}`: HTTP {fault['http_status']}; observed backend success {fault['observed_backend_success']}; unknown policy endpoint {fault['unknown_policy_endpoint']}.")
+    lines += ["", "## Observed per-episode time distributions", "",
+              "Supplemental descriptive summaries include every attempt, including early failures and provider interruptions. Process wall time includes simulator startup and teardown; model wait is part of execution time. Concurrent scheduling and availability confound method comparisons, so these values are not controlled speedup estimates. The JSON retains startup/execution distributions and unknown-duration counts as well.", "",
+              "| Setting | Policy | N | Process wall median / p90 (s) | Model wait median / p90 (s) |",
+              "|---|---|---:|---:|---:|"]
+    primary={**report["groups"]["source0/normal"]["arms"], "online":report["native_reference_comparisons_exploratory"]["source0/normal"]["arms"]["online"]}
+    for setting,arms in (("source0/normal",primary),("source0/stress schedules",report["scheduling_comparison_exploratory"]["arms"])):
+        for arm,a in arms.items():
+            t=a["all_attempt_time_distributions"]
+            lines.append(f"| {setting} | {LABELS[arm]} | {a['n']} | "
+                f"{value(t['process_wall_s']['median'])} / {value(t['process_wall_s']['p90'])} | "
+                f"{value(t['model_wait_s']['median'])} / {value(t['model_wait_s']['p90'])} |")
     lines += ["","## Unique confirmation cost and research amortization","",
               "| Resource | All 1,584 attempts |","|---|---:|"]
     for f in COST_FIELDS:

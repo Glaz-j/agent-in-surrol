@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from scripts.compare_confirmation import summarize, totals, compare, ROOT, ARMS, COST_FIELDS
+from scripts.compare_confirmation import summarize, totals, compare, time_distributions, ROOT, ARMS, COST_FIELDS, TIME_FIELDS
 
 
 def row(task, seed, arm, success=True, steps=10):
@@ -42,6 +42,18 @@ class ConfirmationComparison(unittest.TestCase):
     def test_unknown_usage_is_not_zero(self):
         report=totals([{"total_tokens":10},{"total_tokens":None}],("total_tokens",))
         self.assertEqual(report["total_tokens"],{"reported_sum":10,"unknown_episodes":1})
+
+    def test_timing_retains_failed_attempts_and_missingness(self):
+        rows=[{**dict.fromkeys(TIME_FIELDS,t),"valid_success":ok} for t,ok in ((1,False),(9,True),(None,False))]
+        times=time_distributions(rows)
+        self.assertEqual(times['process_wall_s']['median'],5)
+        self.assertEqual(times['process_wall_s']['known_episodes'],2)
+        self.assertEqual(times['process_wall_s']['unknown_episodes'],1)
+        self.assertAlmostEqual(times['process_wall_s']['p90'],8.2)
+        self.assertIsNone(time_distributions([{f:None for f in TIME_FIELDS}])['model_wait_s']['median'])
+        rows[0]['model_wait_s']=-1
+        with self.assertRaisesRegex(ValueError,'duration'):
+            time_distributions(rows)
 
     def test_full_declared_matrix_grouping_and_native_cost_once(self):
         import repro.code_as_action

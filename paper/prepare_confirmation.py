@@ -80,6 +80,14 @@ def tables(report,out):
         value=f"{c['reported_sum']:,.3f}" if field.endswith('_s') or field=='path_m_total' else f"{c['reported_sum']:,}"
         costs.append(f"\\texttt{{{label}}} & {value} & {c['unknown_episodes']}"+r" \\")
     (out/"cost_rows.tex").write_text("\n".join(costs)+"\n",encoding="utf-8")
+    timings=[]
+    primary={**report["groups"]["source0/normal"]["arms"], "online":report["native_reference_comparisons_exploratory"]["source0/normal"]["arms"]["online"]}
+    for setting,arms in (("Normal",primary),("Stress",report["scheduling_comparison_exploratory"]["arms"])):
+        for arm,a in arms.items():
+            t=a["all_attempt_time_distributions"]
+            values=[t[f][stat] for f in ("process_wall_s","model_wait_s") for stat in ("median","p90")]
+            timings.append(f"{setting} & {LABELS[arm]} & {a['n']} & "+" & ".join("--" if v is None else f"{v:.2f}" for v in values)+r" \\")
+    (out/"timing_rows.tex").write_text("\n".join(timings)+"\n",encoding="utf-8")
     group=report["groups"]["source0/normal"]["arms"]
     online=report["native_reference_comparisons_exploratory"]["source0/normal"]["arms"]["online"]
     macros={"ConfirmOriginalSuccess":group["p0"]["successes"],"ConfirmFusionSuccess":group["fusion"]["successes"],

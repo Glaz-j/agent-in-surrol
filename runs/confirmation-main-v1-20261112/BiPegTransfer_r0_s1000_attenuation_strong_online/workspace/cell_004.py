@@ -1,0 +1,1 @@
+print(robo.move_to(list(robo.state(1).grasp_point),1,arm=1,step_clip=.05,max_steps=5)); print(robo.state(1))

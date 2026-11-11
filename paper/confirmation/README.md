@@ -11,7 +11,9 @@ previous completed phase.
   effect figure. Interpretive conclusions must be written from the final audit.
 - `appendix.tex` presents all 24 predeclared contrasts, 24 conditional PSM motion
   comparisons, all 39 source/setting/task rows, native service bounds and unique
-  resource totals.
+  resource totals. Supplemental all-attempt process-wall and model-wait medians
+  and 90th percentiles describe observed durations without a controlled-speedup
+  interpretation; failed and interrupted attempts remain included.
 
 Only after the matrix is terminal and all evidence checks pass, from the
 repository root:

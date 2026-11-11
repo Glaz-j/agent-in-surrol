@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 import hashlib
 from itertools import combinations
 import json
+import numpy as np
 from pathlib import Path
 import sys
 
@@ -21,6 +22,7 @@ TOKEN_FIELDS = ("input_tokens", "output_tokens", "total_tokens", "cached_input_t
 COST_FIELDS = ("env_steps", "path_m_total", "public_state_queries", "local_retries", "model_calls",
                "model_wait_s", "process_wall_s", "startup_s", "execution_s") + TOKEN_FIELDS
 PAIR_COSTS = ("env_steps", "path_m_total", "public_state_queries", "local_retries")
+TIME_FIELDS = ("startup_s", "execution_s", "model_wait_s", "process_wall_s")
 
 
 def scene(row):
@@ -31,6 +33,19 @@ def totals(rows, fields=COST_FIELDS):
     # Cache/reasoning counts are subsets, not additions to total_tokens.
     return {f: {"reported_sum": sum(r.get("request_usage",{}).get(f,{}).get("reported_sum", r[f] if r[f] is not None else 0) for r in rows),
                 "unknown_episodes": sum(r[f] is None for r in rows)} for f in fields}
+
+
+def time_distributions(rows):
+    """All-attempt descriptive occupancy; failures and service faults stay included."""
+    result={}
+    for field in TIME_FIELDS:
+        values=[r[field] for r in rows if r[field] is not None]
+        need(all(np.isfinite(v) and v>=0 for v in values), "invalid observed duration")
+        result[field]={"known_episodes":len(values),"unknown_episodes":len(rows)-len(values),
+                       "median":float(np.median(values)) if values else None,
+                       "p90":float(np.quantile(values,.90)) if values else None,
+                       "min":min(values) if values else None,"max":max(values) if values else None}
+    return result
 
 
 def arm_summary(rows):
@@ -50,6 +65,7 @@ def arm_summary(rows):
             "runtime_statuses": dict(Counter(r["runtime_status"] for r in rows)),
             "invalid_proposals":sum(bool(r["protocol_error"]) for r in rows),
             "all_attempt_costs":totals(rows),
+            "all_attempt_time_distributions":time_distributions(rows),
             "tracking_quality": [{"id":r["id"], "quality":r["tracking_quality"]} for r in rows if r["task"] == "ActiveTrack"]}
 
 
@@ -215,6 +231,7 @@ def compare(audit_path, root):
                 "Native reference is shared across source comparison views and counted once in unique costs.",
                 "Native/scheduling endpoints are observed service-inclusive outcomes. Classified provider faults remain explicit; unknown-endpoint sensitivity bounds do not identify policy capability under uninterrupted service.",
                 "Concurrent times do not establish controlled latency speedups; unchanged ECM controls are separate.",
+                "Per-episode timing medians and p90 are supplemental descriptive summaries over all attempts, including failures and interruptions; no timing hypothesis test is added.",
                 "Unknown token usage is not zero. Cached/reasoning token fields are subsets of input/output."]}
 
 

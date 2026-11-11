@@ -1,0 +1,1 @@
+print('At destination:', robo.state())

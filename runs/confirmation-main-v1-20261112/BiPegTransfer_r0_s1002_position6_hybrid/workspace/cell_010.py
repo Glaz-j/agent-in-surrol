@@ -1,0 +1,1 @@
+print('Source grasp after lifting', robo.state(arm=1))

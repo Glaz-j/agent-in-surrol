@@ -1,0 +1,1 @@
+print('After lift:', robo.state())

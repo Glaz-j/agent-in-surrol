@@ -1,0 +1,136 @@
+{
+  "proposal": {
+    "decision": "replace",
+    "reason": "The last descent did not reach the grasp point; closing and lifting immediately without repairing that approach risks an empty grasp. Replan from live public state, verify both grasps, and reserve time for release and settling.",
+    "cells": [
+      {
+        "title": "Repair grasp and complete live-state bimanual transfer",
+        "code": "import numpy as np\nimport math\n\ndef complete_transfer():\n    a = robo.state(0)\n    b = robo.state(1)\n    print('Checkpoint', a, b)\n    u = 0.01 * a.world_scale\n    ceiling = max(a.tip_pos[2], b.tip_pos[2])\n    def active():\n        s = robo.state(0)\n        return not s.terminated and not s.truncated\n    def move(point, grip, arm, speed, limit):\n        if not active():\n            return None\n        result = robo.move_to(list(point), grip, arm=arm, step_clip=speed, max_steps=min(limit, robo.state().steps_left))\n        print('Move', arm, result)\n        return result\n    def jaw(closed, arm, count):\n        if active():\n            print('Jaw', arm, robo.set_gripper(closed, arm=arm, steps=min(count, robo.state().steps_left)))\n    if not active():\n        return\n    g = np.array(b.grasp_point)\n    high = min(g[2] + 3.0*u, ceiling)\n    # The remaining approach is short: close during descent to clear the open-jaw obstruction.\n    result = move(g, -1, 1, 0.3*u, 4)\n    if not active():\n        return\n    if result is None or not result.reached:\n        print('Grasp approach remains blocked', robo.state(1))\n        return\n    jaw(True, 1, 2)\n    move([g[0], g[1], high], -1, 1, 0.7*u, 5)\n    if not active():\n        return\n    b = robo.state(1)\n    print('Lift verification', b)\n    if not b.holding:\n        print('No verified source grasp; stopping rather than transporting an empty tool')\n        return\n    a = robo.state(0)\n    offset = np.array(a.grasp_point) - np.array(b.tip_pos)\n    carry = np.array(b.tip_pos)\n    carry[1] = 0.3*u - offset[1]\n    carry[2] = high\n    move(carry, -1, 1, 0.7*u, 5)\n    if not active() or not robo.state(1).holding:\n        return\n    a = robo.state(0)\n    handoff = np.array(a.grasp_point)\n    hover = handoff.copy()\n    hover[2] = ceiling\n    angle = a.object_yaw\n    angle += round((a.tip_euler[2] - angle) / math.pi) * math.pi\n    print('Handoff hover', robo.move_to(list(hover), 1, arm=0, target_yaw=angle, step_clip=u, max_steps=min(3, robo.state().steps_left)))\n    if not active():\n        return\n    handoff = np.array(robo.state(0).grasp_point)\n    result = move(handoff, 1, 0, 0.4*u, 4)\n    if not active():\n        return\n    if result is None or not result.reached:\n        print('Receiver approach not reached; retaining source grasp')\n        return\n    jaw(True, 0, 3)\n    jaw(False, 1, 1)\n    if not active():\n        return\n    b = robo.state(1)\n    move([b.tip_pos[0], b.tip_pos[1], ceiling], 1, 1, u, 2)\n    if not active():\n        return\n    a = robo.state(0)\n    print('Handoff verification', a)\n    if not a.holding:\n        print('Receiver did not acquire the block')\n        return\n    # Account for the actual grasp offset after the handoff; the predicate tracks the block base.\n    destination = np.array(a.place_point)\n    destination[:2] = np.array(a.desired_goal)[:2] + np.array(a.tip_pos)[:2] - np.array(a.object_pos)[:2]\n    destination[2] = a.tip_pos[2]\n    remaining = a.steps_left\n    if remaining > 5:\n        move(destination, -1, 0, 0.7*u, remaining - 5)\n    if active():\n        jaw(False, 0, min(6, robo.state().steps_left))\n    if active() and robo.state().steps_left > 0:\n        jaw(False, 0, min(4, robo.state().steps_left))\n\ncomplete_transfer()\nprint('Final public state', robo.state(0), robo.state(1))"
+      }
+    ]
+  },
+  "previous_plan_sha256": "fe49dc1bdf2bd92ea1e4d0f8bdbcefd153169e589a5f2e835e517311fc033edc",
+  "previous_index": 4,
+  "previous_revision": 0,
+  "decision": "replace",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_04fdbd7c5df7df67ddef",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"import numpy as np\\nimport math\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_619846217a8c167483f8",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"def complete_transfer():\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    print('Checkpoint', a, b)\\n    u = 0.01 * a.world_scale\\n    ceiling = max(a.tip_pos[2], b.tip_pos[2])\\n\\n    def active():\\n        s = robo.state(0)\\n        return not s.terminated and (not s.truncated)\\n\\n    def move(point, grip, arm, speed, limit):\\n        if not active():\\n            return None\\n        result = robo.move_to(list(point), grip, arm=arm, step_clip=speed, max_steps=min(limit, robo.state().steps_left))\\n        print('Move', arm, result)\\n        return result\\n\\n    def jaw(closed, arm, count):\\n        if active():\\n            print('Jaw', arm, robo.set_gripper(closed, arm=arm, steps=min(count, robo.state().steps_left)))\\n    if not active():\\n        return\\n    g = np.array(b.grasp_point)\\n    high = min(g[2] + 3.0 * u, ceiling)\\n    result = move(g, -1, 1, 0.3 * u, 4)\\n    if not active():\\n        return\\n    if result is None or not result.reached:\\n        print('Grasp approach remains blocked', robo.state(1))\\n        return\\n    jaw(True, 1, 2)\\n    move([g[0], g[1], high], -1, 1, 0.7 * u, 5)\\n    if not active():\\n        return\\n    b = robo.state(1)\\n    print('Lift verification', b)\\n    if not b.holding:\\n        print('No verified source grasp; stopping rather than transporting an empty tool')\\n        return\\n    a = robo.state(0)\\n    offset = np.array(a.grasp_point) - np.array(b.tip_pos)\\n    carry = np.array(b.tip_pos)\\n    carry[1] = 0.3 * u - offset[1]\\n    carry[2] = high\\n    move(carry, -1, 1, 0.7 * u, 5)\\n    if not active() or not robo.state(1).holding:\\n        return\\n    a = robo.state(0)\\n    handoff = np.array(a.grasp_point)\\n    hover = handoff.copy()\\n    hover[2] = ceiling\\n    angle = a.object_yaw\\n    angle += round((a.tip_euler[2] - angle) / math.pi) * math.pi\\n    print('Handoff hover', robo.move_to(list(hover), 1, arm=0, target_yaw=angle, step_clip=u, max_steps=min(3, robo.state().steps_left)))\\n    if not active():\\n        return\\n    handoff = np.array(robo.state(0).grasp_point)\\n    result = move(handoff, 1, 0, 0.4 * u, 4)\\n    if not active():\\n        return\\n    if result is None or not result.reached:\\n        print('Receiver approach not reached; retaining source grasp')\\n        return\\n    jaw(True, 0, 3)\\n    jaw(False, 1, 1)\\n    if not active():\\n        return\\n    b = robo.state(1)\\n    move([b.tip_pos[0], b.tip_pos[1], ceiling], 1, 1, u, 2)\\n    if not active():\\n        return\\n    a = robo.state(0)\\n    print('Handoff verification', a)\\n    if not a.holding:\\n        print('Receiver did not acquire the block')\\n        return\\n    destination = np.array(a.place_point)\\n    destination[:2] = np.array(a.desired_goal)[:2] + np.array(a.tip_pos)[:2] - np.array(a.object_pos)[:2]\\n    destination[2] = a.tip_pos[2]\\n    remaining = a.steps_left\\n    if remaining > 5:\\n        move(destination, -1, 0, 0.7 * u, remaining - 5)\\n    if active():\\n        jaw(False, 0, min(6, robo.state().steps_left))\\n    if active() and robo.state().steps_left > 0:\\n        jaw(False, 0, min(4, robo.state().steps_left))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_8e28debddb78f44f8664",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"complete_transfer()\\nprint('Final public state', robo.state(0), robo.state(1))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_7d33ece926dda4ed_02",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Replacement program ended; backend determines actual success.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "mapping": [
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "c3bd91bed8e1b7949af5e58b2cbf6a1e492b8d2fe83bc69134224a8a7ab6e1d0",
+          "first_line": 1,
+          "last_line": 1,
+          "block_sha256": "8b9ab99311c569fddbcb25208267d8ca0dacc9dc88ec2c0289793936ab21c940"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "c3bd91bed8e1b7949af5e58b2cbf6a1e492b8d2fe83bc69134224a8a7ab6e1d0",
+          "first_line": 2,
+          "last_line": 2,
+          "block_sha256": "cae965162d8c2c991916d008d4cc54290c80ddd98e0185a2f6079d36b81d4441"
+        }
+      ],
+      "block_sha256": "04fdbd7c5df7df67ddef7c1230b0bdb49b258af04bb2da0dd19bd51255e75800"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "c3bd91bed8e1b7949af5e58b2cbf6a1e492b8d2fe83bc69134224a8a7ab6e1d0",
+          "first_line": 4,
+          "last_line": 89,
+          "block_sha256": "619846217a8c167483f8d504c97ad33ff157d48bf11b25f3086d71ec5ae8aea7"
+        }
+      ],
+      "block_sha256": "619846217a8c167483f8d504c97ad33ff157d48bf11b25f3086d71ec5ae8aea7"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "c3bd91bed8e1b7949af5e58b2cbf6a1e492b8d2fe83bc69134224a8a7ab6e1d0",
+          "first_line": 91,
+          "last_line": 91,
+          "block_sha256": "60b4bebd5d09ff64bf004de29cb575c61d52f8985165bee43f5d4f130adc9c62"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "c3bd91bed8e1b7949af5e58b2cbf6a1e492b8d2fe83bc69134224a8a7ab6e1d0",
+          "first_line": 92,
+          "last_line": 92,
+          "block_sha256": "f43cc74c6ad5fc597d2bf82ba1a1a2e972d6e9bb809a683d8e3255a9fc8015b6"
+        }
+      ],
+      "block_sha256": "8e28debddb78f44f86642e927bdc1763f679805a9ed27dd79fa5cc8957cb254f"
+    },
+    {
+      "source_response": 1,
+      "original": true
+    }
+  ],
+  "next_plan_sha256": "f2e7224f650bc2453eaaa6ce71e148ada174f8f505af3f8b8a47988188aac085"
+}

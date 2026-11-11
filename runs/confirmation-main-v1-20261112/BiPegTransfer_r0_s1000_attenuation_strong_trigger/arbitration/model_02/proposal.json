@@ -1,0 +1,136 @@
+{
+  "proposal": {
+    "decision": "replace",
+    "reason": "The prior program stopped before obtaining a verified grasp and its remaining success report is unsupported. Recover from fresh public state, reacquire the block, perform the handoff, and attempt delivery within the remaining native steps.",
+    "cells": [
+      {
+        "title": "Recover grasp and complete state-driven bimanual transfer",
+        "code": "import numpy as np\nimport math\n\ndef remaining_transfer():\n    a = robo.state(0)\n    b = robo.state(1)\n    print('Recovery state', a, b)\n    unit = 0.01 * a.world_scale\n    ceiling = max(a.tip_pos[2], b.tip_pos[2])\n\n    def live():\n        s = robo.state(0)\n        return not s.terminated and not s.truncated and s.steps_left > 0\n\n    def go(p, grip, arm, speed, count, angle=None, tolerance=None):\n        if not live():\n            return None\n        result = robo.move_to(list(p), gripper=grip, arm=arm, target_yaw=angle, step_clip=speed, tol=tolerance, max_steps=min(count, robo.state(0).steps_left))\n        print('Motion', arm, result)\n        return result\n\n    def jaws(closed, arm, count):\n        if live():\n            print('Grip', arm, robo.set_gripper(closed, arm=arm, steps=min(count, robo.state(0).steps_left)))\n\n    if not live():\n        return\n    if not a.holding and not b.holding:\n        hover = np.array(b.tip_pos)\n        hover[2] += 0.5 * unit\n        angle = b.object_yaw\n        angle += round((b.tip_euler[2] - angle) / math.pi) * math.pi\n        go(hover, 1, 1, unit, 2, angle)\n        if not live():\n            return\n        b = robo.state(1)\n        grip_point = np.array(b.grasp_point)\n        result = go(grip_point, 1, 1, 0.5 * unit, 3)\n        if not live():\n            return\n        b = robo.state(1)\n        if np.linalg.norm(np.array(b.tip_pos) - grip_point) > 0.08 * unit:\n            go(grip_point, -1, 1, 0.3 * unit, 2)\n        jaws(True, 1, 2)\n        if not live():\n            return\n        b = robo.state(1)\n        raised = np.array(b.tip_pos)\n        raised[2] = min(ceiling - 0.6 * unit, max(grip_point[2] + 3.0 * unit, b.desired_goal[2] + 2.5 * unit))\n        go(raised, -1, 1, unit, 4)\n        if not live():\n            return\n        b = robo.state(1)\n        print('Source lift verification', b)\n        if not b.holding:\n            print('Grasp not verified; no unsupported success claim')\n            return\n\n    a = robo.state(0)\n    b = robo.state(1)\n    if not a.holding and b.holding:\n        carry = np.array(b.tip_pos)\n        carry[1] += 0.3 * unit - a.grasp_point[1]\n        carry[1] = min(-0.1 * unit, carry[1])\n        go(carry, -1, 1, 0.7 * unit, 5, tolerance=0.04 * unit)\n        if not live() or not robo.state(1).holding:\n            return\n        a = robo.state(0)\n        hover = np.array(a.grasp_point)\n        hover[2] = ceiling\n        angle = a.object_yaw\n        angle += round((a.tip_euler[2] - angle) / math.pi) * math.pi\n        go(hover, 1, 0, unit, 2, angle, 0.04 * unit)\n        if not live():\n            return\n        grasp = np.array(robo.state(0).grasp_point)\n        result = go(grasp, 1, 0, 0.5 * unit, 3)\n        if not live():\n            return\n        if np.linalg.norm(np.array(robo.state(0).tip_pos) - grasp) > 0.08 * unit:\n            print('Receiver too far from grasp point; preserving source grip')\n            return\n        jaws(True, 0, 3)\n        jaws(False, 1, 1)\n        if not live():\n            return\n        b = robo.state(1)\n        retreat = np.array(b.tip_pos)\n        retreat[2] = ceiling\n        go(retreat, 1, 1, unit, 2, tolerance=0.04 * unit)\n        if not live():\n            return\n        a = robo.state(0)\n        print('Receiver verification', a)\n        if not a.holding:\n            jaws(True, 0, 1)\n            a = robo.state(0)\n        if not a.holding:\n            print('Handoff not verified')\n            return\n\n    if not live():\n        return\n    a = robo.state(0)\n    if a.holding:\n        target = np.array(a.place_point)\n        target[:2] = np.array(a.desired_goal)[:2] + np.array(a.tip_pos)[:2] - np.array(a.object_pos)[:2]\n        target[2] = a.tip_pos[2]\n        available = a.steps_left\n        if available > 4:\n            go(target, -1, 0, 0.8 * unit, available - 4, tolerance=0.04 * unit)\n        if not live():\n            return\n        a = robo.state(0)\n        error = np.array(a.desired_goal)[:2] - np.array(a.object_pos)[:2]\n        if np.linalg.norm(error) > 0.12 * unit and a.steps_left > 5:\n            corrected = np.array(a.tip_pos)\n            corrected[:2] += error\n            go(corrected, -1, 0, 0.7 * unit, min(2, a.steps_left - 4))\n        if live():\n            jaws(False, 0, min(8, robo.state(0).steps_left))\n        if live():\n            jaws(False, 0, min(8, robo.state(0).steps_left))\n\nremaining_transfer()\nprint('Authoritative final states', robo.state(0), robo.state(1))"
+      }
+    ]
+  },
+  "previous_plan_sha256": "f2e7224f650bc2453eaaa6ce71e148ada174f8f505af3f8b8a47988188aac085",
+  "previous_index": 3,
+  "previous_revision": 1,
+  "decision": "replace",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_04fdbd7c5df7df67ddef",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"import numpy as np\\nimport math\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_6166d0189b3ca042c00f",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"def remaining_transfer():\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    print('Recovery state', a, b)\\n    unit = 0.01 * a.world_scale\\n    ceiling = max(a.tip_pos[2], b.tip_pos[2])\\n\\n    def live():\\n        s = robo.state(0)\\n        return not s.terminated and (not s.truncated) and (s.steps_left > 0)\\n\\n    def go(p, grip, arm, speed, count, angle=None, tolerance=None):\\n        if not live():\\n            return None\\n        result = robo.move_to(list(p), gripper=grip, arm=arm, target_yaw=angle, step_clip=speed, tol=tolerance, max_steps=min(count, robo.state(0).steps_left))\\n        print('Motion', arm, result)\\n        return result\\n\\n    def jaws(closed, arm, count):\\n        if live():\\n            print('Grip', arm, robo.set_gripper(closed, arm=arm, steps=min(count, robo.state(0).steps_left)))\\n    if not live():\\n        return\\n    if not a.holding and (not b.holding):\\n        hover = np.array(b.tip_pos)\\n        hover[2] += 0.5 * unit\\n        angle = b.object_yaw\\n        angle += round((b.tip_euler[2] - angle) / math.pi) * math.pi\\n        go(hover, 1, 1, unit, 2, angle)\\n        if not live():\\n            return\\n        b = robo.state(1)\\n        grip_point = np.array(b.grasp_point)\\n        result = go(grip_point, 1, 1, 0.5 * unit, 3)\\n        if not live():\\n            return\\n        b = robo.state(1)\\n        if np.linalg.norm(np.array(b.tip_pos) - grip_point) > 0.08 * unit:\\n            go(grip_point, -1, 1, 0.3 * unit, 2)\\n        jaws(True, 1, 2)\\n        if not live():\\n            return\\n        b = robo.state(1)\\n        raised = np.array(b.tip_pos)\\n        raised[2] = min(ceiling - 0.6 * unit, max(grip_point[2] + 3.0 * unit, b.desired_goal[2] + 2.5 * unit))\\n        go(raised, -1, 1, unit, 4)\\n        if not live():\\n            return\\n        b = robo.state(1)\\n        print('Source lift verification', b)\\n        if not b.holding:\\n            print('Grasp not verified; no unsupported success claim')\\n            return\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    if not a.holding and b.holding:\\n        carry = np.array(b.tip_pos)\\n        carry[1] += 0.3 * unit - a.grasp_point[1]\\n        carry[1] = min(-0.1 * unit, carry[1])\\n        go(carry, -1, 1, 0.7 * unit, 5, tolerance=0.04 * unit)\\n        if not live() or not robo.state(1).holding:\\n            return\\n        a = robo.state(0)\\n        hover = np.array(a.grasp_point)\\n        hover[2] = ceiling\\n        angle = a.object_yaw\\n        angle += round((a.tip_euler[2] - angle) / math.pi) * math.pi\\n        go(hover, 1, 0, unit, 2, angle, 0.04 * unit)\\n        if not live():\\n            return\\n        grasp = np.array(robo.state(0).grasp_point)\\n        result = go(grasp, 1, 0, 0.5 * unit, 3)\\n        if not live():\\n            return\\n        if np.linalg.norm(np.array(robo.state(0).tip_pos) - grasp) > 0.08 * unit:\\n            print('Receiver too far from grasp point; preserving source grip')\\n            return\\n        jaws(True, 0, 3)\\n        jaws(False, 1, 1)\\n        if not live():\\n            return\\n        b = robo.state(1)\\n        retreat = np.array(b.tip_pos)\\n        retreat[2] = ceiling\\n        go(retreat, 1, 1, unit, 2, tolerance=0.04 * unit)\\n        if not live():\\n            return\\n        a = robo.state(0)\\n        print('Receiver verification', a)\\n        if not a.holding:\\n            jaws(True, 0, 1)\\n            a = robo.state(0)\\n        if not a.holding:\\n            print('Handoff not verified')\\n            return\\n    if not live():\\n        return\\n    a = robo.state(0)\\n    if a.holding:\\n        target = np.array(a.place_point)\\n        target[:2] = np.array(a.desired_goal)[:2] + np.array(a.tip_pos)[:2] - np.array(a.object_pos)[:2]\\n        target[2] = a.tip_pos[2]\\n        available = a.steps_left\\n        if available > 4:\\n            go(target, -1, 0, 0.8 * unit, available - 4, tolerance=0.04 * unit)\\n        if not live():\\n            return\\n        a = robo.state(0)\\n        error = np.array(a.desired_goal)[:2] - np.array(a.object_pos)[:2]\\n        if np.linalg.norm(error) > 0.12 * unit and a.steps_left > 5:\\n            corrected = np.array(a.tip_pos)\\n            corrected[:2] += error\\n            go(corrected, -1, 0, 0.7 * unit, min(2, a.steps_left - 4))\\n        if live():\\n            jaws(False, 0, min(8, robo.state(0).steps_left))\\n        if live():\\n            jaws(False, 0, min(8, robo.state(0).steps_left))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_3c9c12323e93c2cc78c6",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"remaining_transfer()\\nprint('Authoritative final states', robo.state(0), robo.state(1))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_551a56ce3b5cf8d5_02",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Replacement program ended; backend determines actual success.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "mapping": [
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "8993e19d7ef690ac0f76b4c0b841323d445f3556cf0a6ec049a45b7ee22a5ec6",
+          "first_line": 1,
+          "last_line": 1,
+          "block_sha256": "8b9ab99311c569fddbcb25208267d8ca0dacc9dc88ec2c0289793936ab21c940"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "8993e19d7ef690ac0f76b4c0b841323d445f3556cf0a6ec049a45b7ee22a5ec6",
+          "first_line": 2,
+          "last_line": 2,
+          "block_sha256": "cae965162d8c2c991916d008d4cc54290c80ddd98e0185a2f6079d36b81d4441"
+        }
+      ],
+      "block_sha256": "04fdbd7c5df7df67ddef7c1230b0bdb49b258af04bb2da0dd19bd51255e75800"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "8993e19d7ef690ac0f76b4c0b841323d445f3556cf0a6ec049a45b7ee22a5ec6",
+          "first_line": 4,
+          "last_line": 123,
+          "block_sha256": "6166d0189b3ca042c00fe20dd122a807068789fe7d789dc98a4fbe0d695392a0"
+        }
+      ],
+      "block_sha256": "6166d0189b3ca042c00fe20dd122a807068789fe7d789dc98a4fbe0d695392a0"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "8993e19d7ef690ac0f76b4c0b841323d445f3556cf0a6ec049a45b7ee22a5ec6",
+          "first_line": 125,
+          "last_line": 125,
+          "block_sha256": "1857036233d0d3e446ed046d264cec7713b44562749dd4d80a8318294508aefe"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "8993e19d7ef690ac0f76b4c0b841323d445f3556cf0a6ec049a45b7ee22a5ec6",
+          "first_line": 126,
+          "last_line": 126,
+          "block_sha256": "c0de27c2ab9af85e7abcec613b96e1ce1d2e283519f4cb0e9e931b7abc62a7a5"
+        }
+      ],
+      "block_sha256": "3c9c12323e93c2cc78c6a23f3ebb1be27a2175b3e24d62f29cbe31ca3f3766fb"
+    },
+    {
+      "source_response": 1,
+      "original": true
+    }
+  ],
+  "next_plan_sha256": "abdd474f32a78ad472adb165834a8b9f2b338cf2cecb269a097e3b5e8674bda1"
+}

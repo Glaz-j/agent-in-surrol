@@ -1,0 +1,487 @@
+{
+  "proposal": {
+    "decision": "replace",
+    "reason": "Recompute all remaining targets from current public state, verify the lift and handoff, and reserve steps for release rather than relying on cached coordinates or an assumed success summary.",
+    "cells": [
+      {
+        "title": "Read live state and complete source grasp",
+        "code": "import numpy as np\nimport math\ns0 = robo.state(0)\ns1 = robo.state(1)\nprint(s0)\nprint(s1)\nu = 0.01 * s1.world_scale\nceiling = max(s0.tip_pos[2], s1.tip_pos[2])\ng = np.array(s1.grasp_point)\ncarry_z = min(g[2] + 3.0*u, ceiling)\ndef active():\n    s = robo.state()\n    return not s.success and not s.truncated and s.steps_left > 0\nif active() and not s1.holding:\n    print(robo.move_to(g.tolist(), 1, arm=1, step_clip=0.4*u, max_steps=2))\nif active() and not robo.state(1).holding:\n    print(robo.set_gripper(True, arm=1, steps=3))"
+      },
+      {
+        "title": "Lift and verify attachment",
+        "code": "if active():\n    s = robo.state(1)\n    lift = [s.tip_pos[0], s.tip_pos[1], carry_z]\n    print(robo.move_to(lift, -1, arm=1, step_clip=0.7*u, max_steps=7))\nprint(robo.state(1))"
+      },
+      {
+        "title": "Bring both grasp links to the handoff region",
+        "code": "if active() and robo.state(1).holding:\n    a = robo.state(0)\n    b = robo.state(1)\n    delta_y = -0.5*(a.grasp_point[1] + b.grasp_point[1])\n    destination = np.array(b.tip_pos)\n    destination[1] += delta_y\n    destination[1] = min(destination[1], 0.0)\n    print(robo.move_to(destination.tolist(), -1, arm=1, step_clip=0.7*u, max_steps=4))\nprint(robo.state(0))"
+      },
+      {
+        "title": "Approach the receiving grasp vertically and close",
+        "code": "if active() and robo.state(1).holding:\n    a = robo.state(0)\n    handoff = np.array(a.grasp_point)\n    hover = handoff.copy()\n    hover[2] = min(ceiling, handoff[2] + 0.8*u)\n    yaw = a.tip_euler[2] + ((a.object_yaw - a.tip_euler[2] + math.pi/2) % math.pi - math.pi/2)\n    print(robo.move_to(hover.tolist(), 1, arm=0, target_yaw=yaw, step_clip=u, max_steps=3))\n    if active():\n        handoff = np.array(robo.state(0).grasp_point)\n        print(robo.move_to(handoff.tolist(), 1, arm=0, step_clip=0.4*u, max_steps=5))\n    if active():\n        a = robo.state(0)\n        grasp_error = np.linalg.norm(np.array(a.tip_pos) - np.array(a.grasp_point))\n        if grasp_error < 0.06*u:\n            print(robo.set_gripper(True, arm=0, steps=3))\n            if active():\n                print(robo.set_gripper(False, arm=1, steps=2))\nprint(robo.state(0))"
+      },
+      {
+        "title": "Retreat donor upward and transport with receiver",
+        "code": "if active() and robo.state(0).holding:\n    b = robo.state(1)\n    retreat = [b.tip_pos[0], b.tip_pos[1], ceiling]\n    print(robo.move_to(retreat, 1, arm=1, step_clip=u, max_steps=2))\n    if active():\n        a = robo.state(0)\n        destination = a.place_point if a.place_point is not None else a.desired_goal\n        transport = [destination[0], destination[1], a.tip_pos[2]]\n        allowance = max(1, min(7, a.steps_left - 6))\n        print(robo.move_to(transport, -1, arm=0, step_clip=0.7*u, max_steps=allowance))\nprint(robo.state(0))"
+      },
+      {
+        "title": "Release and report the native outcome",
+        "code": "if active() and robo.state(0).holding:\n    print(robo.set_gripper(False, arm=0, steps=min(6, robo.state().steps_left)))\ns = robo.state()\nprint('Native success:', s.success, 'steps:', s.step, 'remaining:', s.steps_left, 'distance:', s.goal_dist)\nprint(s)"
+      }
+    ]
+  },
+  "previous_plan_sha256": "fe49dc1bdf2bd92ea1e4d0f8bdbcefd153169e589a5f2e835e517311fc033edc",
+  "previous_index": 4,
+  "previous_revision": 0,
+  "decision": "replace",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_1aab7898b0cc98e0dab6",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"import numpy as np\\nimport math\\ns0 = robo.state(0)\\ns1 = robo.state(1)\\nprint(s0)\\nprint(s1)\\nu = 0.01 * s1.world_scale\\nceiling = max(s0.tip_pos[2], s1.tip_pos[2])\\ng = np.array(s1.grasp_point)\\ncarry_z = min(g[2] + 3.0 * u, ceiling)\\ndef active():\\n    s = robo.state()\\n    return not s.success and (not s.truncated) and (s.steps_left > 0)\\nif active() and (not s1.holding):\\n    print(robo.move_to(g.tolist(), 1, arm=1, step_clip=0.4 * u, max_steps=2))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_b5893798c995e44a05c0",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"if active() and (not robo.state(1).holding):\\n    print(robo.set_gripper(True, arm=1, steps=3))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_44f7ea485f5596dbf535",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"if active():\\n    s = robo.state(1)\\n    lift = [s.tip_pos[0], s.tip_pos[1], carry_z]\\n    print(robo.move_to(lift, -1, arm=1, step_clip=0.7 * u, max_steps=7))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_58058b4e374b952feb4e",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"print(robo.state(1))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_05a0d61d8af5a80d5b2a",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"if active() and robo.state(1).holding:\\n    a = robo.state(0)\\n    b = robo.state(1)\\n    delta_y = -0.5 * (a.grasp_point[1] + b.grasp_point[1])\\n    destination = np.array(b.tip_pos)\\n    destination[1] += delta_y\\n    destination[1] = min(destination[1], 0.0)\\n    print(robo.move_to(destination.tolist(), -1, arm=1, step_clip=0.7 * u, max_steps=4))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_3b808c766362bf4a37ad",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"print(robo.state(0))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_6a2ec715fc203d4ec154",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"if active() and robo.state(1).holding:\\n    a = robo.state(0)\\n    handoff = np.array(a.grasp_point)\\n    hover = handoff.copy()\\n    hover[2] = min(ceiling, handoff[2] + 0.8 * u)\\n    yaw = a.tip_euler[2] + ((a.object_yaw - a.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2)\\n    print(robo.move_to(hover.tolist(), 1, arm=0, target_yaw=yaw, step_clip=u, max_steps=3))\\n    if active():\\n        handoff = np.array(robo.state(0).grasp_point)\\n        print(robo.move_to(handoff.tolist(), 1, arm=0, step_clip=0.4 * u, max_steps=5))\\n    if active():\\n        a = robo.state(0)\\n        grasp_error = np.linalg.norm(np.array(a.tip_pos) - np.array(a.grasp_point))\\n        if grasp_error < 0.06 * u:\\n            print(robo.set_gripper(True, arm=0, steps=3))\\n            if active():\\n                print(robo.set_gripper(False, arm=1, steps=2))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_3b808c766362bf4a37ad",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"print(robo.state(0))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_f9a1ee31e6d1899ea6c0",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"if active() and robo.state(0).holding:\\n    b = robo.state(1)\\n    retreat = [b.tip_pos[0], b.tip_pos[1], ceiling]\\n    print(robo.move_to(retreat, 1, arm=1, step_clip=u, max_steps=2))\\n    if active():\\n        a = robo.state(0)\\n        destination = a.place_point if a.place_point is not None else a.desired_goal\\n        transport = [destination[0], destination[1], a.tip_pos[2]]\\n        allowance = max(1, min(7, a.steps_left - 6))\\n        print(robo.move_to(transport, -1, arm=0, step_clip=0.7 * u, max_steps=allowance))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_3b808c766362bf4a37ad",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"print(robo.state(0))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_9826743eaed09d759322",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"if active() and robo.state(0).holding:\\n    print(robo.set_gripper(False, arm=0, steps=min(6, robo.state().steps_left)))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "guarded_c5b48ed95b7e1f5c524e",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\": \"s = robo.state()\\nprint('Native success:', s.success, 'steps:', s.step, 'remaining:', s.steps_left, 'distance:', s.goal_dist)\\nprint(s)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_ccc786c4fb6840b1_07",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Replacement program ended; backend determines actual success.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "mapping": [
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 1,
+          "last_line": 1,
+          "block_sha256": "8b9ab99311c569fddbcb25208267d8ca0dacc9dc88ec2c0289793936ab21c940"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 2,
+          "last_line": 2,
+          "block_sha256": "cae965162d8c2c991916d008d4cc54290c80ddd98e0185a2f6079d36b81d4441"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 3,
+          "last_line": 3,
+          "block_sha256": "8f879d5bd1dcb8392a391745f448a187847145d08d9ad1b017cc42feb3fb10ea"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 4,
+          "last_line": 4,
+          "block_sha256": "e5a214fbe76ff065221d6fde60daa53ec909a5022c1e10022b70085ddd3d82fe"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 5,
+          "last_line": 5,
+          "block_sha256": "f35abd59b0a87a9675132f13bda225a7e7c7dca6011346d66fa2cb379535ca9d"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 6,
+          "last_line": 6,
+          "block_sha256": "4282a66d30600f90a15d64c4f871d22c6e3a067c0070707bc17588819e3fe555"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 7,
+          "last_line": 7,
+          "block_sha256": "efb1c2adbd37ad61d8aa3e478e569f16a1b4bdc457c7c4eddf90ae72a1f50da8"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 8,
+          "last_line": 8,
+          "block_sha256": "b122fc62848bb7771a320df1d2bfe2634d4f187080cf916391563eb2333c87d0"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 9,
+          "last_line": 9,
+          "block_sha256": "04dbe4029c10b16c0cc320edbf1c1b92a72028e86729cf45bdea9858985501d4"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 10,
+          "last_line": 10,
+          "block_sha256": "cc9dfb93da2c5a01d0dfe68df9caaa722aff6df6433d62a83a9616f7d51b5314"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 11,
+          "last_line": 13,
+          "block_sha256": "c07ea5e3ba829cb84f5fee170084b53cd3079a8784d4c702effb95da0d34a086"
+        },
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 14,
+          "last_line": 15,
+          "block_sha256": "2e7a3c96aec546c78008d25a57d343be9913511b943116c5827ff84bc3a1c266"
+        }
+      ],
+      "block_sha256": "1aab7898b0cc98e0dab655eb28960de9158128762e9d5f1307c59860920d6b5a"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 0,
+          "original": false,
+          "source_code_sha256": "93e6806e53346bd32f32bc34501b50fb65fc727c9d3ab22e717111698e2e97b9",
+          "first_line": 16,
+          "last_line": 17,
+          "block_sha256": "b5893798c995e44a05c0fcaf4fa9c69c092b0143cee884c4458aa601292aa5e8"
+        }
+      ],
+      "block_sha256": "b5893798c995e44a05c0fcaf4fa9c69c092b0143cee884c4458aa601292aa5e8"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 1,
+          "original": false,
+          "source_code_sha256": "f1f72de154fdc7f0c269e454c5fdfb8f8e4bc958314feb663bef5fb4afdae88b",
+          "first_line": 1,
+          "last_line": 4,
+          "block_sha256": "44f7ea485f5596dbf535782e21ec24f411a2e517f1da8fd98749eaf6cf16b11a"
+        }
+      ],
+      "block_sha256": "44f7ea485f5596dbf535782e21ec24f411a2e517f1da8fd98749eaf6cf16b11a"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 1,
+          "original": false,
+          "source_code_sha256": "f1f72de154fdc7f0c269e454c5fdfb8f8e4bc958314feb663bef5fb4afdae88b",
+          "first_line": 5,
+          "last_line": 5,
+          "block_sha256": "58058b4e374b952feb4ec9bb8674fe858a7dd14b1366cdd86e206f2b00c99747"
+        }
+      ],
+      "block_sha256": "58058b4e374b952feb4ec9bb8674fe858a7dd14b1366cdd86e206f2b00c99747"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 2,
+          "original": false,
+          "source_code_sha256": "6a2bcf5f4f14b2c6cf5c989e691a5869bf09719fb2bf20958edffeb0b91e6ff2",
+          "first_line": 1,
+          "last_line": 8,
+          "block_sha256": "05a0d61d8af5a80d5b2a9c56cd3d3372a8d158365735af736775d363c29d7ad4"
+        }
+      ],
+      "block_sha256": "05a0d61d8af5a80d5b2a9c56cd3d3372a8d158365735af736775d363c29d7ad4"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 2,
+          "original": false,
+          "source_code_sha256": "6a2bcf5f4f14b2c6cf5c989e691a5869bf09719fb2bf20958edffeb0b91e6ff2",
+          "first_line": 9,
+          "last_line": 9,
+          "block_sha256": "3b808c766362bf4a37ad8f9451c21ad9e45fc945a7e97e10e91840bc0b92b37e"
+        }
+      ],
+      "block_sha256": "3b808c766362bf4a37ad8f9451c21ad9e45fc945a7e97e10e91840bc0b92b37e"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 3,
+          "original": false,
+          "source_code_sha256": "d7ea490a8e2ce70845acef2ba620976fc8e2ed8f5b69e3254f9d1950b646ea88",
+          "first_line": 1,
+          "last_line": 17,
+          "block_sha256": "6a2ec715fc203d4ec154f547a5ccd0f398b9e10becdeb6c67318363c90e0c3ab"
+        }
+      ],
+      "block_sha256": "6a2ec715fc203d4ec154f547a5ccd0f398b9e10becdeb6c67318363c90e0c3ab"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 3,
+          "original": false,
+          "source_code_sha256": "d7ea490a8e2ce70845acef2ba620976fc8e2ed8f5b69e3254f9d1950b646ea88",
+          "first_line": 18,
+          "last_line": 18,
+          "block_sha256": "3b808c766362bf4a37ad8f9451c21ad9e45fc945a7e97e10e91840bc0b92b37e"
+        }
+      ],
+      "block_sha256": "3b808c766362bf4a37ad8f9451c21ad9e45fc945a7e97e10e91840bc0b92b37e"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 4,
+          "original": false,
+          "source_code_sha256": "f9bf8282ca138a3122d677df5de56b9d91dd8d853c879c6f14f620c21048e6d2",
+          "first_line": 1,
+          "last_line": 10,
+          "block_sha256": "f9a1ee31e6d1899ea6c0dd20bc4458d4767a81940f1ceeeda4f64433b61279dc"
+        }
+      ],
+      "block_sha256": "f9a1ee31e6d1899ea6c0dd20bc4458d4767a81940f1ceeeda4f64433b61279dc"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 4,
+          "original": false,
+          "source_code_sha256": "f9bf8282ca138a3122d677df5de56b9d91dd8d853c879c6f14f620c21048e6d2",
+          "first_line": 11,
+          "last_line": 11,
+          "block_sha256": "3b808c766362bf4a37ad8f9451c21ad9e45fc945a7e97e10e91840bc0b92b37e"
+        }
+      ],
+      "block_sha256": "3b808c766362bf4a37ad8f9451c21ad9e45fc945a7e97e10e91840bc0b92b37e"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 5,
+          "original": false,
+          "source_code_sha256": "3ec8d9594b5cb11f606d06d22751d96919d9d2761d9324956f5d05906c202a31",
+          "first_line": 1,
+          "last_line": 2,
+          "block_sha256": "9826743eaed09d75932203e44e0b5174b6954e69ec33dee3b0a6dfe843913c3f"
+        }
+      ],
+      "block_sha256": "9826743eaed09d75932203e44e0b5174b6954e69ec33dee3b0a6dfe843913c3f"
+    },
+    {
+      "source_statements": [
+        {
+          "source_response": 5,
+          "original": false,
+          "source_code_sha256": "3ec8d9594b5cb11f606d06d22751d96919d9d2761d9324956f5d05906c202a31",
+          "first_line": 3,
+          "last_line": 3,
+          "block_sha256": "136a98fc627807aca33dc6f1d8fcee03187256c86dab30973d350aa509626502"
+        },
+        {
+          "source_response": 5,
+          "original": false,
+          "source_code_sha256": "3ec8d9594b5cb11f606d06d22751d96919d9d2761d9324956f5d05906c202a31",
+          "first_line": 4,
+          "last_line": 4,
+          "block_sha256": "8ee68dd4aa04b0f691e9b165d9adc2d29dc65a04c8d165c64e59a6cd029b41a6"
+        },
+        {
+          "source_response": 5,
+          "original": false,
+          "source_code_sha256": "3ec8d9594b5cb11f606d06d22751d96919d9d2761d9324956f5d05906c202a31",
+          "first_line": 5,
+          "last_line": 5,
+          "block_sha256": "eca3147da2e30d9ab87c46ac1a792889c7147d089469c18f4d29416306436f56"
+        }
+      ],
+      "block_sha256": "c5b48ed95b7e1f5c524e3bdbddab4eb2d603895d224cba04a25cb41cec2f2815"
+    },
+    {
+      "source_response": 6,
+      "original": true
+    }
+  ],
+  "next_plan_sha256": "84b5b3710e4bc1e06c55f6bcbaeb7c14dff67c0b0e81323ca3390321e487f7e8"
+}

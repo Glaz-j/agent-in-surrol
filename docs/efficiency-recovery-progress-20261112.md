@@ -78,3 +78,9 @@ GauzeRetrieve 源程序 0、种子 1000 的提速组合出现 `lift_without_obje
 [成本检查点 02](../results/efficiency-recovery-20261112/cost-inventory-confirmation-checkpoint02.json)记录本轮截至该快照的 2,248 次物理尝试及含源程序构建的 9,653,042 个已知 tokens，另有三次请求用量未知。它与语义审计是分别取得的进行中快照，覆盖时点不同；全矩阵结束后仍需最终汇总。
 
 独立确认的[论文呈现组件](../paper/confirmation/README.md)已准备：完整设计说明、所有预定配对检验、运动效率、39 个任务分组、调度、在线未知结果界限和全部成本。生成器在合成夹具上通过结构检查，七页排版样本完成视觉检查并修正浮动表格造成的空标题页。正式数值文件仍只允许由完整审计生成；当前公开 PDF 没有填入任何合成数据或未完成排名。
+
+## 第五个运行检查点
+
+[检查点 05](../results/efficiency-recovery-20261112/confirmation-main-checkpoint05-audit.json)已审计 656 个原始尝试：654 个无服务故障结果和同样两例已分类的服务中断，没有新增审计错误。各组覆盖仍不齐，保留[未完成案例描述](../results/efficiency-recovery-20261112/confirmation-main-checkpoint05-failures.json)，不作最终排名。
+
+最终报告另增加每次执行的进程墙钟时间和模型等待时间的中位数、90 分位数。这是基于全部尝试的补充描述，保留失败和服务中断，并记录缺失值数量；不增加假设检验，也不把并发、提前失败或服务延迟带来的差异称为受控提速。
