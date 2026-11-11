@@ -1,8 +1,8 @@
 # Development-screen manuscript components
 
-These components prepare the completed efficiency/recovery screens for the next
-manuscript revision. They contain **development results only**. They do not read
-the active independent run and are not yet included in `paper/main.pdf`.
+These components are integrated into the complete research manuscript. They
+contain **development results only**, kept distinct from the independently
+audited confirmation section. The generator reads only completed screen reports.
 
 - `framing.tex`: replacement introduction centered on the resources spent on
   motion, local recovery and inference. It states the study design without
@@ -39,7 +39,6 @@ allow `1e-12` cross-Python summation differences; counts, success labels and has
 remain exact. All fourteen source reports are recorded by SHA-256. It runs no
 model or simulator. `--tables-only` omits Matplotlib.
 
-The main paper will incorporate these components together with the completed,
-audited independent result. The current published PDF continues to represent the
-previous completed phase. Use the full results and their denominators rather than
-the plots alone when interpreting the screens.
+The main paper incorporates these components alongside the completed, audited
+independent result. Use the full results and their denominators rather than the
+plots alone when interpreting the screens.

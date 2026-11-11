@@ -38,3 +38,9 @@ The discussion distinguishes inference interaction, physical movement and
 end-to-end completion time. It does not treat these papers' results as matched
 SurRoL controls, nor claim that the software optimizers were fully reproduced.
 The ongoing robot campaign is recorded separately in the development protocols.
+
+## Revision 4: complete mechanism and independent study
+
+The integrated manuscript cites all 24 entries. The additional [RoboDoctor primary record](https://arxiv.org/abs/2610.35604), verified on 2026-11-12, informs the discussion of when to intervene, how to allocate control, and how applicability conditions affect reusable experience. It is discussed as related work rather than a matched full-system reproduction. All related-work prose is consolidated in `campaign/related_work.tex`.
+
+This revision integrates the completed ten-mechanism screen and 1,584-attempt independent result. Manuscript preparation itself makes no additional robot executions or model requests. Earlier literature-update sections above retain their historical status statements.

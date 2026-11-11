@@ -17,267 +17,56 @@
 \maketitle
 \lhead{Project preprint \hfill November 12, 2026}
 \begin{abstract}
-High task success can conceal large differences in the cost and reusability of robot agents. We present \project, a code-based control and evaluation system covering all ten surgical robot simulation tasks in SurRoL. Under exact-state observations, expert task knowledge, and shared control primitives, an Astra agent achieves 99/100 prescribed outcomes. In a separate comparison across 100 matched scenarios, Python cells and direct primitive tools both achieve 99/100, while cells use \ReplyReduction\% fewer model replies and \TokenReduction\% fewer total reported tokens. State-changing primitive calls remain nearly identical: 421 versus 420. We then freeze the ten seed-0 programs and execute them with live state feedback but no online language-model calls, obtaining 88/90 on the remaining development scenarios. A budgeted repair study further improves a three-task, 120-scenario development bank from 114 to 119 successes, repairing five failures without introducing a regression. Together, these results show how executable programs concentrate model inference in generation and revision while supporting economical, reusable execution. They make interface efficiency and program reuse informative evaluation axes when success alone has little remaining resolution. Code, protocols, programs, and raw evidence are available at \url{https://github.com/Glaz-j/pyrua-surrol}.
+When robot agents approach perfect benchmark success, the next opportunity lies
+in how much motion, recovery, and inference their programs require.
+We present \project, an execution and evaluation system covering all ten SurRoL
+tasks, and study these resources under exact-state observations and shared
+expert control primitives. Starting from a native Astra baseline of 99/100,
+we screen ten improvement mechanisms and freeze a 1,584-attempt independent
+evaluation. A compact controller combining motion parameterization with bounded
+local continuation improves disturbance completion from 24/36, 18/36, and 19/36
+to 36/36, 29/36, and 35/36 across three separately reported program sources,
+without online model calls. Against recovery alone, it reduces task-macro
+physical steps by 11.4--12.9\% on pairwise successful disturbance scenes.
+The controls identify where the gains arise: simple completion flags match or
+exceed the richer progress monitor, while faster motion introduces normal-scene
+regressions. On the 36 source-zero disturbance scenes, local-only execution,
+local-first inference, and periodic inference all complete every task with
+zero, six, and 69 model calls, respectively. Generated recovery libraries,
+feedback selection, and additional search do not consistently improve on
+their simpler controls. The resulting evidence locates the strongest gains in
+motion parameterization and bounded local recovery, and establishes explicit
+tests for when additional inference earns its cost. We release frozen protocols,
+programs, paired outcomes, and construction-to-deployment accounting at
+\url{https://github.com/Glaz-j/pyrua-surrol}.
 \end{abstract}
 
-\section{Introduction}
-Language-model robot agents increasingly combine semantic planning with executable skills. SayCan grounds skill selection in physical affordances \citep{ahn2022saycan}, while Inner Monologue feeds execution outcomes back into language-based planning \citep{huang2022inner}. Programs provide a complementary mechanism: they inspect state, compute coordinates, branch on feedback, and complete several actions before returning to the model. Code as Policies develops this representation for embodied control \citep{liang2023code}; CodeAct and PyRUA-Lean make code execution part of an interactive agent loop \citep{wang2024codeact,si2026pyrua}. Together, these ideas raise a central systems question: how much language-model interaction is actually needed to produce successful robot behavior?
-
-SurRoL provides a compact but diverse setting for studying this opportunity. Its ten tasks span single-arm manipulation, bimanual transfer, camera positioning, camera orientation, and visual target tracking \citep{xu2021surrol}. Their shared surgical robotics setting masks substantial differences in action semantics. A successful grasp may require lifting after closure; motion feedback and task success can disagree; camera tracking requires sustained control rather than a terminal placement. A useful code interface must expose these distinctions while preserving the simulator's scoring rules.
-
-An Astra agent using our current state-based adapter achieves 99/100 prescribed outcomes across all ten tasks. At this operating point, aggregate success has little resolution for comparing interfaces. We therefore pair code cells and direct primitive tools on identical initial conditions, task knowledge, control primitives, and model-reply budgets. Both obtain 99/100, but their interaction costs differ sharply: cells require 382 replies and 4.55 million tokens, compared with 708 replies and 8.53 million tokens for tools. State-changing primitive counts differ by just one. Similar physical workloads thus coexist with substantially different demands on language-model inference.
-
-Executable policies also survive beyond the conversation that produced them. We freeze each task's original seed-0 program, retaining its live state queries and control logic. These programs execute through the same runtime without online model requests and solve 88 of the other 90 development scenarios. On a larger bank for three manipulation tasks, the frozen programs solve 114/120. A controlled, two-round repair study raises this to 119/120 with failure-aware, geometry-diverse test selection. Simpler rewriting and summary-feedback baselines already reach 117/120 and 118/120, respectively. The full comparison reveals both the strength of the original programs and the small but measurable remaining repair opportunity.
-
-We contribute a complete ten-task SurRoL integration, a matched study of interface efficiency at near-ceiling success, and a budgeted evaluation of program reuse and repair. The accompanying evidence connects model requests to executable programs, physical actions, and backend outcomes. This lets us distinguish reductions in model interaction from changes in physical workload, and successful repairs from improvements that introduce regressions elsewhere.
-
-\section{Related Work}
-\paragraph{Grounded planning and execution feedback.}
-SayCan combines a language model's assessment of task relevance with value functions that estimate whether a robot skill can succeed \citep{ahn2022saycan}. Inner Monologue closes the planning loop with natural-language feedback from success detection, scene descriptions, and human interaction \citep{huang2022inner}. ReAct interleaves reasoning and actions so that observations can update plans and guide subsequent decisions \citep{yao2023react}. These approaches establish the importance of connecting high-level reasoning to executable capabilities and observed outcomes. Our study examines the granularity of that connection: a single model decision can invoke an individual primitive or supply a program that handles several dependent operations locally.
-
-\paragraph{Programs as plans, policies, and geometric objectives.}
-ProgPrompt represents available actions and objects in a programmatic prompt, together with executable examples, to ground generated plans in the current environment \citep{singh2022progprompt}. Code as Policies generates robot programs that combine perception APIs, geometric computation, and control logic, including recursively generated helper functions \citep{liang2023code}. VoxPoser uses generated code to compose three-dimensional value maps from language and visual observations; a model-based planner then synthesizes closed-loop trajectories \citep{huang2023voxposer}. These systems use code at different levels of the control stack. We keep the motion and tracking primitives fixed and measure the effect of composing them through persistent Python cells, with exact state and task knowledge shared between conditions.
-
-\paragraph{Interactive code execution and inference efficiency.}
-CodeAct unifies agent actions as executable Python and uses interpreter feedback to revise actions over multiple turns \citep{wang2024codeact}. PyRUA-Lean applies interactive cells to robot control, allowing local checks and retries while returning requested state or images \citep{si2026pyrua}. Its published evaluation studies both success and interaction cost across several robot environments. We extend its existing execution core to SurRoL and examine a regime in which success is already near the ceiling. By recording queries, state-changing calls, simulator steps, and token components separately, we show where the measured efficiency difference appears. Our tool condition wraps the same public primitives directly, so the comparison concerns interface organization within this system.
-
-\paragraph{Feedback-driven refinement and skill accumulation.}
-Self-Refine iterates generation, self-feedback, and revision using a single language model \citep{madaan2023selfrefine}. Reflexion turns task feedback into verbal memory for later attempts \citep{shinn2023reflexion}. In embodied environments, Voyager combines an automatic curriculum, an executable skill library, and iterative program improvement from environment feedback \citep{wang2023voyager}. ASPIRE develops this direction through fine-grained execution traces, diagnosis and validation, a growing skill library, and evolutionary program search \citep{lu2026aspire}. These methods motivate studying the entire improvement process, including the information available to the editor and the cost of unsuccessful candidates. Our repair study makes those choices explicit through fixed generation limits, selected parent--candidate tests, and a common final development bank.
-
-\paragraph{Robot self-improvement and deployment without an online model.}
-PyRUA's RSI integration executes fixed task programs through its robot API without online language-model decisions \citep{pyrursi}. COAP represents robot and task state in code, using a shared program library to make decisions across episodes without a VLM or VLA in the execution loop \citep{hu2026coap}. RoboRSI organizes improvement around a hierarchy of skills with explicit responsibilities and contracts, restricting revisions to the responsible branch and validating skills before reuse \citep{wen2026roborsi}. AdaRSI first improves the surrounding skills and agent harness, then retries failing substeps from saved states to decide where executor fine-tuning is needed \citep{wang2026adarsi}. Our experiment focuses on task-local program edits with a frozen executor. It measures how much behavior survives program freezing and how feedback and test selection affect subsequent repair, while retaining simple rewriting and summary-feedback controls.
-
-PyRUA-REAL studies this transition through physical exploration: coding agents retain experience as persistent memory and executable skills, refine programs from interaction, and deploy the resulting programs without an online agent \citep{wang2026pyruareal}. Its real-world and RoboDojo evaluations establish program reuse as an empirical research direction. Our SurRoL setting supports controlled comparisons of the execution and inference costs associated with that reuse.
-
-\paragraph{Adaptive inference and performance optimization.}
-React When You Need To adjusts VLA inference intervals in response to visual events, connecting policy updates to changes during action execution \citep{wu2026reactwhen}. This makes inference timing an explicit control decision. At the program level, persistent state and local checks offer a complementary way to decide when another model response is useful. Software optimization also provides relevant methods: ECO uses profiling to locate performance opportunities and staged verification to assess generated changes \citep{lin2026eco}; PerfCoder learns interpretable optimization strategies from annotated trajectories and runtime feedback \citep{yang2026perfcoder}. For robot programs, these ideas motivate measuring both inference cost and physical execution. A shorter conversation, a shorter trajectory, and a faster completed task are distinct outcomes that require separate evidence.
-
-\paragraph{Robot learning benchmarks.}
-RLBench offers diverse manipulation tasks, visual and proprioceptive observations, and demonstrations generated with motion planners \citep{james2019rlbench}. LIBERO organizes manipulation suites to study transfer of declarative and procedural knowledge in lifelong robot learning \citep{liu2023libero}. SurRoL contributes a complementary surgical robotics setting with dVRK-compatible patient-side manipulators (PSMs), an endoscopic camera manipulator (ECM), and ten manipulation and camera-control tasks \citep{xu2021surrol}. We evaluate all ten under one declared adapter configuration. This gives a focused comparison of high-level execution interfaces and reusable programs, with goal success, tracking survival, tracking quality, and inference cost reported as distinct outcomes.
-
-\section{System and Evaluation Design}
-\subsection{A shared executable interface}
-\project\ connects the PyRUA-Lean runtime to SurRoL through a robot object. PSM tasks expose state queries, Cartesian motion, gripper control, and bimanual operations. ECM tasks expose camera motion, roll adjustment, and tracking. Python cells compose these operations within a persistent episode workspace. The direct-tool interface exposes the same public methods as individual tools. Both ultimately invoke the same backend control implementation and environment success function.
-
-The adapter carries substantive task knowledge. It explains coordinate conventions, grasp activation, motion limits, and derived targeting points. This knowledge is shared across the paired conditions. In particular, the tracking primitive already implements the lower-level controller: selecting it demonstrates useful orchestration, while tracking quality measures the combined system. Neither interface receives diagnostic-only physics traces or the future target trajectory as policy observations.
-
-\subsection{Tasks and outcomes}
-We evaluate ten tasks with seeds 0--9. Nine tasks have a goal-success outcome and a 50-step environment budget. ActiveTrack has a 500-step horizon, with complete survival as its primary outcome and pixel tracking error reported separately. Accordingly, the headline 99/100 comprises 89/90 goal successes and 10/10 tracking survivals. We retain these denominators throughout, rather than equating survival with a terminal manipulation goal.
-
-Each episode runs in its own process and simulator instance. The environment determines success; an agent's \texttt{finish(success)} declaration cannot override it. Frozen manifests bind configurations, source files, environment dependencies, and plans. Failed outcomes remain in the planned denominator. Process receipts, model usage, programs, and primitive ledgers support independent reconstruction of the reported results.
-
-\subsection{Two online studies}
-\paragraph{Native integration baseline.}
-The first 100-episode study uses the native PyRUA-Lean OpenAI runtime with cells, rich feedback, and on-motion observations. It allows 40 code-interface turns, high reasoning, an 8,192-output-token request limit, and at most 20 reminders. All 100 episodes launch through \texttt{pyrualean.play}; this validates the SurRoL extension within the native execution path.
-
-\paragraph{Matched interface comparison.}
-The primary comparison is a separate 200-episode study: ten tasks, ten seeds, and two interfaces. Both conditions request \texttt{gpt-6-astra} through the same local proxy, with high reasoning and an 8,192-output-token request limit. Each receives at most 40 valid model replies, including finish replies, with pure feedback, on-demand observations, required tool choice, and no reminders. The host uses the unchanged native OpenAI agent core and cell executor. Per-episode wall budgets are 1,200 seconds for bimanual tasks and 600 seconds otherwise, plus a 60-second outer grace period.
-
-The comparison verifies initial scene, public observation, initial image, shared prompt content, and ActiveTrack trajectory hashes for all 100 pairs. The host fixes the tracking trajectory before either condition runs. Cells run before tools within each pair. The public information sources match; cells can organize queries and printed feedback locally, whereas tools return each invoked result. Thus the treatment is the complete interface, including its feedback organization, rather than syntax alone. All cases are development-exposed, and the pilot remains separate from the full comparison.
-
-\subsection{Cost accounting}
-We count model replies, non-finish interface calls, all primitive invocations, state-changing invocations, and simulator steps. Total provider tokens are input plus output. Cached input is a subset of input, and reasoning tokens are a subset of output. We report those components without adding them twice. Model response identifiers and usage are retained for every response in the paired study. These are observed provider records; we report token consumption rather than extrapolating an unverified monetary bill.
-
-\section{Near-Ceiling Success, Substantially Less Interaction}
-\subsection{All ten tasks are covered}
-The native integration baseline achieves 99/100, with 100 valid outcomes and no infrastructure errors. Every task except BiPegTransfer achieves 10/10. The separate paired study reproduces the same outcome pattern in both interfaces (Table~\ref{tab:tasks}). All 100 pairs agree: 99 jointly satisfy their prescribed outcome and one jointly fails. This establishes a strong shared operating point from which to study efficiency.
-
-\begin{table}[t]
-\centering\small
-\caption{Full paired comparison. Each interface has ten episodes per task. ActiveTrack reports 500-step survival; the other rows report goal success. Tokens include input and output.}
-\label{tab:tasks}
-\begin{tabular}{lrrrrr}
-\toprule
-& \multicolumn{1}{c}{Outcome} & \multicolumn{2}{c}{Model replies} & \multicolumn{2}{c}{Total tokens (thousands)}\\
-Task & Cells / Tools & Cells & Tools & Cells & Tools\\
-\midrule
-\tableinput task_rows.tex
-\midrule
-Total & 99/100 / 99/100 & 382 & 708 & 4,550.8 & 8,525.4\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{The savings are in model interaction}
-Cells reduce model replies by \ReplyReduction\% and total tokens by \TokenReduction\% (Table~\ref{tab:cost}). Non-finish interface calls fall from 608 to 282. The physical workload is almost unchanged: cells use 421 state-changing primitives and 7,106 simulator steps; tools use 420 and 7,131. At the same time, cells invoke more total primitives, 849 versus 608. Subtracting state-changing calls gives 428 versus 188 other invocations, illustrating how local queries can be absorbed into a program rather than requiring another model exchange.
-
-The effect is particularly pronounced in multistage manipulation. BiPegTransfer uses 77 versus 176 replies, and NeedleRegrasp uses 61 versus 117. NeedleReach, which requires little composition, uses 28 versus 29. This task pattern is consistent with the role of executable control flow: its main opportunity is to combine several dependent operations within one model decision.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\linewidth]{figures/interface.pdf}
-\caption{Interface efficiency at the same observed outcome score. Left: aggregate workload ratios, cells divided by tools, across all 100 pairs. Right: total tokens by task. All pairs are included, including the shared failure and the nine pairs in which cells consume more tokens.}
-\label{fig:interface}
-\end{figure}
-
-\begin{table}[t]
-\centering\small
-\caption{Paired execution accounting over all 100 scenarios per interface. Cache and reasoning rows are subsets, not additional tokens.}
-\label{tab:cost}
-\begin{tabular}{lrr}
-\toprule Metric & Cells & Tools\\\midrule
-Model replies / HTTP attempts & 382 / 382 & 708 / 708\\
-Non-finish interface calls & 282 & 608\\
-All primitives / state-changing primitives & 849 / 421 & 608 / 420\\
-Simulator steps & 7,106 & 7,131\\
-Input tokens & 4,516,514 & 8,494,294\\
-\quad Cached input & 3,100,928 & 6,722,048\\
-\quad Uncached input & 1,415,586 & 1,772,246\\
-Output tokens & 34,291 & 31,081\\
-\quad Reasoning output & 3,513 & 4,486\\
-Total tokens & 4,550,805 & 8,525,375\\\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Token composition explains the aggregate}
-Cells use fewer total tokens in 91 of 100 pairs and more in nine. All ten task aggregates favor cells. The reduction is driven by input: 4,516,514 versus 8,494,294 tokens. Output increases from 31,081 to 34,291, a 10.3\% rise, consistent with producing executable code. Uncached input falls by 20.1\%, less than the reduction in total input. These distinctions matter when interpreting efficiency: the observed advantage is large in model interaction and total context traffic, while billing depends on the provider's treatment of caching and output.
-
-The aggregate includes every planned pair, including the shared failure and all nine cases in which cells use more tokens. Under this protocol, cells achieve the same observed outcomes with substantially fewer replies and total reported tokens. The fixed cells-first order leaves temporal and cache effects unbalanced, so the result characterizes the complete interface configuration rather than a separate causal effect on cache behavior.
-
-\subsection{The remaining failure is physically informative}
-BiPegTransfer seed 4 is the sole failure in the native baseline and in both paired conditions. In the native run, two unsuccessful grasp-and-lift attempts precede an explicit failure finish at step 33 of 50, before handoff. The handwritten reference policy also fails on this scene. Subsequent diagnostic replays preserve the original actions and show the grasping finger contacting the source peg, abnormal jaw deflection, and no stable lifted grasp. The second Astra attempt briefly activates contact-related grasp state but does not raise the object sufficiently to create the expected fixed constraint. This evidence localizes a meaningful failure mode while retaining the case as a policy failure; it does not establish that the scene is unsolvable.
-
-\section{From Interactive Agents to Reusable Programs}
-\subsection{Freeze once, execute with live state}
-We extract all ten unique cells policies from the separate seed-0 pilot, without selecting among multiple attempts. A fixed policy is the ordered sequence of assistant messages and Python tool calls to dispatch, not a prerecorded trajectory of numeric actions. All ten source programs query live robot state; some also use live calibration or repeated state updates. A recorded transport supplies the frozen sequence through the existing runtime, eliminating new language-model requests during evaluation.
-
-The source-scene consistency check succeeds on 10/10. On seeds 1--9, the unchanged programs succeed on 88/90; the failures are PegTransfer seed 1 and BiPegTransfer seed 4. This separates two capabilities that online success conflates: writing an effective initial program and adapting through later model interaction. Much of the behavior in this setting can already be captured by one reusable program per task.
-
-The source generation consumed 440,253 tokens for the ten cells episodes. That cost belongs to the pilot and is counted once. Offline execution removes recurring model inference, while retaining simulation and controller computation. Because these are development-exposed cases, the experiment measures reuse within this task distribution rather than held-out generalization.
-
-\subsection{A controlled repair study}
-We expand BiPegTransfer, NeedleRegrasp, and PegTransfer to seeds 0--39, forming a 120-scenario development bank. The fixed programs obtain 39/40, 40/40, and 35/40, respectively. The tasks were selected with knowledge of earlier failures. Each of five repair conditions receives two candidate generations per task, for 30 generations total. All start from the same original programs, share the same primitives and expert information, and use identical request and rollout ceilings. Each generation allows one HTTP attempt with high reasoning, at most 8,192 requested output tokens, and a 128,000-byte request body. Actual token consumption remains a measured outcome.
-
-We compare: \textbf{B2}, independent rewriting from the original program without execution feedback; \textbf{B3}, summary feedback and fixed probes; \textbf{B4}, richer trace feedback and fixed probes; \textbf{C1}, richer traces and a frozen random probe order; and \textbf{A1}, richer traces with failure-signature coverage followed by geometric diversity. B3--A1 revise their current incumbent. B2 always generates from the original program but is evaluated against its current incumbent. Each condition's candidate receives the same seven selected cases as its parent.
-
-For A1, known failures of the current program are grouped by public execution signatures. Selection first covers an unrepresented rare signature; otherwise it maximizes the minimum distance to already selected cases in normalized initial grasp/place geometry and object yaw. Unknown outcomes are not treated as failures. This is an explicit, reproducible selection heuristic, with no access to future candidate results or private physics diagnostics.
-
-\subsection{Acceptance and final comparison}
-Each seven-case set contains designated regression cases $R=\{0,1,2,3\}$, a known-failure anchor when available, and sufficient probes to reach seven distinct cases. Let $y(p,c)\in\{0,1\}$ denote the backend outcome of program $p$ on case $c$. A candidate $p'$ replaces incumbent $p$ only if paired evidence is valid and
-\begin{equation}
-\forall c\in R:\ y(p',c)\geq y(p,c),\qquad
-\sum_{c\in S}y(p',c)>\sum_{c\in S}y(p,c).
-\label{eq:gate}
-\end{equation}
-The implementation also explicitly requires at least one repaired failure. This gate protects observed successes on $R$; outcomes on the remaining bank are assessed in the final comparison. After both rounds, all six conditions, including the unchanged original B0, are evaluated over all 120 cases. Final evaluation does not feed back into candidate editing.
-
-\section{Repair Results and Failure Analysis}
-\subsection{Five failures repaired, zero new regressions}
-A1 achieves 119/120, repairing all five original PegTransfer failures and preserving every B0 success (Table~\ref{tab:repair}). Its only remaining failure is BiPegTransfer seed 4. The result moves PegTransfer from 35/40 to 40/40. Each method's retained PegTransfer program was accepted in the first round; no second-round candidate replaces it. BiPegTransfer and NeedleRegrasp retain their original programs in every condition.
-
-\begin{table}[t]
-\centering\small
-\caption{Repair on the known development bank, with one search replicate and two rounds. Each task has 40 cases. Repair/regression counts are relative to B0 on matched initial conditions. Generation tokens include rejected candidates.}
-\label{tab:repair}
-\begin{tabular}{lrrrrrr}
-\toprule
-& BiPeg & Regrasp & Peg & Total & Repair / regress & Gen. tokens\\
-\midrule
-\tableinput repair_rows.tex
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{figure}[t]
-\centering\includegraphics[width=\linewidth]{figures/repair.pdf}
-\caption{Development-bank program repair. Left: successes across 120 cases. Right: repaired original failures and newly introduced failures. A1 repairs five failures with no regression; B3 repairs four. B4 and C1 each introduce one regression despite passing their local acceptance gate.}
-\label{fig:repair}
-\end{figure}
-
-The simpler controls are strong. B2 reaches 117/120 without execution feedback; B3 reaches 118/120 with summaries. A1 gains one case over B3 while consuming 22,385 more generation tokens. Relative to B4 and C1, A1 gains three net successes and avoids their regression. This meets the protocol's predeclared feasibility signal of at least two additional successes over both rich-trace controls with no new B0 regression. With a single search replicate, these counts characterize the completed search rather than estimate the variance of the optimization procedure.
-
-\subsection{Richer feedback does not automatically improve repair}
-B4 and C1 each repair PegTransfer seeds 1, 12, and 19 but turn seed 16 from success into failure. B3 additionally repairs seed 17 without introducing that regression. A1 repairs seeds 1, 12, 17, 19, and 27. Thus richer traces alone do not dominate concise summaries in this experiment, and a seven-case gate does not guarantee whole-bank preservation.
-
-A separate analysis of rejected BiPegTransfer candidates exposes a concrete repair hazard. On seed 5, the original program continues after a movement reports \texttt{reached=False} and subsequently succeeds. Several rewrites instead exit early. Their bounded feedback contains the successful terminal outcome but omits the intermediate prefix that documents this recovery. The rewritten guards therefore reject a behavior that the original program can complete. This observation distinguishes a controller's local convergence flag from the environment's eventual task outcome; it motivates testing whether preserving recovery traces improves editing decisions. Repair systems need evidence of successful recovery as well as evidence of failure.
-
-Static inspection of the retained PegTransfer programs shows changes to transport-step allocation, guards, and grasp checks. A1 also includes a two-attempt structure and refreshed state-based targets. These structures suggest mechanisms worth testing, but the observed comparison evaluates the complete generation, selection, and acceptance pipeline: changing the selected cases changes both model feedback and acceptance evidence.
-
-\subsection{Complete search cost}
-All 30 generations return valid candidates; five are accepted and 25 rejected. Their total cost is 507,516 tokens: 428,973 input and 78,543 output. The evaluation ledger contains 120 bootstrap, 420 search, and 720 final logical entries. Reuse yields 495 unique physical episodes, comprising 120 earlier bootstrap episodes and 375 new executions, totaling 16,851 environment steps. Three additional, predeclared failure-confirmation runs contribute 142 steps separately. Every evaluation uses the fixed transport and introduces zero model requests.
-
-The ledger separates logical comparisons from physical execution: repeated evaluations of the same program and scene reuse matching evidence. Cache identities bind the program, scene, environment, observation condition, and initial state, and each reuse retains its original owner. A prior repair run stopped because of a static-checker defect after consuming 55,530 tokens and before any new candidate evaluation. We report that development expense separately from the completed campaign.
-
-\section{Discussion}
-\paragraph{Success saturation makes interface design visible.}
-In this exact-state, expert-primitive setting, aggregate task success leaves little room to distinguish online agents. Reply count, token composition, and physical workload reveal a substantial difference. CodeAct and PyRUA-Lean motivate executable actions as a way to organize agent interaction \citep{wang2024codeact,si2026pyrua}; our paired results show that this choice remains consequential even when observed success is identical. Evaluating the model and its execution interface together exposes efficiency differences that a success-only ranking would hide.
-
-\paragraph{Reusable programs shift where inference is spent.}
-The fixed-policy experiment demonstrates a practical route from interactive generation to repeated execution. Like the fixed programs in PyRUA-RSI and the stateful code in COAP \citep{pyrursi,hu2026coap}, it concentrates model inference in program creation and revision while retaining live feedback during execution. Our experiment adds a controlled accounting of this transition in SurRoL. The original programs are already strong, and rewriting without traces improves them further. Summary feedback reaches within one case of A1, showing why a repair study benefits from simple controls alongside more elaborate selection mechanisms.
-
-\paragraph{Scope and next evaluation axes.}
-The next evaluations should vary the conditions that make this operating point strong: state accuracy, task knowledge, derived targeting points, and low-level controllers. New layouts and perception uncertainty would test robustness, while independent search repeats would measure repair variability. The current interface study fixes execution order, and the repair result covers one search replicate on three development tasks. Broader platforms such as RLBench and LIBERO offer complementary task and transfer axes \citep{james2019rlbench,liu2023libero}. Physical surgical deployment additionally requires validation beyond simulator outcomes. These directions extend the central finding: success, inference demand, and reusable behavior describe different aspects of robot-agent performance.
+\input{campaign/framing.tex}
+\input{campaign/related_work.tex}
+\input{campaign/setting.tex}
+\input{campaign/methods.tex}
+\input{campaign/development.tex}
+\input{confirmation/design.tex}
+\input{confirmation/results.tex}
+\input{discussion.tex}
 
 \section{Conclusion}
-\project\ connects interactive robot programming, fixed-policy execution, and budgeted repair across SurRoL. At the same 99/100 observed outcome score, Python cells reduce model replies by \ReplyReduction\% and total tokens by \TokenReduction\%, with nearly identical physical workloads. Frozen programs retain 88/90 successes on the remaining development scenarios without online model calls, and repair raises a three-task development bank from 114/120 to 119/120. These findings show that near-ceiling success is the beginning of a richer evaluation: how efficiently an agent executes, how much of its behavior can be reused, and how reliably its programs improve.
-
-\section*{Reproducibility Statement}
-The repository releases protocols, source identities, source programs, full candidate lineages, model response usage, primitive ledgers, and independent reports. The paired comparison includes all 200 episodes. The repair release includes every generation and all 720 final logical entries, with physical-evidence ownership recorded explicitly. Paper tables and figures are regenerated from the published JSON reports using \texttt{paper/prepare.py}; their source-file hashes are saved in \texttt{paper/evidence.json}. Appendix~\ref{app:artifacts} maps each study to its artifacts. No new model or simulator runs were performed to prepare this manuscript.
-
-\section*{Acknowledgments and Authoring Disclosure}
-We thank the developers of SurRoL and PyRUA-Lean for their open-source systems. AI coding and writing tools assisted with implementation, experiment orchestration, evidence checks, and manuscript preparation. Authorship is attributed to the human author; model-generated wording does not replace the released experimental evidence.
+Executable robot programs expose separate opportunities to economize on model
+interaction, physical motion, and recovery. Ten mechanism screens and a frozen
+1,584-attempt evaluation show that motion parameterization and bounded local
+continuation improve disturbed execution without online inference. The same
+experiments reveal the tradeoff: faster execution can lose normal-scene grasps,
+and richer progress monitoring does not improve completion over simple flags.
+Effective improvement therefore depends on identifying which local intervention
+is applicable, measuring its physical consequences, and charging the complete
+cost of finding it. These findings provide a concrete foundation for developing
+selective inference policies whose added value can be demonstrated against
+strong local execution.
 
 \clearpage
 \bibliography{references}
 \bibliographystyle{iclr2027_conference}
-
 \clearpage
 \appendix
-\section{Artifact Map and Reproduction}\label{app:artifacts}
-The paper release freezes the completed experiments at repository commit \texttt{d014694a}. Original raw-evidence commits remain available: \texttt{2bc8a396} for the paired comparison and \texttt{365d6122} for the complete repair campaign. Result preparation reads existing files and never launches policies. From the repository root:
-\begin{quote}\small\ttfamily
-python paper/prepare.py\\
-cd paper\\
-pdflatex -interaction=nonstopmode -halt-on-error main.tex\\
-bibtex main\\
-pdflatex -interaction=nonstopmode -halt-on-error main.tex\\
-pdflatex -interaction=nonstopmode -halt-on-error main.tex
-\end{quote}
-The paper README also supplies the isolated build-directory command. Python figure generation requires Matplotlib; manuscript compilation uses the vendored official ICLR 2027 style and bibliography files. The manuscript replaces the template's conference-status header with a project-preprint header, without changing page geometry or typography.
-
-\begin{table}[h]
-\centering\small
-\caption{Repository-relative result packages. Each directory contains a report and links to raw artifacts.}
-\begin{tabular}{lp{3.65in}}
-\toprule Study & Path under \texttt{results/}\\\midrule
-Native baseline & \path{astra-20261107/report.json}\\
-Paired comparison & \path{astra-paired-200-20261107/report.json}\\
-Fixed source bundle & \path{offline-source-20261107/fixed-cells-seed0.json}\\
-Source replay & \path{offline-fixed-source0-20261107/report.json}\\
-Other 90 scenarios & \path{offline-fixed-dev1-9-20261107/report.json}\\
-Expanded bank & \path{offline-headroom-dev10-39-20261107/development-bank.json}\\
-Complete repair & \path{repair-development-v3-20261107/final/README.md}\\
-Independent check & \path{repair-development-v3-20261107/final/independent-check.json}\\\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{Pinned components.}
-PyRUA-Lean revision is \texttt{20dbb21e}; SurRoL revision is \texttt{a903fa6d}. Execution used Python 3.11.17 and NumPy 1.26.4 in Ubuntu 22.04 under WSL. Native-baseline, paired, offline, and repair manifests retain their respective complete dependency and source identities. Archival verification is separate from execution and can require a newer Python version, as documented in its package.
-
-\paragraph{Model provenance.}
-The native baseline records requested model settings and a separate successful gateway probe. The paired comparison and repair campaign additionally retain provider response model fields matching \texttt{gpt-6-astra}. These records identify the requested route and provider declaration, not independently verified internal model weights. All paired responses have known usage. Input includes cached tokens, and output includes reported reasoning tokens.
-
-\section{Additional Outcome and Cost Detail}
-\paragraph{Native baseline.}
-The 100 native-baseline episodes use 3,988,356 total tokens, including 3,954,539 input and 33,817 output. This study has different feedback, reminder, and turn-budget semantics from the paired comparison. Its total is therefore reported separately. Historical DeepSeek runs and implementation-incompatible learning baselines are preserved in the repository but are not used as matched causal comparisons in this paper.
-
-\paragraph{ActiveTrack quality.}
-In the paired comparison, the mean of the ten reported episode-mean center errors is 2.185 pixels for each interface. The largest recorded error is 105.356 pixels. Each pair has identical reported quality under its fixed trajectory. These summaries come from the primitive's pre-step records, include the initial error, and exclude the error after the last step. The raw record has no separate sample-count field. Complete 500-step survival is the primary outcome; it is not a claim of uniformly small instantaneous tracking error. The native baseline uses different, unpaired trajectories and reports a mean of episode means of 2.4886 pixels.
-
-\paragraph{Source and search costs.}
-The 440,253 tokens used to generate the ten fixed source programs are the cells subset of the 1,294,041-token pilot, not an additional expense to add to that pilot. The v3 search adds 507,516 tokens. The technically stopped v2 run adds 55,530 separately. These are specified study costs rather than a reconstructed bill for every historical project activity. Physical evaluation accounting is 4,167 bootstrap steps, 7,366 new search steps, and 5,318 new final-evaluation steps, plus 142 separately recorded confirmation steps.
-
-\section{Selection, Feedback, and Acceptance Details}
-For each repair round, the anchor is the lowest-ranked known failure of the current incumbent, or the lowest-ranked case when no such failure is known. Fixed probes follow the cyclic rank order starting at $7r$ for round $r$. C1 uses a precomputed random permutation with seed $20261107+100t+r$, where $t$ is the task index; all permutations are frozen before candidate generation.
-
-A1 first selects an uncovered primary failure signature of lowest observed frequency for the current program, breaking ties by a fixed signature order, arm, and case rank. Signatures include failed lifting, an unreached move followed by release, unreached motion, and policy exceptions, with explicit terminal fallbacks. Successful episodes remain successful even when an intermediate move reports non-convergence. Signatures describe public observations rather than asserting physical causes.
-
-For geometric coverage, each arm contributes normalized grasp-to-tip and place-to-tip coordinates, clipped to $[-1,1]$, plus a circular object-yaw block. Coordinates are normalized by $0.10$ times the world scale. Linear-block distance is $(x-y)^2/4$; yaw distance is $(1-\cos(\theta_x-\theta_y))/2$. A pair requires at least three common blocks, and distance is their mean. Missing values remain unknown. A1 selects the candidate maximizing its minimum defined distance to the selected set, with frozen rounding and rank tie-breaking. If no distance is defined, it falls back to rank order.
-
-Rich feedback is restricted to public execution events and a maximum of 4,000 Unicode characters per case. It retains outcome summaries, the primary event, and the final two primitives, removing more distant optional events first. All methods share the same API, static-checking contract, output request cap, and per-candidate evaluation ceilings. This creates comparable resource limits while allowing actual prompt lengths and token costs to differ.
-
-The complete campaign has 30 valid generated candidates, five accepted first-round PegTransfer candidates, and no later acceptance. The final scores include all 120 cases even when the retained policy is identical to B0. Their 720 logical rows reference 495 unique physical episodes across bootstrap, search, and final evaluation. Independent checks reconstruct raw-file hashes, candidate ancestry, acceptance decisions, reuse ownership, final outcomes, and provider costs.
-
-\section{Physical Failure Diagnostic}
-The BiPegTransfer seed-4 diagnostic replays both the expert and original Astra actions under off, minimal, and full diagnostic modes. Initial and final ledgers agree across modes, and minimal/full recorded trajectories agree. During the first Astra grasp, simultaneous target contact on both fingers is absent. Finger 6 contacts the pegboard; its measured angle is approximately $-2.422$ radians despite a command near $-0.349$ and a nominal URDF range of $[-1,1]$. During the second attempt, the object's maximum base height is approximately 3.526, below the 3.5905 activation threshold. The run ends before handoff. These observations motivate a contact-and-grasp explanation but do not isolate a unique simulator defect or prove that an alternative policy cannot succeed. The diagnostic traces were not supplied to repair prompts.
+\input{research_appendices.tex}
 \end{document}

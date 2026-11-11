@@ -10,13 +10,27 @@
 
 **Zhaoye Wu（吴昭烨） · School of Informatics, Xiamen University（厦门大学信息学院）**
 
-[PDF](paper/main.pdf) · [LaTeX / build instructions](paper/README.md) · [Evidence map](paper/evidence.json) · [Citation](CITATION.cff)
+[PDF](paper/main.pdf) · [LaTeX / build instructions](paper/README.md) · [Evidence map](paper/research-evidence.json) · [Citation](CITATION.cff)
 
-2026-11-10 项目预印本，采用 ICLR 2027 官方格式。该阶段已归档，见[阶段归档说明](docs/phase-closeout-20261110.md)。
+2026-11-12 完整研究修订版，采用 ICLR 2027 官方格式，署名吴昭烨、厦门大学信息学院。此前阶段保留在[阶段归档说明](docs/phase-closeout-20261110.md)。
 
-2026-11-12 效率与恢复研究已完成十项机制的首轮筛选，以及 240 次跨任务/程序来源配对和 90 次恢复程序比较。**1,584 次独立确认已全部完成，最终审计无缺失、无新增错误。** [完整配对结果](results/efficiency-recovery-20261112/confirmation-main-report.md)已发布。 见[十项方案、开发结果与当前进展](docs/efficiency-recovery-progress-20261112.md)、[完整研究协议](docs/efficiency-recovery-protocol-v1.md)和[独立确认协议](docs/independent-confirmation-protocol-v1.md)。当前 PDF 仍对应上面的归档阶段。
+2026-11-12 效率与恢复研究已完成十项机制的首轮筛选，以及 240 次跨任务/程序来源配对和 90 次恢复程序比较。**1,584 次独立确认已全部完成，最终审计无缺失、无新增错误。** [完整配对结果](results/efficiency-recovery-20261112/confirmation-main-report.md)已发布。 见[十项方案、开发结果与当前进展](docs/efficiency-recovery-progress-20261112.md)、[完整研究协议](docs/efficiency-recovery-protocol-v1.md)和[独立确认协议](docs/independent-confirmation-protocol-v1.md)。当前 PDF 已整合开发筛选、独立结果、完整对照、24 条引文与成本分析。
 
-## Main results
+## Independent efficiency and recovery results
+
+| Program source | Original stress | Speed + recovery | Speed + simple flags |
+|---|---:|---:|---:|
+| 0 | 24/36 | 36/36 | 36/36 |
+| 1 | 18/36 | 29/36 | 31/36 |
+| 2 | 19/36 | 35/36 | 36/36 |
+
+All combined arms execute without online model calls. Against recovery alone, task-macro physical steps fall by **12.86%, 12.79%, 11.45%** on **34, 28, 27** paired successful disturbance scenes. Normal-scene combined completion is **98/100, 28/30, 29/30**, below recovery alone's **100/100, 29/30, 30/30**. Complex progress monitoring does not beat simple flags in paired completion. These are separate source cohorts, not a pooled success rate.
+
+On source-zero stress, local-only, local-first, and periodic execution all achieve **36/36**, using **0, 6, 69** model calls. The full report retains all regressions, uncertainty intervals, native service faults, and construction costs. See the [final audited analysis](results/efficiency-recovery-20261112/confirmation-main-report.md).
+
+![Independent paired success effects](paper/confirmation/paired_effects.png)
+
+## Earlier interface and reuse results
 
 | Experiment | Result | Report |
 |---|---|---|
@@ -39,7 +53,7 @@ The paper can be compiled from its committed tables and vector figures without m
 python paper/build.py
 ```
 
-Regenerate figures and numerical tables from the audited reports with `python paper/prepare.py` (NumPy and Matplotlib required). The scripts preserve source hashes and validate report totals.
+See [complete manuscript reconstruction commands](paper/README.md) for earlier-study, screening, independent, and case-study assets. The generators preserve source hashes and validate report totals; the release manifest binds the integrated PDF and sources.
 
 | Resource | Entry point |
 |---|---|

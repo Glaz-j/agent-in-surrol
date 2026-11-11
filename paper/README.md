@@ -2,59 +2,55 @@
 
 **Zhaoye Wu (吴昭烨) · School of Informatics, Xiamen University (厦门大学信息学院)**
 
-Project preprint, November 12, 2026. Written in the official ICLR 2027 LaTeX format. This is a GitHub preprint, with no conference submission or acceptance implied.
+Project preprint, November 12, 2026, revision 4. Written in the official ICLR 2027 format. This is a GitHub preprint, not a conference acceptance or submission claim.
 
-Revision 3 expands the related-work discussion to 23 cited references, adding PyRUA-REAL, event-triggered VLA inference and verified code-performance optimization. The reported experimental results remain those of the completed first phase. The reopened [efficiency and recovery campaign](../docs/efficiency-recovery-protocol-v1.md) is still being evaluated; its independent-confirmation results have not yet been added to this manuscript. [Literature verification notes](literature-notes.md) link the added references to primary sources.
+**[Paper PDF](main.pdf)** · [LaTeX](main.tex) · [24 references](references.bib) · [Integrated release evidence](research-evidence.json) · [Complete independent report](../results/efficiency-recovery-20261112/confirmation-main-report.md)
 
-The completed development screens now have [prepared manuscript components](campaign/README.md): exact methods, nine generated table files, three scientific figures and source hashes. They retain all program sources, simple controls, rejected helpers and negative results. The 1,584-case independent matrix is running; these components will be integrated with its audited results before the next complete PDF revision.
+The manuscript integrates the earlier ten-task interface/reuse study, ten completed mechanism screens, and the frozen 1,584-attempt independent evaluation. It separates physical motion, bounded local recovery, online inference, and the cost of constructing and selecting programs. All source cohorts, simple controls, regressions, and negative screens remain visible.
 
-The final-result entry points are `scripts/render_confirmation_report.py` and
-`paper/prepare_confirmation.py`. Both require a complete audited comparison and
-reconstruct it before rendering. They currently reject the incomplete matrix;
-no provisional independent numbers are baked into the published paper. A
-[documented provider outage](../docs/confirmation-provider-outage-20261112.md)
-left two original attempts unresolved while unchanged offline and online work
-continued.
+| Independent comparison | Result |
+|---|---|
+| Original → combined, disturbed scenes | Source 0: 24/36 → 36/36; source 1: 18/36 → 29/36; source 2: 19/36 → 35/36 |
+| Combined vs. recovery-only motion | Task-macro step reductions of 12.86%, 12.79%, 11.45% on 34, 28, 27 paired successful disturbance scenes |
+| Normal completion, recovery / combined | 100/100 / 98/100; 29/30 / 28/30; 30/30 / 29/30 |
+| Simple flags, disturbed scenes | 36/36, 31/36, 36/36; richer monitoring shows no paired success gains over flags |
+| Source-zero local-only / local-first / periodic | All 36/36; actual model calls 0 / 6 / 69 |
 
-**[Read the paper (PDF)](main.pdf)** · [LaTeX source](main.tex) · [References](references.bib) · [Evidence and generated numbers](evidence.json)
+All 1,584 original attempts are included. Two documented provider faults remain in the native reference: one after ActiveTrack's physical completion, one before any NeedlePick action with an unknown policy endpoint. They were not replaced. The five offline factorial arms are unaffected. Native comparisons are exploratory and service-inclusive; motion comparisons report their shared-success denominators.
 
-The paper connects three completed results:
+The campaign ledger contains 3,343 physical attempts, with thirty earlier source-construction episodes charged separately, and 13,110,464 known tokens plus three requests of unknown usage. It includes discarded research, not only deployment of the selected controller. Earlier first-phase experiments retain their own accounting scope.
 
-| Study | Result | Evidence |
-|---|---|---|
-| Ten-task native integration | 99/100: 89/90 goals and 10/10 full-horizon tracking survivals | [Baseline](../results/astra-20261107/report.md) |
-| 100 matched interface pairs | Both 99/100; cells use 46.0% fewer replies and 46.6% fewer total tokens | [Paired comparison](../results/astra-paired-200-20261107/report.md) |
-| Fixed programs and repair | 88/90 other development cases without online model calls; three-task repair 114/120 → 119/120 | [Offline](../results/offline-fixed-dev1-9-20261107/report.md), [repair](../results/repair-development-v3-20261107/final/README.md) |
+## Build and reconstruct
 
-The empirical focus is interface efficiency and reusable code under the current exact-state, expert-knowledge adapter. All reported repair outcomes are development-bank results. The paper includes strong simple controls, regressions, failure analysis, and complete token accounting.
-
-## Build
-
-The generated tables and figures are committed, so compiling does not require the simulator, model access, or Matplotlib:
+The generated tables and figures are committed. Build without model access or simulator execution:
 
 ```bash
 python paper/build.py
 ```
 
-Requires `pdflatex` and `bibtex` on PATH. Output: `paper/main.pdf`; logs: ignored `paper/build/`. The script fails on compilation errors, unresolved references, or overfull boxes.
+Requires `pdflatex` and `bibtex` on PATH. The build rejects compilation errors, unresolved references, and overfull boxes. Output is `paper/main.pdf`; logs stay in ignored `paper/build/`.
 
-To regenerate numerical tables and vector figures from the published reports first:
+To reconstruct numerical assets from the published reports:
 
 ```bash
 python paper/prepare.py
+python paper/prepare_campaign.py
+python paper/prepare_confirmation.py results/efficiency-recovery-20261112/confirmation-main-paired-final.json
+python paper/prepare_case_studies.py results/efficiency-recovery-20261112/confirmation-main-final-audit.json
 python paper/build.py
+python paper/prepare_release.py
 ```
 
-Figure generation requires a compatible NumPy/Matplotlib installation (verified with NumPy 1.26.4 and Matplotlib 3.11.2). It validates the 200 per-episode totals, repair outcomes against independently reconstructed deltas, and costs across all 30 generations. No simulator or provider is imported or called. `evidence.json` records source hashes and manifests.
+Use a compatible NumPy/Matplotlib environment; generation was verified with Python 3.11.17, NumPy 1.26.4 and Matplotlib 3.11.2. The confirmation generator reconstructs the complete comparison before rendering. `prepare_release.py` checks component hashes, final coverage, bibliography keys, and agreement between all confirmation result hashes and the resource inventory before binding the integrated source and PDF. It makes no model or simulator calls. PDF regeneration changes metadata and therefore requires a new release hash.
 
-## Template and release provenance
+The [confirmation guide](confirmation/README.md) documents independent auditing and exclusive output paths. Use fresh paths when repeating audits rather than overwriting the published reports. [Development components](campaign/README.md) retain all screening tables. [Literature notes](literature-notes.md) record primary-source verification. The original [first-phase evidence](evidence.json) remains a historical component; [research-evidence.json](research-evidence.json) is the integrated release entry point.
 
-The official [ICLR template repository](https://github.com/ICLR/Master-Template/tree/master/iclr2027) supplies the unchanged `.sty` and `.bst` files. Their exact download URLs and SHA-256 hashes are in [template-provenance.json](template-provenance.json). The manuscript changes only the displayed conference-status header to “Project preprint”; typography and page geometry remain those of the template. The affiliation spelling follows the [School of Informatics website](https://informatics.xmu.edu.cn/en/).
+## Format and provenance
 
-The completed experimental snapshot is `d014694ade27a75ce9d9b85c58a06f317b71e86c`. Manuscript preparation performs no new experiments. Earlier protocols retain their original, pre-execution wording; the final reports give their completed status.
+The official [ICLR template repository](https://github.com/ICLR/Master-Template/tree/master/iclr2027) supplies unchanged `.sty` and `.bst` files, with [download provenance](template-provenance.json). The displayed status header reads “Project preprint.” The affiliation follows the [School of Informatics website](https://informatics.xmu.edu.cn/en/).
+
+The independent protocol was published at `4768a562` before its first scene. The complete final evidence was published at `f57add340`. Manuscript integration adds no robot trials or model requests and changes no frozen algorithm or analysis. All primary comparisons use the declared sources and scenarios; complex monitoring was not retrospectively replaced after observing its simple control.
 
 ## 中文说明
 
-本稿以“成功率接近饱和之后，如何减少模型交互并复用机器人程序”为主线。正文采用明确、直接的论述，实验设置统一交代状态观测和专家知识条件。文章包括摘要、引言、相关工作、系统与协议、配对实验、固定程序与修复、讨论、结论、复现说明、参考文献和附录。
-
-本文当前实验部分保留第一阶段的完整结果。2026-11-12 已按新的研究目标重新启动效率、恢复、多来源程序与独立确认实验；这些实验完成后再统一改写论文主线。知识消融及第二平台 benchmark 尚未执行，不计入本文。历史记录、原始失败和审计文件完整保留。
+本稿已整合十项机制筛选、完整独立确认、24 条相关工作与构建到部署的成本统计。结果支持“动作参数优化＋有界局部恢复”在扰动下改善执行，同时明确保留正常抓取回退与复杂监控不优于简单标志的结果。下一项有实质意义的研究是恢复动作的适用性和抓取状态修复，其增量需要在新的开发与独立场景上验证；本文不把未完成的新算法列为贡献。
