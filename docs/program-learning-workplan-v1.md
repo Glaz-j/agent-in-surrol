@@ -110,6 +110,47 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Independent and joint multi-action study
+
+`scripts/run_monitor_factorial.py` freezes a new PSM study with the strongest
+published component-pilot pair as shared initialization. It gives independent
+program/monitor search and joint search two Astra requests of two candidates
+each. Every candidate gets the same intervention acquisition caps: four
+checkpoints per development case, considering the entire reachable program,
+plus one real model intervention per development program. Checkpoint selection
+combines public discrepancy with coverage of early and late cells. Checks,
+cached local repair, dual-arm refresh and actual model calls are charged.
+
+Independent A search receives fixed-check outcomes and paired interventions,
+but no fitted allocator or learned deployment scores. Joint search fits an
+allocator for each candidate and feeds its outcomes into the next search
+round. The independent stack fits its allocator only after A selection is
+written. B-only uses the shared seed pair. A and joint have equal proposal
+and acquisition caps, not a claim of exactly equal consumed tokens or rollouts.
+
+Development uses three programs at scene 1050 with clean, long attenuation,
+strong attenuation and fixture translation. Calibration uses scene 1052.
+Evaluation is six PSM programs, ten scenes 1060–1069, clean and strong
+attenuation (120 cases per arm). Arms are original, seed with fixed checks,
+A only, B only, independent stack, joint, threshold, periodic and direct
+model replanning. Three task families are withheld from this learner's search;
+historical researcher exposure remains. Calibration is empirical, with six
+cases and three scene clusters, and cannot establish a population safety bound.
+
+The action-value fit charges actual model tokens and request time in addition
+to environment steps and state queries. It abstains outside observed feature
+ranges with declared margins and falls back to a paid check. Invalid execution
+does not count as a success even if physics briefly reaches the goal. Failed
+and unknown-cost attempts remain in the ledger. Protocol ceilings are 2,700
+physical attempts and 650 model requests; these include search, calibration,
+and evaluation. The maximum from the scheduled loops is 2,535 attempts and 625
+requests, before reductions from unreachable checkpoints or rejected proposals.
+
+This study uses fixed realizable disturbance conditions for counterexamples.
+Learned adversarial disturbance synthesis, ECM support, additional source
+programs, other environments, and the full diagnosis and skill-structure
+studies remain required. Preparing this protocol is not an experiment result.
+
 ### Monitor/program learning component pilot
 
 The first monitor pilot compiles generated policy/monitor/repair pairs into
