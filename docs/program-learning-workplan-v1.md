@@ -119,6 +119,39 @@ field; the inventory retains those fields and their missing-value counts
 separately instead of assuming identical timing semantics. No simulation or
 model request is launched by this read-only aggregation.
 
+The [closed-study cost index](../results/program-learning-costs-v1-20261113/closed-study-cost-index-001.json)
+extends that integration check to 24 disjoint, closed research directories:
+
+| Accounting component | Directories | Physical attempts | Model requests | Known tokens |
+|---|---:|---:|---:|---:|
+| Initial completed subset | 15 | 6,113 | 99 | 971,054 |
+| [Additional terminal studies](../results/program-learning-costs-v1-20261113/terminal-supplement-001.json) | 6 | 370 | 7 | 113,405 |
+| [Early split-budget and pre-ledger studies](../results/program-learning-costs-v1-20261113/legacy-supplement-002.json) | 3 | 73 | 3 | 71,696 |
+| Closed-directory subtotal | 24 | 6,556 | 109 | 1,156,155 |
+
+The terminal supplement includes both rejected skill initializations, the
+boundary and counterexample experiments, runtime integration and its terminal
+correction. The invalid original runtime execution remains charged alongside
+the separately charged correction. A closed directory is therefore not the
+same as a successful algorithm experiment.
+
+The [legacy accounting adapter](../scripts/summarize_program_learning_legacy_costs.py)
+checks the early pilot's shared-model and two arm ledgers against the exact
+budget snapshots in its audited result. Failure-validation reuse adds no new
+proposal charge. The 40 executor-parity attempts predate the budget ledger;
+their existing audit and result/process digests bind their separate records,
+without creating retrospective budget claims. Three additional targeted tests
+check failed-attempt retention, rejection of resealed cost changes against the
+audited snapshot, and rejection of pending historical claims.
+
+The index verifies 946 additional published input files and records the seven
+remaining studies with their frozen manifest hashes. Its 31-directory scope
+consists of the 29 current top-level learning ledgers plus the two early special
+layouts. The closed subtotal has no unknown token usage, but it excludes the
+seven active studies and original source construction/prior efficiency research.
+Final accounting must add the completed remaining studies and retain the
+separate historical scope; this subtotal does not close the research objective.
+
 ## Staged execution without shrinking the objective
 
 ### Stage 0: executable foundation and parity
