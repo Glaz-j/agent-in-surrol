@@ -110,6 +110,47 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Monitor/program learning component pilot
+
+The first monitor pilot compiles generated policy/monitor/repair pairs into
+native PSM Python programs. It observes `move_to` endpoints using actual public
+state queries. Allocation features use the previous queried state and current
+Move return before a paid check. A generated monitor may trigger a generated
+repair; at most two repairs execute per episode under the original horizon.
+This first action space is continue versus observe-and-conditionally-repair.
+Online model escalation, ECM, direct replanning, broader counterexample search
+and full independently fitted A/B/stack/joint studies remain required.
+
+Three programs (NeedlePick source 1, PegTransfer source 0, BiPegTransfer source 2)
+use development scene 1020 and independent calibration scene 1021, each clean
+and with physical action attenuation. Evaluation uses scenes 1022/1023, clean
+and with stronger attenuation. Initial instrumentation must match original
+actions, states, success, steps and queries in 12 physical parity episodes
+before the first model request. Seven mechanism tests include cached feature
+timing and rejection of completed conversations containing Python cell errors.
+
+Two Astra rounds propose two pairs each. Per pair, full paired native replays
+compare no checks with a single check at each of the first four reachable
+checkpoints. A scene-weighted ridge model fits the observed utility difference
+(success minus 0.005 steps minus 0.01 queries). This estimates the entire
+observation/monitor/repair pathway, not information value in isolation.
+Always-check and learned-check executions provide physical feedback for the
+second round. Feedback selects up to two examples per pair by regression,
+failure, then query cost; only eight events and the final 3000 characters of
+the last Python output per example enter the request, with truncation disclosed.
+Example identities omit scene seeds and conditions; complete raw outputs remain
+archived. Repeated probes/conditions of the same scene share one fit cluster.
+
+Pair selection precedes calibration. Thresholds -0.05, 0, 0.05 are compared with
+always checking on independent calibration outcomes; thresholds adding any
+failure are rejected. This small empirical constraint is not a safety guarantee.
+Held-out evaluation compares original, changed policy without checks, always,
+fixed failure-threshold, periodic and allocated checks. Every failed proposal,
+compilation, rollout and model cost is retained. The frozen ceiling is **two
+model calls and 276 physical episodes**, including parity, search, calibration
+and evaluation. The pilot's result is pending; it is component evidence, not
+completion of the full monitor study.
+
 The 40-attempt native Python parity preflight is complete: all initial states,
 actions, duration-stripped public traces, final states and outcomes match the
 audited baseline, including all duplicate executions and 500-step ActiveTrack.
