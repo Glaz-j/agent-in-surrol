@@ -1,0 +1,101 @@
+{
+  "schema": "program-learning-program-v1",
+  "kind": "candidate",
+  "source": 2,
+  "task": "PegTransfer",
+  "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed2.json",
+  "bundle_file_sha256": "5c42afda68878984f754ed998d54007426b90ae59aff89ebab146c4bd30c1a97",
+  "source_policy_sha256": "8c97581be0e143661f23873358f4878e162db7e7cf344d69d9c70145dc0b1036",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_9ee2dc6fb07dfcc8_01",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"import math\\ns = robo.state()\\nu = 0.01 * s.world_scale\\ng = list(s.grasp_point)\\np = list(s.place_point)\\nhigh = g[2] + 3.5 * u\\nbudget = [s.steps_left, not (s.terminated or s.truncated)]\\n\\ndef record(r):\\n    budget[0] -= r.steps_used\\n    budget[1] = not (r.terminated or r.truncated) and budget[0] > 0\\n    return r\\n\\ndef move(xyz, grip, speed, cap, yaw=None):\\n    if budget[1] and cap > 0:\\n        r = robo.move_to(xyz, gripper=grip, target_yaw=yaw, step_clip=speed, max_steps=min(cap, budget[0]))\\n        return record(r)\\n    return None\\n\\ndef jaws(close, steps):\\n    if budget[1]:\\n        return record(robo.set_gripper(close, steps=min(steps, budget[0])))\\n    return None\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_9ee2dc6fb07dfcc8_02",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"move([g[0], g[1], g[2] + 2.5*u], 1, u, 15, s.object_yaw)\\nmove(g, 1, 0.3*u, 10, s.object_yaw)\\njaws(True, 4)\\nlift = move([g[0], g[1], high], -1, 0.4*u, 10)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_9ee2dc6fb07dfcc8_03",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"if budget[1] and budget[0] > 4:\\n    target = [p[0], p[1], high]\\n    distance = math.sqrt(sum([(target[i] - lift.final_xyz[i])**2 for i in range(3)]))\\n    allowance = max(10, int(math.ceil(distance / (0.8*u))) + 2)\\n    move(target, -1, 0.8*u, min(40, budget[0] - 4, allowance))\\n    jaws(False, 6)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_9ee2dc6fb07dfcc8_04",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Complete replacement supplied, preserving the pickup and release strategy with guarded actions and adaptive delivery budgeting. Native execution and success have not been observed.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "max_episode_steps": 50,
+  "parent_program_sha256": "4e21926bedd180719ee27213f933b935b832984f2c53d3dabd3f3aa37ac123bb",
+  "proposal_refs": [
+    {
+      "path": "search/text_guidance/batch1/proposal/submission.json",
+      "sha256": "e7c1de2e7ee61217391a75b9bc46ac01b162ab43a31055c56108c55f70e180f7"
+    }
+  ],
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "PegTransfer",
+    "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+    "parent_policy_sha256": "8c97581be0e143661f23873358f4878e162db7e7cf344d69d9c70145dc0b1036",
+    "cells": [
+      {
+        "title": "Initialize geometry and guarded native actions",
+        "code": "import math\ns = robo.state()\nu = 0.01 * s.world_scale\ng = list(s.grasp_point)\np = list(s.place_point)\nhigh = g[2] + 3.5 * u\nbudget = [s.steps_left, not (s.terminated or s.truncated)]\n\ndef record(r):\n    budget[0] -= r.steps_used\n    budget[1] = not (r.terminated or r.truncated) and budget[0] > 0\n    return r\n\ndef move(xyz, grip, speed, cap, yaw=None):\n    if budget[1] and cap > 0:\n        r = robo.move_to(xyz, gripper=grip, target_yaw=yaw, step_clip=speed, max_steps=min(cap, budget[0]))\n        return record(r)\n    return None\n\ndef jaws(close, steps):\n    if budget[1]:\n        return record(robo.set_gripper(close, steps=min(steps, budget[0])))\n    return None"
+      },
+      {
+        "title": "Approach, grasp, and lift",
+        "code": "move([g[0], g[1], g[2] + 2.5*u], 1, u, 15, s.object_yaw)\nmove(g, 1, 0.3*u, 10, s.object_yaw)\njaws(True, 4)\nlift = move([g[0], g[1], high], -1, 0.4*u, 10)"
+      },
+      {
+        "title": "Budgeted transport and elevated release",
+        "code": "if budget[1] and budget[0] > 4:\n    target = [p[0], p[1], high]\n    distance = math.sqrt(sum([(target[i] - lift.final_xyz[i])**2 for i in range(3)]))\n    allowance = max(10, int(math.ceil(distance / (0.8*u))) + 2)\n    move(target, -1, 0.8*u, min(40, budget[0] - 4, allowance))\n    jaws(False, 6)"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Complete replacement supplied, preserving the pickup and release strategy with guarded actions and adaptive delivery budgeting. Native execution and success have not been observed."
+    },
+    "candidate_sha256": "9ee2dc6fb07dfcc82c159074f25dbdec389c1bc512ddc876a154a114eef8371c"
+  },
+  "sha256": "a1be197d5564126b3621ef9f9d05801145cfd1ac9abfa634077568fc95aa96f7"
+}

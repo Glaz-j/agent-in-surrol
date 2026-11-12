@@ -1,0 +1,3 @@
+hs_context_5 = {'group': {'scope': 'psm', 'interface_mode': 'sequence', 'methods': ['set_gripper'], 'roles': {'set_gripper': ['close', 'arm', 'steps']}, 'action_count': 1, 'statement_count': 2, 'has_grip': True, 'has_both': False, 'key': '9edda4ca61962cd6df6a7ed6dcdafe3ead83a2fd03f8fc03ce49757e124d3455'}, 'memory': {}, 'version': None, 'features': None, 'index': None}
+print(hs_call_set_gripper(hs_context_5, arg0=False, arg1=0, arg2=6))
+print(robo.state(0))

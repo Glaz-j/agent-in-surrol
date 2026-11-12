@@ -1,0 +1,5 @@
+hs_context_1 = {'group': {'scope': 'psm', 'interface_mode': 'sequence', 'methods': ['move_to', 'set_gripper', 'move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps'], 'set_gripper': ['close', 'arm', 'steps']}, 'action_count': 3, 'statement_count': 4, 'has_grip': True, 'has_both': False, 'key': 'a4986b57920fd96c38b92d8f67ddb45eb6f0b429cfea2c4e2c2e90ef20b2cc47'}, 'memory': {}, 'version': None, 'features': None, 'index': None}
+print(hs_call_move_to(hs_context_1, arg0=g1, arg1=1, arg2=1, arg6=0.025, arg7=6, arg3=None, arg4=None, arg5=None))
+print(hs_call_set_gripper(hs_context_1, arg0=True, arg1=1, arg2=3))
+print(hs_call_move_to(hs_context_1, arg0=[g1[0], g1[1], high], arg1=-1, arg2=1, arg6=0.035, arg7=7, arg3=None, arg4=None, arg5=None))
+print(robo.state(1))

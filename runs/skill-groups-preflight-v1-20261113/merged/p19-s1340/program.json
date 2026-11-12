@@ -1,0 +1,65 @@
+{
+  "schema": "program-learning-program-v1",
+  "kind": "candidate",
+  "source": 1,
+  "task": "StaticTrack",
+  "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed1.json",
+  "bundle_file_sha256": "4f884ea56e36d1739db2402ea771e6359d1e2c2a1cc1450394b1a21ce5aeb184",
+  "source_policy_sha256": "18ff7449361014e3669d387e3e70a8e9ff58fa8cdfff69df13efa44ba38f1e45",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_3643ac3699fe33e4_01",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"import json\\nhs_policy = {'kind': 'none'}\\nhs_version_scopes = {}\\n\\nhs_counter = [0]\\n\\ndef hs_choose(context, method, args):\\n    if context['version'] is not None:\\n        return context['version']\\n    index = hs_counter[0]\\n    hs_counter[0] += 1\\n    context['index'] = index\\n    group = context['group']\\n    selected = 'original'\\n    features = None\\n    observed_step = None\\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\\n    observe = hs_policy['kind'] in ('fixed', 'probe') or hs_policy['kind'] == 'learned' and bool(applicable_models)\\n    if observe:\\n        state = robo.state()\\n        scale = max(0.000001, state.world_scale)\\n        tip = state.eef_pos\\n        holding = 0.0\\n        arms = 0.0\\n        observed_step = state.step\\n        target = args.get('xyz', args.get('xyz0'))\\n        target_distance = 0.0\\n        target_height = 0.0\\n        if target is not None:\\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target)-np.asarray(tip)))/(0.01*scale))\\n            target_height = max(-10.0, min(10.0, (target[2]-tip[2])/(0.01*scale)))\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        features = [holding, max(0.0, min(1.0, state.steps_left/50)), min(10.0, max(0.0, goal/(0.01*scale))),\\n            target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0),\\n            float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')),\\n            float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count']/8.0),\\n            float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0))/50))]\\n        if hs_policy['kind'] == 'fixed' or hs_policy['kind'] == 'probe' and index == hs_policy['index']:\\n            selected = hs_policy['version']\\n        elif hs_policy['kind'] == 'learned':\\n            best = hs_policy['threshold']\\n            for version in sorted(hs_policy['models']):\\n                model = hs_policy['models'][version]\\n                supported = model['scope'] == group['scope'] and all([model['lower'][i]-model['margins'][i] <= features[i] <= model['upper'][i]+model['margins'][i] for i in range(16)])\\n                if supported:\\n                    value = model['coefficients'][0]+sum([model['coefficients'][i+1]*features[i] for i in range(16)])\\n                    if value > best:\\n                        selected = version\\n                        best = value\\n    if hs_version_scopes.get(selected) != group['scope']:\\n        selected = 'original'\\n    context['features'] = features\\n    context['version'] = selected\\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\\n    return selected\\n\\n\\ndef hs_native_track(values):\\n    return robo.track(steps=values['steps'], tol_px=values['tol_px'], target_ndc=values['target_ndc'])\\n\\ndef hs_call_track(context, arg0, arg1, arg2):\\n    args = {'steps': arg0, 'tol_px': arg1, 'target_ndc': arg2}\\n    selected = hs_choose(context, 'track', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': False}, sort_keys=True))\\n    return hs_native_track(args)\\n\\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['track'], 'roles': {'track': ['steps', 'tol_px', 'target_ndc']}, 'action_count': 1, 'statement_count': 3, 'has_grip': False, 'has_both': False, 'key': '872b8d3f818a9bf1945f13acc97d0a90ba7651975470440cb467aad3bd66919e'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nst = robo.state()\\nprint(st)\\nprint(hs_call_track(hs_context_0, arg0=min(50, st.steps_left), arg1=0.6, arg2=None))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_3643ac3699fe33e4_02",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Centered the target cube in 15 simulator steps. Final centroid error was 0.21 pixels, within the 1.28-pixel threshold; the simulator reported success and terminated.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "max_episode_steps": 50,
+  "parent_program_sha256": "a8cc28eda5459f1b766c52719989418682e1a6edbe6d29697795f7bdf7d80be0",
+  "proposal_refs": [
+    {
+      "kind": "inline_group_preflight",
+      "parent_program_sha256": "a8cc28eda5459f1b766c52719989418682e1a6edbe6d29697795f7bdf7d80be0"
+    }
+  ],
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "StaticTrack",
+    "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+    "parent_policy_sha256": "18ff7449361014e3669d387e3e70a8e9ff58fa8cdfff69df13efa44ba38f1e45",
+    "cells": [
+      {
+        "title": "source-0",
+        "code": "import json\nhs_policy = {'kind': 'none'}\nhs_version_scopes = {}\n\nhs_counter = [0]\n\ndef hs_choose(context, method, args):\n    if context['version'] is not None:\n        return context['version']\n    index = hs_counter[0]\n    hs_counter[0] += 1\n    context['index'] = index\n    group = context['group']\n    selected = 'original'\n    features = None\n    observed_step = None\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\n    observe = hs_policy['kind'] in ('fixed', 'probe') or hs_policy['kind'] == 'learned' and bool(applicable_models)\n    if observe:\n        state = robo.state()\n        scale = max(0.000001, state.world_scale)\n        tip = state.eef_pos\n        holding = 0.0\n        arms = 0.0\n        observed_step = state.step\n        target = args.get('xyz', args.get('xyz0'))\n        target_distance = 0.0\n        target_height = 0.0\n        if target is not None:\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target)-np.asarray(tip)))/(0.01*scale))\n            target_height = max(-10.0, min(10.0, (target[2]-tip[2])/(0.01*scale)))\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        features = [holding, max(0.0, min(1.0, state.steps_left/50)), min(10.0, max(0.0, goal/(0.01*scale))),\n            target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0),\n            float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')),\n            float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count']/8.0),\n            float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0))/50))]\n        if hs_policy['kind'] == 'fixed' or hs_policy['kind'] == 'probe' and index == hs_policy['index']:\n            selected = hs_policy['version']\n        elif hs_policy['kind'] == 'learned':\n            best = hs_policy['threshold']\n            for version in sorted(hs_policy['models']):\n                model = hs_policy['models'][version]\n                supported = model['scope'] == group['scope'] and all([model['lower'][i]-model['margins'][i] <= features[i] <= model['upper'][i]+model['margins'][i] for i in range(16)])\n                if supported:\n                    value = model['coefficients'][0]+sum([model['coefficients'][i+1]*features[i] for i in range(16)])\n                    if value > best:\n                        selected = version\n                        best = value\n    if hs_version_scopes.get(selected) != group['scope']:\n        selected = 'original'\n    context['features'] = features\n    context['version'] = selected\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\n    return selected\n\n\ndef hs_native_track(values):\n    return robo.track(steps=values['steps'], tol_px=values['tol_px'], target_ndc=values['target_ndc'])\n\ndef hs_call_track(context, arg0, arg1, arg2):\n    args = {'steps': arg0, 'tol_px': arg1, 'target_ndc': arg2}\n    selected = hs_choose(context, 'track', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': False}, sort_keys=True))\n    return hs_native_track(args)\n\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['track'], 'roles': {'track': ['steps', 'tol_px', 'target_ndc']}, 'action_count': 1, 'statement_count': 3, 'has_grip': False, 'has_both': False, 'key': '872b8d3f818a9bf1945f13acc97d0a90ba7651975470440cb467aad3bd66919e'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nst = robo.state()\nprint(st)\nprint(hs_call_track(hs_context_0, arg0=min(50, st.steps_left), arg1=0.6, arg2=None))"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Centered the target cube in 15 simulator steps. Final centroid error was 0.21 pixels, within the 1.28-pixel threshold; the simulator reported success and terminated."
+    },
+    "candidate_sha256": "3643ac3699fe33e490a2d9fa43376e25f9279958baf1763699541f7633f7d0ee"
+  },
+  "sha256": "e19d36cca05a952f5efad10f44af4f91453b48980ecadcf39fe1078c28b12b3e"
+}

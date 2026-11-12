@@ -103,6 +103,10 @@ def validate_population(value, parents, *, known_candidates=(), known_versions=N
         local_ids, local_bodies = set(), set()
         for v in c['versions']:
             validate_version(v, known_versions)
+            if any(isinstance(n, ast.Constant) and isinstance(n.value, str) and
+                   any(prefix in n.value for prefix in ('GROUP_ENTRY', 'GROUP_DISPATCH', 'GROUP_RETURN'))
+                   for n in ast.walk(ast.parse(v['body']))):
+                raise ValueError('reserved execution evidence labels in version body')
             if any(isinstance(n, ast.Constant) and n.value == 'key' for source in (v['applicability'], v['body']) for n in ast.walk(ast.parse(source))):
                 raise ValueError('group hashes are not admissible version features')
             if v['scope'] not in scopes: raise ValueError('version has no supplied native interface')

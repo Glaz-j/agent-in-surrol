@@ -126,6 +126,15 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+The [150-execution group preflight](../results/skill-groups-preflight-v1-20261113/final-audit.json)
+has now passed, including exact physical parity for all thirty programs. The
+[new factorial protocol](skill-group-factorial-progress-v1.md) adds real Astra
+structure/version search, separated A/B/stack/joint paths, matched atomic/fixed
+controls and independent calibration, with 220 final cases per arm. Its outcomes
+and full audits remain pending; sequential-task orders are still a separate
+required study. The [660 expanded whole-program controls](../results/adaptive-monitor-controls-v1-20261112/report.md)
+also completed and passed final audit; the adaptive monitor run remains active.
+
 ### Inline skill groups with persistent local memory
 
 The new `repro/skill_groups` representation removes the exact-expression matching
