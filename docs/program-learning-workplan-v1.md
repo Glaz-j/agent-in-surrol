@@ -114,6 +114,31 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Adaptive physical counterexample acquisition
+
+A new acquisition implementation searches 53 bounded physical scenarios per
+development program: initial fixture translations (at most 6 mm in x and 3 mm
+in y) and translation-action attenuation with explicit onset, duration and gain.
+The host applies these perturbations through the existing reviewed recorder;
+scenario identifiers and parameters are absent from runtime policy inputs.
+The historical action/monitor pair is fixed to isolate acquisition. Both sides
+of each trial execute the same compiled action program, with either no runtime
+intervention or fixed checks. Actual emitted alarms, uncorrected alarms,
+harmful interventions and repairs unnecessary for binary completion are recorded.
+Missing alarm output at legal native termination remains unknown evidence.
+
+The protocol uses twelve shared initial executions, then six new paired trials
+per program for each of adaptive and random search. Adaptive search uses a
+kernel exploration index divided by estimated execution steps; its scores are
+not calibrated posterior risks. The two highest-scoring development cases per
+program/arm are fixed before confirmation on a fresh seed. Maximum cost is 108
+new physical executions and zero new model requests; the historical generated
+pair and its prior acquisition costs remain shared inputs. Shared trials count
+once physically, and search branches never consume each other's observations.
+This supplies a required mechanism for subsequent counterexample-driven pair
+and checkpoint evolution; it does not complete joint learning, risk calibration,
+held-out-task transfer or the full A/B/stack/joint comparison.
+
 ### Whole-program repair and retrieval controls
 
 The [frozen extension protocol](../runs/repair-transfer-controls-v2-20261112/manifest.json)
