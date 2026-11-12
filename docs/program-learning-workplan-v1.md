@@ -549,6 +549,25 @@ original. Joint selects a modified operator that improves its selection score
 from 4/6 to 5/6 but adds no held-out successes, uses 80 extra queries and two extra
 steps. This does not support an active-diagnosis or joint-learning advantage.
 
+The [post-hoc stage analysis](../results/diagnosis-operator-factorial-v1-20261112/learning-stage-analysis-001.md)
+reconstructs all 60 search pairs and 30 conditional posterior updates from the
+audited evidence, including experiment choices and stopping decisions. Joint
+repairs three search pairs; each other search branch repairs two. That search
+advantage does not persist into the final evaluation. These observations locate
+the loss of measured benefit without identifying its unique cause.
+
+The frozen stopping schedule has no opportunity to save trials: A and joint
+allow two pairs per program per stage, and the stopping rule requires at least
+two. Stack resets diagnosis between stages that each allow only one active
+pair. All five observed stop flags occur at stage endpoints; all five branches
+complete twelve pairs, with zero scheduled pairs skipped. Consequently this
+study tests experiment selection but provides no rollout-efficiency evidence
+for adaptive stopping. Conditional posterior concentration is not verified
+physical attribution. A meaningful stopping comparison would require a new,
+prospectively frozen protocol with a maximum above the minimum-pair threshold.
+This read-only analysis changes no candidate or outcome and incurs no new model
+requests or physical attempts.
+
 Actual search costs differ despite common ceilings: A uses two requests/43,336
 tokens, B two/43,795, stack four/94,433 and joint four/89,609. Each search branch
 uses 24 acquisition executions plus twelve candidate-selection executions; the
