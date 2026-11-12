@@ -349,5 +349,23 @@ Acceptance requires exact actions, final states, success and step counts against
 the original, plus matching queries, dispatch events and memory traces between
 the two compiled arms. Both compiled arms pay their extra group-entry queries.
 Three initial programs gate the remaining 27; any mismatch stops the study.
-Physical results and the independent reconstruction audit are pending. The five
-existing learning studies retain their frozen code and original evidence.
+The native runner has finished all 90 paid executions, with all 30 comparison
+records reporting exact parity. Each arm completes 28/30 tasks and takes 2,154
+environment steps; original execution uses 128 state queries, while generic and
+revised execution each use 210. The two original failures (NeedlePick source 1
+and MisOrient source 2) are preserved in both compiled arms. These are compiler
+validation scenes, not a learned-policy benchmark. Raw execution evidence is
+published; the independent reconstruction audit is still running, so complete
+audit acceptance is not yet claimed. The five existing learning studies retain
+their frozen code and original evidence.
+
+The [full-population counterfactual](../results/skill-group-continual-v3-20261113/reachability-population-diagnostic-001.json)
+also replays the exact rejected response through the original `validate_update`
+entry point, preserving the seen parents, current candidate, reserved identities,
+ancestry, structure and request-specific identifier prefix. The original
+compiler rejects the population with `Move.jaws_blocked`; substituting only the
+reachability compiler in an isolated diagnostic process passes the complete
+population validation. No stored module, response, registry, decision or cost is
+rewritten. This establishes that the same proposal can pass the existing
+submission constraints after the compiler correction; it uses zero new model
+requests or physical executions and does not establish its physical benefit.
