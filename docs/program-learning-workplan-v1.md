@@ -126,6 +126,39 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+The latest corrective studies are the [V5 skill factorial](skill-group-factorial-progress-v1.md)
+and [V4 continual study](skill-group-continual-progress-v1.md), both using the
+[fully audited reachability compiler](../results/skill-reachability-preflight-v1-20261113/final-audit.json).
+V5 retains eight arms and 220 final cases per arm. Continual V4 retains three
+arrival orders, three branches, 27 checkpoints with 160 cases each, and a shared
+160-case original evaluation. Their full results remain pending. Earlier
+variants remain immutable and retain their costs; reused development banks are
+not fresh confirmation.
+
+The [first V4 continual prefix](../results/skill-group-continual-v4-20261113/learning-prefix-audit-001.json)
+reconstructs one checkpoint, 64 native executions and one 18,620-token request.
+Both candidates complete 4/4 development cases but cost more than the original,
+so no update is accepted. Its broader execution snapshot verifies 102 native
+executions and two requests / 39,030 tokens, including unfinished-stage evidence.
+The [first V5 execution snapshot](../results/skill-group-factorial-v5-20261113/execution-snapshot-001.json)
+verifies 28 native executions and no new model requests. Neither snapshot is a
+final learning or transfer result.
+
+The [diagnosis factorial](../results/diagnosis-operator-factorial-v1-20261112/final-analysis.md)
+and [whole-program repair/retrieval controls](../results/repair-transfer-controls-v2-20261112/final-analysis.md)
+are complete; no additional benefit of active diagnosis or joint optimization
+was found in this evaluation. The fixed-distribution monitor factorial is also
+complete, without a joint advantage over its threshold control. Expanded
+adaptive-monitor learning remains active; its 660 whole-program control
+executions are already audited. Final comparison still requires the complete
+adaptive-monitor and skill results, their learning-chain audits and all costs.
+
+### Earlier protocol snapshots and development evidence
+
+The following entries preserve the history of earlier protocols and pilots.
+Version-specific statements about a then-current run are historical; the latest
+corrective versions and remaining final work are listed above.
+
 The acquisition diagnostic has [completed and passed full audit](../results/skill-probe-coverage-v1-20261113/final-audit.json):
 192 native executions, zero new model calls, zero invalid executions. Guard-feasible
 sampling produces 28/36 applied-body samples versus 4/48 temporal samples and
