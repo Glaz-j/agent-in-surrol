@@ -1,9 +1,15 @@
 # Sequential task batches and retained native skill versions
 
-The [V2 frozen protocol](../runs/skill-group-continual-v2-20261113/manifest.json)
-implements the remaining sequential-task portion of scheme three. It starts
-fresh libraries rather than borrowing learned factorial candidates or outcomes.
-The separate eight-arm factorial still supplies A/B/stack/joint comparisons.
+The [corrective V3 protocol](../runs/skill-group-continual-v3-20261113/manifest.json)
+is frozen after complete native compiler validation. It corrects the empty-suite
+compiler defect and the conflicting fixed-structure proposal contract, and gives
+new candidate IDs request-specific namespaces. The prior
+[V2 protocol](../runs/skill-group-continual-v2-20261113/manifest.json) and its
+ongoing executions remain unchanged. V3 starts fresh libraries rather than
+borrowing learned candidates, competence data or calibration/evaluation outcomes.
+It reuses the same task orders and scene banks for paired corrective research;
+this is not independently fresh confirmation. The separate eight-arm factorial
+still supplies A/B/stack/joint comparisons.
 
 V1 was published but never executed. V2 changes acquisition only: each version
 first excludes groups whose public method/structure makes its guard provably
@@ -184,9 +190,15 @@ joint feedback. Twenty-one contract, request-construction, search and continual
 tests pass in the native WSL environment. The requests carry their exact
 branch-specific schema, and wrong-namespace responses are rejected before
 compilation. A separate [corrective V3 runner](../scripts/run_skill_group_continual_v3.py)
-now imports this revision and refuses preparation without the complete compiler
+imports this revision and refuses preparation without the complete compiler
 audit and matching source/result hashes. Its three prerequisite tests pass; the
-real audited evidence also passes that gate. This runner is not yet prepared or
-launched: its matching reconstruction auditors remain to be completed. None of
-the frozen studies or prompts has changed, and improved proposal yield remains
-untested.
+real audited evidence also passes that gate. The V3 protocol is now prepared.
+Its [execution auditor](../scripts/audit_skill_group_continual_v3_snapshot.py),
+[learning reconstruction](../scripts/audit_skill_group_revision_learning.py),
+[full study auditor](../scripts/report_skill_group_continual_v3.py) and
+[prefix auditor](../scripts/audit_skill_group_continual_v3_prefix.py) bind each
+request to its declared order, branch, stage and exact tool schema. Nine audit
+tests and four paired-analysis tests pass; the final analysis explicitly supports
+V1/V2/V3 and rejects unknown study schemas. Prior frozen sources and prompts are
+unchanged. Improved proposal yield and continual learning benefit remain untested
+until V3 executions and their audits complete.

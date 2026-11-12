@@ -56,7 +56,11 @@ def analyze(out, audit_path):
     audit = read(audit_path); m = verify_seal(read(out/'manifest.json'))
     need(audit['audit_valid'] and audit['continual_complete'], 'complete continual audit required')
     need(audit['manifest_sha256'] == m['sha256'] and audit['results_sha256'] == sha(out/'results.json'), 'audited result drift')
-    auditor = 'scripts/report_skill_group_continual_v2.py' if m['schema'].endswith('v2') else 'scripts/report_skill_group_continual.py'
+    auditors = {'skill-group-continual-v1': 'scripts/report_skill_group_continual.py',
+                'skill-group-continual-v2': 'scripts/report_skill_group_continual_v2.py',
+                'skill-group-continual-v3': 'scripts/report_skill_group_continual_v3.py'}
+    need(m['schema'] in auditors, 'unsupported continual study schema')
+    auditor = auditors[m['schema']]
     need(audit['auditor_sha256'] == sha(ROOT/auditor), 'continual auditor drift')
     def matrix(label):
         path = 'matrices/evaluation/'+label+'.json'

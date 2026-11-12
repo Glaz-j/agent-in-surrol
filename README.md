@@ -28,7 +28,7 @@
 
 技能采样对照已[完成并通过完整审计](results/skill-probe-coverage-v1-20261113/final-audit.json)：**192 次有效执行，零新增模型调用**。在同样的干预上限下，按适用条件筛选位置使实际触发技能的样本从 4/48 增至 28/36，学习路由由 8/12 提升至 10/12；两次修复均来自已暴露的 BiPegTransfer 正常开发场景。固定配送版本也达到 10/12，学习路由与它相比少用 11 次查询。见[完整成本与配对分析](results/skill-probe-coverage-v1-20261113/final-analysis.md)。改进后的八组 [V4 完整对照协议](docs/skill-group-factorial-progress-v1.md)另行冻结，尚无独立评测优势结论。
 
-方案三的[持续学习 V2 协议](docs/skill-group-continual-progress-v1.md)已冻结：三种任务到达顺序、联合／固定边界／单版本三组对照，27 个检查点各评测 160 场。采样先排除结构上明确不适用的技能位置；这一修正另有[相同预算上限的实际采样对照](docs/skill-probe-coverage-v1.md)。完整顺序审计和旧／新／未来任务配对分析工具已实现，尚无持续学习效果结论。
+方案三的[持续学习 V3 修订协议](docs/skill-group-continual-progress-v1.md)已冻结：三种任务到达顺序、联合／固定边界／单版本三组对照，27 个检查点各评测 160 场。修订修复了编译器错误，并统一固定结构的生成约束；[90 场原生编译验证](results/skill-suite-preflight-v1-20261113/report.md)已通过完整审计。V2 的原始实验继续保留，V3 从空技能库开始，使用同一场景库作配对研究。完整顺序审计和旧／新／未来任务配对分析工具已实现，尚无持续学习效果结论。
 
 方案三的新[技能结构／版本学习实验](docs/skill-group-factorial-progress-v1.md)已启动真实 Astra 搜索，包含原程序、共同初始化、A、B、独立组合、联合学习，以及各自搜索的原子／固定结构对照。每组最终评测为十任务 × 十正常场景，再加两种扰动各 60 场，共 220 场；学习效果尚待完成和审计。前置的 [150 场原生一致性检查](results/skill-groups-preflight-v1-20261113/final-audit.json)已全部通过。另行运行的持续学习实验已有[首两个阶段的完整审计](results/skill-group-continual-v2-20261113/learning-prefix-audit-001.json)：64 次有效执行、2 次模型请求、37,967 token，尚无被接受的技能更新；多个任务顺序和旧任务回归的最终结果仍待完成。
 
