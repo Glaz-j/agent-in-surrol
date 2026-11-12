@@ -20,6 +20,8 @@
 
 2026-11-12 新一轮恢复研究：已完成 54 场开发试验和单列的 18 场已知失败诊断。效果检查与有界重抓在一个 GauzeRetrieve 失败场景中完成了实际修复；完整对照、额外开销和下一版算法见[恢复研究进展](docs/effect-recovery-progress-v1.md)。这些小样本不替代下方完整 benchmark，也尚未并入第五版论文。
 
+2026-11-12 多个生成 seed 的小样本验证已完成：三个源程序组各九场，新提速恢复与旧提速恢复均为 9/9，动作步数相同，但新方法增加状态查询。新增 108 场全部审计通过；因尚未显示新增收益，按预定条件不启动完整 benchmark。见[三来源筛选结果](docs/effect-source-progress-v1.md)。
+
 ## Full-task normal benchmark: 100 scenes per source and method
 
 | 程序来源 | 原程序 | 提速 | 恢复 | 提速＋恢复 | 提速＋简单标志 |
