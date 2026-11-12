@@ -1,0 +1,1 @@
+print('Descend', robo.move_to(g.tolist(), gripper=1, step_clip=0.3 * u, max_steps=12))
