@@ -1,0 +1,1 @@
+p = robo.state().place_point

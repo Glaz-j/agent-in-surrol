@@ -99,6 +99,11 @@ def audit(root, disposition=None):
             continue
         try:
             result, process = read(folder / "result.json"), read(folder / "process.json")
+            # Recheck within the per-case snapshot: other lanes may finish
+            # between the initial receipt scan and this checkpoint audit.
+            receipt=read(folder/'benchmark_receipt.json')
+            need(receipt['case_id']==case['id'] and receipt['manifest_sha256']==manifest['sha256'],'per-case benchmark receipt')
+            need(receipt['result_sha256']==sha((folder/'result.json').read_bytes()),'per-case receipt result hash')
             infrastructure = validate_fault(fault_entries[case["id"]], result, process) if case["id"] in fault_entries else None
             need(infrastructure is not None or terminal_outcome(case, process, result), "episode process/runtime fault")
             need(result["split"] == manifest["stage"], "episode split")
