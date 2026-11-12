@@ -16,9 +16,20 @@
 
 2026-11-12 效率与恢复研究已完成十项机制的首轮筛选，以及 240 次跨任务/程序来源配对和 90 次恢复程序比较。**1,584 次独立确认已全部完成，最终审计无缺失、无新增错误。** [完整配对结果](results/efficiency-recovery-20261112/confirmation-main-report.md)已发布。 见[十项方案、开发结果与当前进展](docs/efficiency-recovery-progress-20261112.md)、[完整研究协议](docs/efficiency-recovery-protocol-v1.md)和[独立确认协议](docs/independent-confirmation-protocol-v1.md)。当前 PDF 已整合开发筛选、独立结果、完整对照、24 条引文与成本分析。
 
-2026-11-12 补充评测：按统一的 **10 个任务 × 10 个初始场景** 补齐另外两批源程序，新增 700 次零在线模型调用执行。协议已先行发布，补测正在进行，见[覆盖与进展](docs/normal-extension-progress-v1.md)。以下结果及当前 PDF 仍是已完成的原实验，不混入未完成补测。
+2026-11-12 统一覆盖补测已完成：每批源程序、每种离线方法均为 **10 个任务 × 10 个初始场景＝100 场**。新增 700 场全部通过最终审计，无新增模型请求。见[完整正常评测](results/normal-extension-v1-20261112/report.md)及[协议与过程](docs/normal-extension-progress-v1.md)。这是原结果发布后的覆盖扩展，原冻结结果保留。
 
-## Independent efficiency and recovery results
+## Full-task normal benchmark: 100 scenes per source and method
+
+| 程序来源 | 原程序 | 提速 | 恢复 | 提速＋恢复 | 提速＋简单标志 |
+|---|---:|---:|---:|---:|---:|
+| 0 | 97/100 | 98/100 | 100/100 | 98/100 | 98/100 |
+| 1 | 93/100 | 91/100 | 98/100 | 95/100 | 95/100 |
+| 2 | 87/100 | 95/100 | 96/100 | 95/100 | 95/100 |
+
+The native-online reference achieves **99/100** on the same 100 scenes and is counted once. Every offline arm has zero online model calls. Recovery alone has the highest observed offline completion in each source. Compared with recovery, the combined controller reduces task-macro steps by **11.88%, 11.77%, 13.83%** on **58, 55, 57** paired successful PSM scenes, while losing some full-denominator completion. The complete report retains all ten per-task rows for each source.
+
+## Separate manipulation disturbance evaluation: 36 scenes
+
 
 | Program source | Original stress | Speed + recovery | Speed + simple flags |
 |---|---:|---:|---:|
@@ -26,7 +37,7 @@
 | 1 | 18/36 | 29/36 | 31/36 |
 | 2 | 19/36 | 35/36 | 36/36 |
 
-All combined arms execute without online model calls. Against recovery alone, task-macro physical steps fall by **12.86%, 12.79%, 11.45%** on **34, 28, 27** paired successful disturbance scenes. Normal-scene combined completion is **98/100, 28/30, 29/30**, below recovery alone's **100/100, 29/30, 30/30**. Complex progress monitoring does not beat simple flags in paired completion. These are separate source cohorts, not a pooled success rate.
+All combined arms execute without online model calls. Against recovery alone, task-macro physical steps fall by **12.86%, 12.79%, 11.45%** on **34, 28, 27** paired successful disturbance scenes. The balanced 100-scene normal scores are reported above; the original 30-scene source views remain in the historical frozen report. Complex progress monitoring does not beat simple flags in paired completion. These are separate source cohorts, not a pooled success rate.
 
 On source-zero stress, local-only, local-first, and periodic execution all achieve **36/36**, using **0, 6, 69** model calls. The full report retains all regressions, uncertainty intervals, native service faults, and construction costs. See the [final audited analysis](results/efficiency-recovery-20261112/confirmation-main-report.md).
 

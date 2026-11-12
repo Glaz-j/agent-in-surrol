@@ -70,3 +70,16 @@ remains as a historical snapshot of 2,772 physical attempts, including 1,013
 confirmation attempts and 571 pending slots. Its known token total is unchanged
 in the final inventory because the remaining confirmation executions made no
 model calls. Earlier snapshots and original attempts have not been overwritten.
+
+## Subsequent balanced-normal coverage extension
+
+The separately published [extension](normal-extension-progress-v1.md) adds 700
+unique physical attempts after the completed inventory above. Its complete audit
+and paired report record 49,193 environment steps, 6,706 public-state queries,
+49 local continuations, and zero model calls/tokens. These attempts bring the
+combined physical count to **4,043**, with the thirty earlier source-construction
+episodes still outside that count. The known model-token total remains
+13,110,464 with the same three historical unknown-usage requests. The original
+3,343-attempt inventory is retained unchanged; the extension's explicit result
+paths and hashes provide the additional 700 records, rather than rewriting an
+earlier snapshot. Shared native-reference views incur no additional charge.

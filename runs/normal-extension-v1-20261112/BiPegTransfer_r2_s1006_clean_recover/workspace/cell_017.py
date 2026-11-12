@@ -1,0 +1,1 @@
+print(robo.move_to([2.59914, 0.23995, 3.69066], arm=0, gripper=-1.0, tol=None, step_clip=0.035, max_steps=2))

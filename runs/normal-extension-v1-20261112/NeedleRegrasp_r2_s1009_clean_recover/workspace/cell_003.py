@@ -1,0 +1,1 @@
+print(robo.move_to_both(p0.tolist(), -1, p1.tolist(), 1, target_angle0=-math.pi / 6, target_angle1=-math.pi / 6, step_clip=0.5 * u, max_steps=12))
