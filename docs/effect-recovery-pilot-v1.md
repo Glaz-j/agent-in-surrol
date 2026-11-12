@@ -95,3 +95,15 @@ failure outcome, then pass development validation before reuse. Freeze the
 resulting method before opening fresh evaluation seeds or expanding to ten
 source groups. Extension of original coverage and new-method evaluation remain
 separate studies.
+
+## Separately declared known-failure diagnostic
+
+After reviewing historical seed-1000 traces and the first pilot's partial
+results, an additional panel was declared: the same three tasks and six arms,
+all at seed 1000 (18 new executions). Its manifest is
+`runs/effect-recovery-diagnostic-v1-20261112/manifest.json`. It uses the exact
+same middleware and budgets, with no tuning after pilot execution began.
+The original seed-1000 GauzeRetrieve speed/fusion failure motivates this
+panel; all three tasks and all controls remain included. This intentionally
+selected, already exposed panel tests whether the repair branch works and is
+reported separately, not pooled into the pilot or labeled a fresh test.
