@@ -1,6 +1,6 @@
 # Native group-structure and conditional-version learning
 
-The current [V2 frozen factorial protocol](../runs/skill-group-factorial-v2-20261113/manifest.json)
+The current [V3 frozen factorial protocol](../runs/skill-group-factorial-v3-20261113/manifest.json)
 uses real Astra proposals and native PyRUA Python execution. It is the next
 learning experiment for scheme three, not a claim that the proposed method works.
 
@@ -21,6 +21,26 @@ native return objects, guard exclusion, operand-valued short-circuit behavior
 and helper parameter shadowing. No task name, scene seed or hidden simulator
 state is used for specialization. V2 uses a fresh paid bootstrap request and
 declares V1 costs as historical inputs; it does not relabel the rejected request.
+
+V2 also stopped before executing a proposed body. Its [terminal audit](../results/skill-group-factorial-v2-20261113/terminal-audit.json)
+retains another twelve original executions and one Astra request / 20,965 tokens.
+The new code used a local `phase` or `eligible` flag after a method-dependent
+branch. Method specialization alone left the native checker unable to prove the
+flag false on a gripper call, so it attempted to read `reached` from `Gripper`.
+
+V3 propagates only immutable local literals after method specialization. Unknown
+physical branches are preserved; branches merge only identical literal bindings;
+loop writes invalidate constants; helper closures and comprehension scopes remain
+unchanged. Seven additional tests cover these cases. All twelve compilation
+combinations of the V2 response now pass the unchanged native checker.
+
+Rather than sample another bootstrap, V3 freezes the **first candidate of the V2
+response**, before any skill outcome has been observed. The second remains unused.
+Both candidates are statically revalidated before the new manifest is created.
+The original V2 disposition remains rejected. Historical initialization costs are
+24 physical executions and two requests / 43,687 tokens, in addition to V3's
+own costs. V3 retains the same eight-arm comparison and 220 cases per final arm,
+with at most eight new Astra requests and 4,136 enumerated native executions.
 
 The prerequisite [150-execution audit](../results/skill-groups-preflight-v1-20261113/final-audit.json)
 passed: all ten tasks and three source programs preserve actions, final state,
@@ -71,12 +91,12 @@ prefixes, separation of A/joint feedback, post-selection stack fitting, stable
 version identities and calibration regressions. Public feedback also verifies
 the frozen development case, paid job, result digest and original source identity.
 
-The current runner is [run_skill_group_factorial_v2.py](../scripts/run_skill_group_factorial_v2.py).
+The current runner is [run_skill_group_factorial_v3.py](../scripts/run_skill_group_factorial_v3.py).
 V1 source, protocol, execution and audit artifacts are retained unchanged.
 
-The [V2 execution snapshot auditor](../scripts/audit_skill_group_v2_snapshot.py) checks
+The [V3 execution snapshot auditor](../scripts/audit_skill_group_v3_snapshot.py) checks
 settled native/model attempts without rerunning physics. The separate
-[full reconstruction auditor](../scripts/report_skill_group_factorial_v2.py) rebuilds
+[full reconstruction auditor](../scripts/report_skill_group_factorial_v3.py) rebuilds
 model views from development evidence, paired samples, fitted competence,
 candidate selections, calibration, and the paid-budget checkpoint before final
 evaluation. Three adversarial tests check that it rejects changed feedback and
