@@ -110,6 +110,51 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Executable skill structure and retained versions
+
+The new `repro/skill_learning` compiler creates actual parameterized Python
+functions from source programs. A structural expression chooses split/merge
+boundaries; alpha normalization and optional literal parameters expose identical
+templates across programs. Straight-line regions can be extracted within loops,
+conditionals and source helpers, while control flow and unsupported lexical
+constructs stay in place. Assigned values explicitly return to the original
+scope. Template identity includes the public PSM/ECM interface family, so the
+same method spelling on incompatible robot APIs does not imply the same skill.
+
+Versions can contain a complete replacement Python skill body, including new
+actions and observations, with declared canonical arguments and tuple outputs.
+The compiler checks interface agreement and rejects undeclared source globals,
+runtime bookkeeping, task identity and private access. The existing native
+candidate checker and execution sandbox still validate the whole program.
+Retained versions dispatch at actual skill invocations. Competence estimates
+use ten public state/structure features, scene-weighted paired values and
+support-based abstention to original behavior. Unknown skills do not incur
+an unnecessary state query. This is implemented machinery, not evidence that
+learned versions improve task completion.
+
+Eleven tests cover alpha/literal reuse, actual split/merge functions, nested
+control flow, mutable aliases, return contracts, inserted actions, invocation
+specific probes, source-name isolation, support-based routing and native
+single-arm/dual-arm/camera candidate validation. A separate compilation check
+accepted all ninety split/merged/observed applications across thirty historical
+source programs. Native physics remains the deciding parity test.
+
+`scripts/run_skill_structure_preflight.py` freezes **120 executions**: ten tasks
+x three source programs x original/split/merged/observed-merged arms, scene 1200.
+The first three programs cover single arm, dual arm and full-horizon ActiveTrack.
+Actions, final state, native success and horizon must match. Observed original
+version dispatch must add exactly one public query per recorded skill invocation.
+This stage makes no Astra calls and introduces no hand-authored recovery.
+Its auditor recompiles the applications and checks native evidence and costs.
+
+The next learned experiment must propose structural changes, generate full skill
+bodies, acquire version-specific counterfactuals, and compare A/B/stack/joint,
+flat/fixed structures and single-version replacement over multiple task orders.
+Old-task evaluation after each update and learned reuse across task programs
+remain required. Compiler parity and simulated-unit fixtures do not close those
+requirements. Exception-side partial namespace writes are not guaranteed
+equivalent; any Python error invalidates an execution.
+
 ### Active diagnosis coupled to operator evolution
 
 `scripts/run_diagnosis_operator_factorial.py` now implements a prospective
@@ -328,7 +373,7 @@ known task programs, not new-task transfer or a population error-rate estimate.
 This scoped negative result does not justify scaling this placement candidate.
 The frozen full factorial continues independently. The next diagnosis work must
 couple actual interventions to operator learning and test single-trace and
-retrieval alternatives; skill structure and version routing remain unimplemented.
+retrieval alternatives; learned skill structure and continual version comparisons remain outstanding.
 Historical initialization and source-generation costs are separate shared inputs,
 not included in the 55,830 newly consumed tokens.
 
