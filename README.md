@@ -26,6 +26,8 @@
 
 ## Full-task normal benchmark: 100 scenes per source and method
 
+方案一完整对照已[审计完成](results/diagnosis-operator-factorial-v1-20261112/final-audit.json)：**1,306 次有效执行、12 次 Astra 请求、271,173 token**。每组十任务各十个正常场景，加六项机械臂任务各十个强扰动场景，共 160 场。原程序、主动诊断、独立组合和联合方法均为 138/160；被动算子进化与单轨迹预测选库均为 142/160，正常场景达到 100/100。四个新增成功都来自另一份 PegTransfer 源程序，七项学习器未见任务没有成功率提升，**本批不支持主动诊断或联合学习的额外收益**。见[逐任务结果与完整成本](results/diagnosis-operator-factorial-v1-20261112/final-analysis.md)；直接完整程序修复及文本／代码检索对照仍待完成。
+
 针对技能迁移的匹配障碍，新增公开 API 参数角色表示已完成[90 场原生一致性审计](results/skill-roles-preflight-v1-20261112/final-audit.json)：十任务、三份源程序的动作和最终状态全部保持一致。原程序／接口改写／带观测调度均为 28/30；接口改写不增加查询，带观测调度增加 127 次。新表示把不同表达式和参数写法下的 127 个调用位置归入七类接口；这只证明接口兼容，实际泛化将由[单次 Astra、最多 82 场的条件技能迁移试验](runs/skill-roles-transfer-v1-20261112/manifest.json)检验。
 
 方案三首轮学习现已完成并[通过审计](results/skill-learning-pilot-v1-20261112/final-audit.json)：**272 次有效执行、3 次 Astra 请求、69,527 token**。固定技能版本在选择集由 7/12 提升至 10/12，但新评测的原程序、固定版本和路由选择均为 30/32。逐次[覆盖分析](results/skill-learning-pilot-v1-20261112/final-analysis.json)发现：十份目标程序均未匹配到新技能体，固定版本只是增加 122 次查询，路由则选择退回原程序。因此本批没有技能迁移收益。下一步改进技能抽象，并按[已冻结的组合干预协议](runs/skill-interaction-diagnostic-v1-20261112/manifest.json)检查单技能收益是否遗漏组合效果；完整独立对照与持续学习仍在推进。

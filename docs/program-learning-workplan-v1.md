@@ -114,6 +114,46 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Completed active-diagnosis/operator factorial
+
+The [final audit](../results/diagnosis-operator-factorial-v1-20261112/final-audit.json)
+reconstructs all 1,306 native executions and twelve Astra requests (271,173
+tokens), 71,784 steps and 6,951 queries, with no invalid or unsettled attempts.
+Each of five acquisition branches completes twelve full paired experiments;
+eighteen evolved operators, proposal views, posteriors and selection are checked.
+
+The [failure-inclusive analysis](../results/diagnosis-operator-factorial-v1-20261112/final-analysis.md)
+contains ten tasks x ten new clean scenes plus six manipulation tasks x ten new
+strong scenes: 160 evaluations per arm, not 160 normal benchmark scenes.
+
+| Arm | Clean | Strong | Total | All steps | Queries |
+|---|---:|---:|---:|---:|---:|
+| Original | 96/100 | 42/60 | 138/160 | 9,177 | 740 |
+| A: active diagnosis, initial library | 96/100 | 42/60 | 138/160 | 9,177 | 740 |
+| B: passive operator evolution | 100/100 | 42/60 | 142/160 | 9,167 | 880 |
+| Independent stack | 96/100 | 42/60 | 138/160 | 9,177 | 740 |
+| Alternating joint | 96/100 | 42/60 | 138/160 | 9,179 | 820 |
+| Random initial-library trials | 96/100 | 42/60 | 138/160 | 9,177 | 740 |
+| Single-trace predicted library choice | 100/100 | 42/60 | 142/160 | 9,165 | 920 |
+
+B and single-trace repair the same four clean PegTransfer cases from a held-out
+source program, with no original-success regressions. The seven learner-new task
+families stay at 97/100 in every arm; there is no new-task success gain. B saves
+40 queries relative to single-trace, while using two more steps. A, stack and
+random independently select original code; their 160 trajectories exactly match
+original. Joint selects a modified operator that improves its selection score
+from 4/6 to 5/6 but adds no held-out successes, uses 80 extra queries and two extra
+steps. This does not support an active-diagnosis or joint-learning advantage.
+
+Actual search costs differ despite common ceilings: A uses two requests/43,336
+tokens, B two/43,795, stack four/94,433 and joint four/89,609. Each search branch
+uses 24 acquisition executions plus twelve candidate-selection executions; the
+six original selection executions are shared. Single-trace reuses the first A
+prediction before its prospective outcomes. It is a fixed-library choice control,
+not unrestricted direct repair. Historical library acquisition remains separate.
+Direct full-program repair, text/full-code retrieval, broader operator matching
+and further transfer are still required by the original study.
+
 ### Skill-learning pilot: audited negative transfer result
 
 The [completed audit](../results/skill-learning-pilot-v1-20261112/final-audit.json)
