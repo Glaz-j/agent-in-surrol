@@ -16,6 +16,8 @@
 
 2026-11-12 效率与恢复研究已完成十项机制的首轮筛选，以及 240 次跨任务/程序来源配对和 90 次恢复程序比较。**1,584 次独立确认已全部完成，最终审计无缺失、无新增错误。** [完整配对结果](results/efficiency-recovery-20261112/confirmation-main-report.md)已发布。 见[十项方案、开发结果与当前进展](docs/efficiency-recovery-progress-20261112.md)、[完整研究协议](docs/efficiency-recovery-protocol-v1.md)和[独立确认协议](docs/independent-confirmation-protocol-v1.md)。当前 PDF 已整合开发筛选、独立结果、完整对照、24 条引文与成本分析。
 
+2026-11-12 补充评测：按统一的 **10 个任务 × 10 个初始场景** 补齐另外两批源程序，新增 700 次零在线模型调用执行。协议已先行发布，补测正在进行，见[覆盖与进展](docs/normal-extension-progress-v1.md)。以下结果及当前 PDF 仍是已完成的原实验，不混入未完成补测。
+
 ## Independent efficiency and recovery results
 
 | Program source | Original stress | Speed + recovery | Speed + simple flags |
