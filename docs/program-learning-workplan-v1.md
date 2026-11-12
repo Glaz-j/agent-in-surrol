@@ -126,6 +126,36 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Frozen whole-program controls for the expanded monitor bank
+
+The [separate control extension](../runs/adaptive-monitor-controls-v1-20261112/manifest.json)
+freezes all thirty already audited direct-generation, text-guidance and whole-code
+retrieval programs from the completed repair-transfer study. Each arm executes
+the exact same 220 cases as the expanded monitor factorial: ten tasks x ten
+clean scenes, six manipulation tasks x ten strong-attenuation scenes, and six
+manipulation tasks x ten novel-attenuation scenes. This adds 660 native attempts
+and zero model requests. It does not revise either earlier frozen experiment.
+
+These controls preserve their historical full programs for all ten tasks,
+including ECM; monitor-learning arms instead declare original ECM fallback.
+Original-source equality, task horizons, scene seeds and physical perturbation
+parameters are checked explicitly. No new monitor outcome is read during
+preparation or execution, and no outcome-dependent candidate selection occurs.
+Historical model generation costs remain separate from new evaluation costs;
+the earlier memory/search budgets are not assumed equal across methods. The
+original arm will be reused for paired analysis once the monitor experiment
+and its independent audit finish. Concurrent episode wall times are descriptive
+because of contention; action, query and token counts are the primary costs.
+
+Three tests check rejection of changed scenes/perturbations, source/parent/task
+or horizon changes, and retention of invalid attempts and unknown costs. A
+separate final auditor reconstructs jobs, action perturbations, native source
+dispatch, complete ledgers and all thirty historical applications; it also
+revalidates the historical control records without rerunning physics or models.
+At protocol publication this extension has no new outcome evidence. It closes
+the stronger-baseline gap after the earlier repair-transfer study showed that
+simple retrieval could match the operator arm's four clean-case gains.
+
 ### Expanded adaptive monitor factorial
 
 The [new frozen protocol](../runs/adaptive-monitor-factorial-v1-20261112/manifest.json)
