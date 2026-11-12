@@ -1,0 +1,95 @@
+{
+  "versions": [
+    {
+      "kind": "skill_body",
+      "id": "late_transport_release_repair",
+      "parents": [],
+      "rationale": "Retain the observed successful acquisition sequences and repair only the downstream failures. The closed-grip goal move receives a distance-based budget instead of the observed insufficient five-step cap. Release skills use live placement geometry to finish horizontal transport before opening, without descending onto a fixture. The arm-specific release preserves the supplied short handoff opening while repairing the longer placement-and-settling release. This alternative retains the original transport speeds until a late correction is necessary and requires fewer patched skills. Historical summaries are not treated as native success evidence; this proposal has no prospective evaluation results.",
+      "failure_boundary": "Does not recover failed acquisition, a lost object, unreachable placement geometry, or an incorrect handoff. The short arm-specific opening is preserved as a handoff operation based on the supplied duration contract, not independently certified as a successful transfer. Late correction may leave only four settling steps, which may be insufficient. If alignment cannot be reached with a settling reserve, the patched release retains the grasp rather than knowingly dropping short; native completion is not guaranteed. Unpatched source operations and summaries remain outside these local repairs.",
+      "patches": [
+        {
+          "skill": "b9ca05e1248c4f3d6f54a5e5cd86b173d4a8fa02c6ff8da5c9fd68ea5a67f3b9",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2",
+            "arg3",
+            "arg4"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state()\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\ntarget = np.array(arg0, dtype=float)\nclip = min(arg3 * arg1, 0.01 * s.world_scale)\ndistance = float(np.linalg.norm(target - np.array(s.tip_pos)))\nbudget = int(arg4)\nif s.holding and -arg2 < 0 and clip > 0:\n    budget = max(budget, int(math.ceil(distance / clip)) + 2)\nbudget = min(budget, int(s.steps_left))\nif budget > 0:\n    result = robo.move_to(target.tolist(), gripper=-arg2, step_clip=clip, max_steps=budget)\n    print(result)\n    if not result.reached and not result.terminated and not result.truncated:\n        print('Transport remains incomplete; no completion claim.')\nreturn ()"
+        },
+        {
+          "skill": "9e49751a85f4bfa04067499e627eae63a6c816ab245c00fd90fd449f2b0dedd2",
+          "arguments": [
+            "arg0"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state()\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\nremaining = int(s.steps_left)\ndwell = max(1, min(20, int(arg0)))\nready = True\nif s.holding:\n    if s.place_point is None:\n        ready = False\n    else:\n        target = np.array(s.tip_pos, dtype=float)\n        target[0] = s.place_point[0]\n        target[1] = s.place_point[1]\n        error = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        tolerance = 0.0002 * s.world_scale\n        if error > tolerance:\n            ready = False\n            reserve = min(dwell, 4)\n            budget = remaining - reserve\n            if budget > 0:\n                result = robo.move_to(target.tolist(), gripper=-1, step_clip=0.008 * s.world_scale, max_steps=budget)\n                print(result)\n                remaining -= result.steps_used\n                if result.terminated or result.truncated:\n                    return ()\n                ready = result.reached\nif ready and remaining > 0:\n    print(robo.set_gripper(False, steps=min(dwell, remaining)))\nelse:\n    print('Release withheld: placement alignment is not established.')\nreturn ()"
+        },
+        {
+          "skill": "ea5bd3a408ed6e648da688d1b96945757fcd0ef0d5561f757d8521af28dd326f",
+          "arguments": [
+            "arg0",
+            "arg1"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state(arm=arg0)\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\nremaining = int(s.steps_left)\ndwell = max(1, min(20, int(arg1)))\nif dwell <= 3:\n    print(robo.set_gripper(False, arm=arg0, steps=min(dwell, remaining)))\n    return ()\nready = True\nif s.holding:\n    other_holding = False\n    if s.n_arms == 2:\n        other = robo.state(arm=1 - arg0)\n        other_holding = other.holding\n    if not other_holding:\n        if s.place_point is None:\n            ready = False\n        else:\n            target = np.array(s.tip_pos, dtype=float)\n            target[0] = s.place_point[0]\n            target[1] = s.place_point[1]\n            error = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            tolerance = 0.0002 * s.world_scale\n            if error > tolerance:\n                ready = False\n                budget = remaining - min(dwell, 4)\n                if budget > 0:\n                    result = robo.move_to(target.tolist(), gripper=-1, arm=arg0, step_clip=0.008 * s.world_scale, max_steps=budget)\n                    print(result)\n                    remaining -= result.steps_used\n                    if result.terminated or result.truncated:\n                        return ()\n                    ready = result.reached\nif ready and remaining > 0:\n    print(robo.set_gripper(False, arm=arg0, steps=min(dwell, remaining)))\nelse:\n    print('Release withheld: placing arm has not reached the placement column.')\nreturn ()"
+        }
+      ]
+    },
+    {
+      "kind": "skill_body",
+      "id": "reserved_settling_transport_repair",
+      "parents": [],
+      "rationale": "Competes with late-only repair by allocating the single-arm fixture transport proactively. It retains the same goal-move repair and guarded release fallbacks, but additionally estimates travel from the live tip to the supplied transport target, reserves six settling steps, and increases the transport clip only when the original clip cannot fit that reserve. This addresses the observed nine-step transport shortfall before spending those steps on an under-budget move. The competing tradeoff is faster loaded motion and one additional public query versus preserving more settling time; neither branch has prospective evaluation evidence.",
+      "failure_boundary": "The geometric travel estimate is not an IK or dynamic guarantee. Raising loaded speed up to the documented limit may cause slip, and six reserved steps may still not guarantee settling. Acquisition and handoff failures remain unrepaired. Short arm-specific release durations retain their supplied handoff role rather than proving recipient attachment. The release guards can withhold opening after a stalled transport, leaving the task incomplete rather than treating invocation success as task success. Remaining unpatched source motions can still fail independently.",
+      "patches": [
+        {
+          "skill": "b9ca05e1248c4f3d6f54a5e5cd86b173d4a8fa02c6ff8da5c9fd68ea5a67f3b9",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2",
+            "arg3",
+            "arg4"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state()\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\ntarget = np.array(arg0, dtype=float)\nclip = min(arg3 * arg1, 0.01 * s.world_scale)\ndistance = float(np.linalg.norm(target - np.array(s.tip_pos)))\nbudget = int(arg4)\nif s.holding and -arg2 < 0 and clip > 0:\n    budget = max(budget, int(math.ceil(distance / clip)) + 2)\nbudget = min(budget, int(s.steps_left))\nif budget > 0:\n    result = robo.move_to(target.tolist(), gripper=-arg2, step_clip=clip, max_steps=budget)\n    print(result)\n    if not result.reached and not result.terminated and not result.truncated:\n        print('Transport remains incomplete; no completion claim.')\nreturn ()"
+        },
+        {
+          "skill": "de9aa01c9c66a5f3bb0a8cdaba74cfba55e6ba5644773f18228ffa4bee5c4cd0",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2",
+            "arg3",
+            "arg4",
+            "arg5",
+            "arg6",
+            "arg7"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state()\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\ntarget = np.array([arg1[arg3], arg1[arg4], arg0], dtype=float)\nclip = min(arg6 * arg2, 0.01 * s.world_scale)\nbudget = min(int(arg7), int(s.steps_left))\nif s.holding and -arg5 < 0:\n    available = max(0, int(s.steps_left) - 6)\n    distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n    if available > 0 and clip > 0:\n        required_clip = distance / max(1, available - 1)\n        clip = min(0.01 * s.world_scale, max(clip, required_clip))\n        estimate = int(math.ceil(distance / clip)) + 1\n        budget = min(available, max(int(arg7), estimate))\n    else:\n        budget = 0\nif budget > 0:\n    result = robo.move_to(target.tolist(), gripper=-arg5, step_clip=clip, max_steps=budget)\n    print(result)\n    if not result.reached and not result.terminated and not result.truncated:\n        print('Transport incomplete; release must check live placement alignment.')\nreturn ()"
+        },
+        {
+          "skill": "9e49751a85f4bfa04067499e627eae63a6c816ab245c00fd90fd449f2b0dedd2",
+          "arguments": [
+            "arg0"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state()\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\nremaining = int(s.steps_left)\ndwell = max(1, min(20, int(arg0)))\nready = True\nif s.holding:\n    if s.place_point is None:\n        ready = False\n    else:\n        target = np.array(s.tip_pos, dtype=float)\n        target[0] = s.place_point[0]\n        target[1] = s.place_point[1]\n        error = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        tolerance = 0.0002 * s.world_scale\n        if error > tolerance:\n            ready = False\n            reserve = min(dwell, 4)\n            budget = remaining - reserve\n            if budget > 0:\n                result = robo.move_to(target.tolist(), gripper=-1, step_clip=0.008 * s.world_scale, max_steps=budget)\n                print(result)\n                remaining -= result.steps_used\n                if result.terminated or result.truncated:\n                    return ()\n                ready = result.reached\nif ready and remaining > 0:\n    print(robo.set_gripper(False, steps=min(dwell, remaining)))\nelse:\n    print('Release withheld: placement alignment is not established.')\nreturn ()"
+        },
+        {
+          "skill": "ea5bd3a408ed6e648da688d1b96945757fcd0ef0d5561f757d8521af28dd326f",
+          "arguments": [
+            "arg0",
+            "arg1"
+          ],
+          "output_count": 0,
+          "body": "s = robo.state(arm=arg0)\nif s.terminated or s.truncated or s.steps_left <= 0:\n    return ()\nremaining = int(s.steps_left)\ndwell = max(1, min(20, int(arg1)))\nif dwell <= 3:\n    print(robo.set_gripper(False, arm=arg0, steps=min(dwell, remaining)))\n    return ()\nready = True\nif s.holding:\n    other_holding = False\n    if s.n_arms == 2:\n        other = robo.state(arm=1 - arg0)\n        other_holding = other.holding\n    if not other_holding:\n        if s.place_point is None:\n            ready = False\n        else:\n            target = np.array(s.tip_pos, dtype=float)\n            target[0] = s.place_point[0]\n            target[1] = s.place_point[1]\n            error = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            tolerance = 0.0002 * s.world_scale\n            if error > tolerance:\n                ready = False\n                budget = remaining - min(dwell, 4)\n                if budget > 0:\n                    result = robo.move_to(target.tolist(), gripper=-1, arm=arg0, step_clip=0.008 * s.world_scale, max_steps=budget)\n                    print(result)\n                    remaining -= result.steps_used\n                    if result.terminated or result.truncated:\n                        return ()\n                    ready = result.reached\nif ready and remaining > 0:\n    print(robo.set_gripper(False, arm=arg0, steps=min(dwell, remaining)))\nelse:\n    print('Release withheld: placing arm has not reached the placement column.')\nreturn ()"
+        }
+      ]
+    }
+  ]
+}

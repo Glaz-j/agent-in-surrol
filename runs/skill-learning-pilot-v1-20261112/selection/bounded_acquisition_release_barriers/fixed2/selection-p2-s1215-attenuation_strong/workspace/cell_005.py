@@ -1,0 +1,6 @@
+live = robo.state(0)
+grab0, = sl_call_7198746182306de6(live, 0, 1, 3.725, 1, 0, 0.05, 3)
+sl_call_8fc20f42741a81df(grab0, 1, 0, 0.02, 3, 0, 3)
+sl_call_ea5bd3a408ed6e64(1, 2)
+print(robo.state(0))
+print(robo.state(1))

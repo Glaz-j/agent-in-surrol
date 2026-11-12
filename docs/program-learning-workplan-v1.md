@@ -114,6 +114,35 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Skill-learning pilot: audited negative transfer result
+
+The [completed audit](../results/skill-learning-pilot-v1-20261112/final-audit.json)
+verifies 272 native executions, three Astra requests, 69,527 tokens, 12,430
+simulation steps and 2,871 queries. No execution or token cost is unresolved.
+Two generated structures and their full Python skill versions were actually
+compiled, probed and selected. Fixed versions improve selection from 7/12 to
+10/12; the routed selection chooses the original program instead.
+
+The [coverage analysis](../results/skill-learning-pilot-v1-20261112/final-analysis.json)
+shows that original, selected fixed and selected routed arms all achieve 30/32
+on the new evaluation cases, with identical actions and final states. The fixed
+arm uses 270 queries versus 148 for original. Crucially, none of the ten target
+programs matches a modified learned skill template: all 122 logged fixed-version
+invocations execute identity bodies. The routed arm is original-code fallback.
+These scores establish neither skill transfer nor successful learned routing.
+Exact canonical AST matching is a representation bottleneck that needs broader
+API-role abstraction before a larger continual-learning campaign is informative.
+
+A separate [interaction diagnostic](../runs/skill-interaction-diagnostic-v1-20261112/manifest.json)
+freezes the two generated structures and tests both single-site and two-site
+version assignments. It uses three training programs, exposed selection seed
+1215 and fresh seeds 1220/1221, each under clean and strong conditions, at most
+324 full executions and zero model calls. Exposed and fresh results remain
+separate. A measured interaction requires both assignments to be reached and
+compares all four cells from paired initial states. This addresses whether
+single-site value estimates miss combined effects; it does not replace the
+independent A/B/stack/joint or continual task-order studies.
+
 ### Completed program–monitor factorial
 
 The [final audit](../results/monitor-factorial-v1-20261112/final-audit.json)

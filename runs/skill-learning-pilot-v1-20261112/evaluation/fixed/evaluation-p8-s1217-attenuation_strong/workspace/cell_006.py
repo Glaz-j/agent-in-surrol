@@ -1,0 +1,5 @@
+r1 = robo.state(1)
+sl_call_35d5f5ec75249d7a(r1, 0, 1, 3.725, 1, 1, 0.05, 2)
+s = robo.state(0)
+dest, = sl_call_9196e2448d935753(s, 0, 1, 2, 1, 0, 0.035, 7)
+print(robo.state(0))

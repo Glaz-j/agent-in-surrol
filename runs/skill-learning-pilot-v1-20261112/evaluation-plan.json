@@ -1,0 +1,156 @@
+{
+  "original": {
+    "structure": null,
+    "versions": [],
+    "policy": null,
+    "ref": null
+  },
+  "fixed": {
+    "structure": {
+      "cut_expression": "observe or next_observe or release or next_release or (move and next_move) or (grip and not next_move) or length >= 3",
+      "max_statements": 3,
+      "parameterize_literals": true
+    },
+    "versions": [
+      {
+        "kind": "skill_body",
+        "id": "conservative_transport_completion",
+        "parents": [],
+        "rationale": "The observations show successful acquisition followed by incomplete final transport, not a demonstrated need to change grasping. Extend the three final transports using live remaining budgets while preserving their supplied speeds and closed-jaw commands. Retain four steps for single-arm fixture release and six for the receiving arm's later release. Guard the single-arm release against incomplete horizontal placement. This alternative favors lower carrying speed over the original six-step settling interval; it makes no claim of evaluated completion.",
+        "failure_boundary": "Four release steps may be insufficient for fixture settling. Supplied carrying speeds can still be too slow when earlier phases consume more budget. The bimanual caller's release remains unmodified and therefore is not protected against an unreachable final transport target or failed handoff. Existing acquisition, orientation, workspace and source-level terminal-handling failures are outside these patches. Returning from a skill is not a success signal.",
+        "patches": [
+          {
+            "skill": "b9ca05e1248c4f3d6f54a5e5cd86b173d4a8fa02c6ff8da5c9fd68ea5a67f3b9",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state()\nif not s.terminated and not s.truncated and s.steps_left > 0 and s.holding:\n    clip = min(0.01 * s.world_scale, arg3 * arg1)\n    if clip > 0:\n        result = robo.move_to(arg0.tolist(), gripper=-arg2, step_clip=clip, max_steps=int(s.steps_left))\n        print(result)\nreturn ()"
+          },
+          {
+            "skill": "de9aa01c9c66a5f3bb0a8cdaba74cfba55e6ba5644773f18228ffa4bee5c4cd0",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state()\nreserve = 4\nbudget = int(s.steps_left) - reserve\nif not s.terminated and not s.truncated and s.holding and budget > 0:\n    target = [arg1[arg3], arg1[arg4], arg0]\n    clip = min(0.01 * s.world_scale, arg6 * arg2)\n    if clip > 0:\n        result = robo.move_to(target, gripper=-arg5, step_clip=clip, max_steps=budget)\n        print(result)\nreturn ()"
+          },
+          {
+            "skill": "677bfd7f35c6b1707751678fb26ba832218adbff9edf62d299b5f6ad1d3d240b",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state(arm=arg5)\nbudget = int(s.steps_left) - 6\nif not s.terminated and not s.truncated and s.holding and budget > 0:\n    target = [arg0[arg1], arg0[arg2], arg3]\n    clip = min(0.01 * s.world_scale, arg6)\n    if clip > 0:\n        result = robo.move_to(target, -arg4, arm=arg5, step_clip=clip, max_steps=budget)\n        print(result)\nreturn ()"
+          },
+          {
+            "skill": "9e49751a85f4bfa04067499e627eae63a6c816ab245c00fd90fd449f2b0dedd2",
+            "arguments": [
+              "arg0"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state()\nif not s.terminated and not s.truncated and s.holding and s.place_point is not None:\n    u = 0.01 * s.world_scale\n    horizontal_error = float(np.linalg.norm(np.array(s.tip_pos[:2]) - np.array(s.place_point[:2])))\n    release_steps = min(int(arg0), int(s.steps_left), 20)\n    if horizontal_error <= 0.1 * u and release_steps >= 4:\n        print(robo.set_gripper(False, steps=release_steps))\nreturn ()"
+          }
+        ]
+      },
+      {
+        "kind": "skill_body",
+        "id": "deadline_reserved_transport",
+        "parents": [],
+        "rationale": "Retain the same acquisition paths, but compete with the slower alternative by reserving the full six-step fixture release and increasing carrying speed only when the remaining travel estimate will not fit. For the non-release goal transport, compensate the observed tool-to-achieved-goal offset and allow one bounded correction. For single-arm release, use live horizontal placement error and permit a small correction only if the release reserve survives. This trades possible slip and extra observations for preserving settling time and correcting measured residual error; it is an unevaluated alternative.",
+        "failure_boundary": "The faster carrying mode may slip even though the historical fast carries retained the object. Distance-based step estimates cannot account completely for servo lag, clipping or workspace limits. The final bimanual release is still controlled by the original caller, so a failed handoff or stalled final move can still cause premature release. The release guard uses geometric proximity, not a guarantee that the fixture will accept the object. The non-release offset correction assumes the measured rigid attachment remains stable. No prospective evaluation outcomes are available.",
+        "patches": [
+          {
+            "skill": "b9ca05e1248c4f3d6f54a5e5cd86b173d4a8fa02c6ff8da5c9fd68ea5a67f3b9",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state()\nfor attempt in range(2):\n    if s.terminated or s.truncated or not s.holding or s.steps_left <= 0:\n        break\n    u = 0.01 * s.world_scale\n    clip = min(u, arg3 * arg1)\n    if clip <= 0:\n        break\n    target = np.array(arg0, dtype=float) + np.array(s.tip_pos) - np.array(s.achieved_goal)\n    distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n    estimate = max(int(arg4), int(math.ceil(distance / clip)) + 2)\n    budget = min(int(s.steps_left), estimate)\n    result = robo.move_to(target.tolist(), gripper=-arg2, step_clip=clip, max_steps=budget)\n    print(result)\n    if result.terminated or result.truncated or attempt == 1:\n        break\n    if not result.reached and result.steps_used < budget:\n        break\n    s = robo.state()\nreturn ()"
+          },
+          {
+            "skill": "de9aa01c9c66a5f3bb0a8cdaba74cfba55e6ba5644773f18228ffa4bee5c4cd0",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state()\nreserve = 6\nbudget = int(s.steps_left) - reserve\nif not s.terminated and not s.truncated and s.holding and budget > 0:\n    u = 0.01 * s.world_scale\n    target = np.array([arg1[arg3], arg1[arg4], arg0], dtype=float)\n    clip = min(u, arg6 * arg2)\n    if clip > 0:\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        if int(math.ceil(distance / clip)) + 1 > budget:\n            clip = u\n        result = robo.move_to(target.tolist(), gripper=-arg5, step_clip=clip, max_steps=budget)\n        print(result)\nreturn ()"
+          },
+          {
+            "skill": "677bfd7f35c6b1707751678fb26ba832218adbff9edf62d299b5f6ad1d3d240b",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state(arm=arg5)\nbudget = int(s.steps_left) - 6\nif not s.terminated and not s.truncated and s.holding and budget > 0:\n    u = 0.01 * s.world_scale\n    target = np.array([arg0[arg1], arg0[arg2], arg3], dtype=float)\n    clip = min(u, arg6)\n    if clip > 0:\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        if int(math.ceil(distance / clip)) + 1 > budget:\n            clip = u\n        result = robo.move_to(target.tolist(), -arg4, arm=arg5, step_clip=clip, max_steps=budget)\n        print(result)\nreturn ()"
+          },
+          {
+            "skill": "9e49751a85f4bfa04067499e627eae63a6c816ab245c00fd90fd449f2b0dedd2",
+            "arguments": [
+              "arg0"
+            ],
+            "output_count": 0,
+            "body": "s = robo.state()\nreserve = min(20, max(4, int(arg0)))\nif not s.terminated and not s.truncated and s.holding and s.place_point is not None:\n    u = 0.01 * s.world_scale\n    error = float(np.linalg.norm(np.array(s.tip_pos[:2]) - np.array(s.place_point[:2])))\n    if error > 0.1 * u and s.steps_left > reserve:\n        target = [s.place_point[0], s.place_point[1], s.tip_pos[2]]\n        budget = int(s.steps_left) - reserve\n        clip = 0.4 * u\n        if int(math.ceil(error / clip)) + 1 > budget:\n            clip = u\n        result = robo.move_to(target, gripper=-1, step_clip=clip, max_steps=budget)\n        print(result)\n        if result.terminated or result.truncated:\n            return ()\n        s = robo.state()\n    if not s.terminated and not s.truncated and s.holding and s.place_point is not None:\n        error = float(np.linalg.norm(np.array(s.tip_pos[:2]) - np.array(s.place_point[:2])))\n        if error <= 0.1 * u and s.steps_left >= reserve:\n            print(robo.set_gripper(False, steps=reserve))\nreturn ()"
+          }
+        ]
+      }
+    ],
+    "policy": {
+      "kind": "fixed",
+      "version": 1
+    },
+    "ref": {
+      "structure": {
+        "path": "search/structures/proposal/submission.json",
+        "sha256": "63ec50c98a16f10cd35caa5c3bdce02a421e1b4e5f7aa0620fdad778648302b4"
+      },
+      "versions": {
+        "path": "search/bounded_acquisition_release_barriers/versions/proposal/submission.json",
+        "sha256": "e6a8ae3ad402a7c36d052684ebad100174a2a836242132b9fdcfff7172ede99f"
+      },
+      "candidate": "bounded_acquisition_release_barriers"
+    }
+  },
+  "routed": {
+    "structure": null,
+    "versions": [],
+    "policy": null,
+    "ref": null
+  }
+}

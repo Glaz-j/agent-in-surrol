@@ -1,0 +1,8 @@
+live = robo.state(0)
+grab0 = np.array(live.grasp_point)
+sl_call_e273640fe43825e9(grab0, live, 0, 1, 3.725, 1, 0, 0.05, 3)
+sl_call_b934eaaa4597b8d6(grab0, 1, 0, 0.02, 3)
+sl_call_fab1e4c33fefdf96(0, 3)
+sl_call_ea5bd3a408ed6e64(1, 2)
+print(robo.state(0))
+print(robo.state(1))

@@ -1,0 +1,5 @@
+sl_call_ea5bd3a408ed6e64(0, 2)
+r0 = np.array(robo.state(0).tip_pos)
+sl_call_1788a0d34ef5ee16(r0, u, 0, 0.1, 1, 0, 0.5, 6)
+print(robo.state(0))
+print(robo.state(1))
