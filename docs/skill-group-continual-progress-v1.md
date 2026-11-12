@@ -261,7 +261,7 @@ a reconstructed stage-selection outcome in this audit.
 | Outcome among the 13 reconstructed stages | Count |
 |---|---:|
 | Valid proposal and completed candidate acquisition, original retained | 3 |
-| Invalid public result-field access | 4 |
+| Public result-field validation rejection | 4 |
 | Fixed-boundary control changed its required structure | 3 |
 | Historical candidate identifier reused | 2 |
 | Empty-suite compiler defect | 1 |
@@ -278,7 +278,43 @@ or reduced forgetting. Nor is preserving the original a learned retention gain.
 The fixed branch has no valid completed acquisition stage in this prefix,
 although its next proposal is valid and has begun physical evaluation. Therefore
 these counts do not establish joint-versus-fixed superiority. The compiler and
-proposal-interface defects, the model's public-API mistakes, and valid but
+proposal-interface defects, public-field validation rejections, and valid but
 unhelpful candidates are reported separately. The original frozen study and its
 full costs remain preserved; the corrective V3's first-stage validity is not a
 matched statistical estimate of an improved proposal success rate.
+
+## Unreachable-field rejection: static diagnosis
+
+V3 order 0 / joint / stage 2 is rejected with `not a public Move field:
+jaws_blocked`. Inspection of the exact response shows that its `move_to` branch
+ends with an unconditional return; the jaw-field read follows that branch and
+belongs to the gripper path. Method specialization leaves the now-unreachable
+tail in the emitted move function, and the native static checker still examines
+its field access. The error message alone is therefore insufficient to classify
+this rejection as a model API mistake.
+
+The [static counterfactual diagnostic](../results/skill-group-continual-v3-20261113/unreachable-field-diagnostic-001.json)
+checks the affected candidate on all six seen source programs, under both fixed
+version policies. It replaces only `result.jaws_blocked` reads after a direct,
+unconditional outer-function return in specialized move functions. Every
+statement and local binding remains present: simply deleting unreachable
+assignments could change Python's earlier local-variable behavior.
+
+The frozen code passes 0/12 native validation combinations; the narrow
+counterfactual passes 8/12. These eight cover the four single-arm source programs.
+The remaining four dual-arm combinations still reject `MovePair.jaws_blocked`.
+The submitted applicability guard allows only `move_to` or `set_gripper`;
+the existing conservative guard interpreter returns false for `move_to_both`
+even when all other inputs are unknown. That supplies a separate guard-reachability
+diagnosis, but the diagnostic does not modify guards or claim to have resolved
+the remaining validation failures.
+
+Five focused tests check return values and event order, preservation of
+unreachable lexical bindings, and retention of reachable, conditionally reached,
+nested-scope and unrelated field accesses. The replay uses zero new model calls
+and zero native episodes. No experiment source, submission, rejection or cost
+is replaced, and the candidate has not been physically evaluated. A general
+compiler correction still requires its own validation before another learning
+study; this evidence establishes a concrete static false positive, not a skill
+performance improvement. Other field-rejection cases require individual diagnosis
+before assigning them to model error versus analysis limitations.
