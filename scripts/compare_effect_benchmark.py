@@ -107,11 +107,11 @@ def render(r):
             b=c['success_task_macro_paired_bootstrap'];lo,hi=b['ci95']
             lines.append(f"| {s} | {c['reference']} | {len(c['candidate_gains'])}/{len(c['candidate_regressions'])} | {100*b['estimate']:+.1f} | [{100*lo:+.1f}, {100*hi:+.1f}] | {c['holm_four_contrasts_p']:.5g} |")
     lines+=['','## PSM movement on paired shared successes','',
-      '| Source | Reference | Shared successes | Steps, reference / new | Task-macro reduction |','|---|---|---:|---:|---:|']
+      '| Source | Reference | Shared successes | Steps, reference / new | Task-macro reduction | Queries, reference / new |','|---|---|---:|---:|---:|---:|']
     for s,contrasts in r['psm_shared_success_comparisons'].items():
         for c in contrasts:
             cost=c['common_success_costs'];ref=c['reference'];ratio=c['common_success_task_macro_relative_step_reduction']
-            lines.append(f"| {s} | {ref} | {c['common_success_n']} | {cost[ref]['env_steps']['reported_sum']} / {cost['effect_fast']['env_steps']['reported_sum']} | {100*ratio:.2f}% |")
+            lines.append(f"| {s} | {ref} | {c['common_success_n']} | {cost[ref]['env_steps']['reported_sum']} / {cost['effect_fast']['env_steps']['reported_sum']} | {100*ratio:.2f}% | {cost[ref]['public_state_queries']['reported_sum']} / {cost['effect_fast']['public_state_queries']['reported_sum']} |")
     lines+=['','## Effect and resource accounting','',
       '| Source | New arm | Probes | Missing-effect alarms | Regrasps | Regrasp steps | Verified holding after repair | All steps | Public queries |',
       '|---|---|---:|---:|---:|---:|---:|---:|---:|']
@@ -119,6 +119,24 @@ def render(r):
         for a in POLICIES:
             e=g['effect_accounting'][a];v=g['effect_outcomes'][a];cost=g['arms'][a]['all_attempt_costs']
             lines.append('| '+' | '.join(map(str,[s,a,e['effect_probes'],v['missing_effect_alarms'],e['regrasp_attempts'],e['regrasp_steps'],v['verified_regrasp_holding'],cost['env_steps']['reported_sum'],cost['public_state_queries']['reported_sum']]))+' |')
+    lines+=['','## Every regrasp attempt','',
+      'Holding is checked after the corrective motion. Final task completion is reported separately.',
+      '', '| Source | Arm | Task | Scene seed | Repair steps | Verified holding | Final success | Total steps |',
+      '|---|---|---|---:|---:|---:|---|---:|']
+    for row in r['episodes']:
+        e=row.get('effect_accounting',{})
+        if e.get('regrasp_attempts',0):
+            lines.append('| '+' | '.join(map(str,[row['source'],row['policy'],row['task'],row['seed'],
+              e['regrasp_steps'],row['verified_regrasp_holding'],row['valid_success'],row['env_steps']]))+' |')
+    lookup={(x['source'],x['task'],x['seed'],x['policy']):x for x in r['episodes'] if x['policy']!='online'}
+    lines+=['','## Remaining candidate failures','',
+      '| Source | Task | Scene seed | Candidate steps | Recovery success | Fusion success |',
+      '|---|---|---:|---:|---|---|']
+    for row in r['episodes']:
+        if row['policy']=='effect_fast' and not row['valid_success']:
+            key=(row['source'],row['task'],row['seed'])
+            lines.append('| '+' | '.join(map(str,[*key,row['env_steps'],
+              lookup[(*key,'recover')]['valid_success'],lookup[(*key,'fusion')]['valid_success']]))+' |')
     lines+=['','New attempts cost '+str(r['new_attempt_costs']['env_steps']['reported_sum'])+' environment steps and '+str(r['new_attempt_costs']['public_state_queries']['reported_sum'])+' public queries. New model requests/tokens: 0/0.',
        'Effect recovery does not add camera or dual-arm handoff recovery. ActiveTrack retains its full 500-step horizon.',
        'No timing speedup is inferred from concurrently scheduled process occupancy. Historical model costs and unknown usages remain in the retained baseline ledger.']
