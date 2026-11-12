@@ -133,6 +133,7 @@ def audit(out):
         'model_attempts': 0, 'known_tokens': 0, 'unknown_token_attempts': 0,
         'simulation_steps': sum(e['steps'] or 0 for e in episodes), 'state_queries': sum(e['queries'] or 0 for e in episodes),
         'scores': scores, 'historical_generation_costs': prior_costs, 'episode_rows': episodes,
+        'matrix_sha256': {f'matrices/evaluation/{arm}.json': sha(out/'matrices/evaluation'/(arm+'.json')) for arm in ARMS},
         'historical_revalidation': {'audit_sha256': sha(ROOT/m['source_audit']), 'physical_records': old['physical_attempts'],
             'model_records': old['model_attempts'], 'charged_as_new': False},
         'scope': 'complete frozen full-program-control execution/provenance/cost audit; comparison to monitor arms requires their separate final audit'}

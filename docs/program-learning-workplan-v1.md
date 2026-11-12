@@ -126,6 +126,38 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Full adaptive learning audit and matched-bank analysis
+
+The new `scripts/report_adaptive_monitor_factorial.py` reconstructs both the
+execution evidence and the learning chain: program/layout compilation, paid
+intervention selection, paired-prefix equality, action-value samples, physical
+counterexample acquisition, fitted models, proposal views, A/B separation,
+candidate selection, stack fitting, independent calibration, and evaluation.
+It also checks that each evaluation checkpoint includes every prior paid
+attempt, including rejected model requests and failed physical trials. Terminal
+reports bind all audited matrices by content hash. Its explicit `--prefix` mode
+is limited to completed search records captured before the live execution
+snapshot and cannot certify final results.
+
+An initial local prefix audit verified 300 settled native executions, seven
+model requests and 64,215 known tokens, with zero invalid executions. It rebuilt
+the seed's 45 intervention samples and the first A candidate's 87 samples plus
+nine actively selected paired trials; each candidate still had 5/9 development
+successes. These samples occupy only three scene clusters, not 132 independent
+scenes. This is intermediate development evidence, not held-out improvement.
+Subsequent native work continues independently of the read-only auditor.
+
+The companion `scripts/analyze_adaptive_monitor_factorial.py` requires complete
+final audits for both the monitor factorial and the 660-run whole-program
+extension. It checks matching parents and initial physical states, separates
+clean/strong/novel results and ECM fallback, and reports per-task outcomes,
+paired repairs/regressions, identical physical trajectories, and disjoint
+development/calibration/evaluation costs. Historical control generation costs
+are separate from new spending. Eight adversarial audit/analysis tests cover
+foreign feedback, reused candidate identifiers, relabelled runtime policies,
+hidden paid failures, unknown costs and matrices changed after an audit. The
+final comparison has not yet run; both experiments are still in progress.
+
 ### Frozen whole-program controls for the expanded monitor bank
 
 The [separate control extension](../runs/adaptive-monitor-controls-v1-20261112/manifest.json)
