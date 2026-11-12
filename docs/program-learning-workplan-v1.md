@@ -114,6 +114,59 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Completed program–monitor factorial
+
+The [final audit](../results/monitor-factorial-v1-20261112/final-audit.json)
+verifies **2,139 valid native executions, 67 model requests, 386,090 known
+tokens, 76,050 simulator steps and 16,702 public state queries**. There are no
+unsettled attempts, invalid executions or unknown token costs. Fifty execution
+matrices, nine candidate records, proposal contexts, runtime decisions, sample
+construction, calibration and all nine held-out arms were reconstructed.
+
+The [failure-inclusive analysis](../results/monitor-factorial-v1-20261112/final-analysis.md)
+uses six manipulation tasks x ten fresh initial scenes x clean/strong conditions,
+**120 episodes per arm**. This is separate from the ten-task 100-scene benchmark.
+
+| Arm | Clean | Strong | Total | All steps | Queries | Deployment calls / tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| Original | 51/60 | 44/60 | 95/120 | 3,867 | 720 | 0 / 0 |
+| Shared seed + fixed checks | 58/60 | 49/60 | 107/120 | 3,666 | 949 | 0 / 0 |
+| A: independent pair search | 58/60 | 49/60 | 107/120 | 3,666 | 949 | 0 / 0 |
+| B: learned allocation | 58/60 | 49/60 | 107/120 | 3,666 | 739 | 0 / 0 |
+| Independent stack | 58/60 | 49/60 | 107/120 | 3,666 | 739 | 0 / 0 |
+| Joint search | 58/60 | 49/60 | 107/120 | 3,666 | 739 | 0 / 0 |
+| Fixed threshold | 58/60 | 49/60 | 107/120 | 3,666 | 739 | 0 / 0 |
+| Periodic checks | 58/60 | 49/60 | 107/120 | 3,666 | 842 | 0 / 0 |
+| Direct replanning | 54/60 | 45/60 | 99/120 | 3,929 | 807 | 36 / 171,371 |
+
+Shared seed, A, B, stack, joint, threshold and periodic variants have identical
+actions and final states on all 120 paired cases. Relative to original code,
+their common changed controller repairs thirteen cases and regresses one.
+Independent and joint search add no physical improvement over the shared seed.
+B reduces checks from 229 to 19 (210 fewer queries, 22.1% below fixed checks),
+but a fixed threshold reproduces both that cost and all physical outcomes.
+None of these monitoring arms invokes refresh, local repair or an online model
+during held-out evaluation. Thus the learned allocation and joint interaction
+claims are unsupported in this distribution. The 19 retained checks also show
+that the allocation did not simply remove every observation.
+
+Direct replanning repairs fifteen original failures but regresses eleven
+original successes, explaining its net 99/120. Its 36 deployment requests cost
+171,371 tokens. These are the registered direct-replanning implementation's
+results, not an unrestricted claim about all model-based control.
+
+Costs before deployment remain explicit: A search uses 428 executions and
+100,301 tokens in fourteen requests; joint search uses 428 executions and
+102,136 tokens in fourteen requests. New shared initialization uses 131
+executions and 12,282 tokens; each learned allocation arm uses 24 calibration
+executions. Historical seed-pair creation is linked separately and is not free.
+These totals are not silently amortized over hypothetical future deployments.
+
+This completes the registered fixed-distribution factorial. It does not close
+the full three-study objective: adaptive physically realizable counterexample
+search, learned checkpoint placement inside joint optimization and broader
+transfer remain outstanding. The existing paper's main claims are unchanged.
+
 ### Executable skill structure and retained versions
 
 The native preflight is now complete and [independently audited](../results/skill-structure-preflight-v1-20261112/final-audit.json):
