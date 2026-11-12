@@ -183,6 +183,22 @@ compares all four cells from paired initial states. This addresses whether
 single-site value estimates miss combined effects; it does not replace the
 independent A/B/stack/joint or continual task-order studies.
 
+The interaction diagnostic is now [fully audited](../results/skill-interaction-diagnostic-v1-20261112/final-audit.json):
+198 valid full executions, zero model calls, 8,320 steps and 3,031 queries.
+The [analysis](../results/skill-interaction-diagnostic-v1-20261112/final-analysis-v2.md)
+separates twenty interaction configurations at exposed seed 1215 from forty at
+fresh seeds 1220/1221. Every planned assignment in these comparisons was reached.
+There are no positive utility interactions and no joint-only successes in either
+split. Fresh scenes contain twelve negative utility interactions; these include
+two redundant individually sufficient repairs hitting the binary success ceiling.
+One bounded-structure combination actually fails where a single modification
+succeeds (PegTransfer source 0, clean scene 1221). Therefore hidden positive synergy
+does not explain the earlier routing failure in this diagnostic. Composition harm
+is observed in one configuration, requiring further learning/validation rather
+than a general negative-transfer guarantee. Counts share scenes and controls and
+must not be treated as independent trials. Analysis v2 explicitly separates
+redundancy from harmful composition; the native experiment and audit are unchanged.
+
 The next representation prototype is isolated in `repro/skill_roles`. It lifts
 whole public-API argument expressions into canonical roles, reads immutable
 defaults from the native method signatures, and preserves the source order of

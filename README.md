@@ -26,6 +26,8 @@
 
 ## Full-task normal benchmark: 100 scenes per source and method
 
+技能组合干预的[198 场执行也已审计通过](results/skill-interaction-diagnostic-v1-20261112/final-audit.json)，零新增模型调用。已暴露场景与新场景分开报告；新场景下 40 个组合比较没有正向效用交互，也没有“两个修改一起才成功”的情况。有一个组合使原本单独修复成功的 PegTransfer 场景失败，提示版本兼容性需要学习和验证。见[完整组合与反例分析](results/skill-interaction-diagnostic-v1-20261112/final-analysis-v2.md)；这些配置共享场景，不是 40 个独立统计样本。
+
 新技能表示后的[82 场真实迁移试验已通过审计](results/skill-roles-transfer-v1-20261112/final-audit.json)，一次 Astra 请求消耗 15,974 token。新技能体在六项机械臂任务、24 个场景中实际调用 140 次，解决了此前“没有匹配到技能体”的问题；但原程序和新方案仍同为 30/32，零新增修复、零回归，查询从 148 增至 366。见[覆盖、物理变化与结果分列分析](results/skill-roles-transfer-v1-20261112/final-analysis.md)。接口泛化已经扩大，当前尚无任务完成收益，不将其写成有效的持续学习算法。
 
 方案一完整对照已[审计完成](results/diagnosis-operator-factorial-v1-20261112/final-audit.json)：**1,306 次有效执行、12 次 Astra 请求、271,173 token**。每组十任务各十个正常场景，加六项机械臂任务各十个强扰动场景，共 160 场。原程序、主动诊断、独立组合和联合方法均为 138/160；被动算子进化与单轨迹预测选库均为 142/160，正常场景达到 100/100。四个新增成功都来自另一份 PegTransfer 源程序，七项学习器未见任务没有成功率提升，**本批不支持主动诊断或联合学习的额外收益**。见[逐任务结果与完整成本](results/diagnosis-operator-factorial-v1-20261112/final-analysis.md)；直接完整程序修复及文本／代码检索对照仍待完成。
