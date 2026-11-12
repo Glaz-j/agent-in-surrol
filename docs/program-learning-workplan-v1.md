@@ -71,6 +71,37 @@ Novelty remains a research hypothesis. Core source methods and closest overlap:
    Shared data are charged once physically and disclosed as shared input to
    each method; method-specific search cannot borrow another arm's outcomes.
 
+### Cross-study ledger aggregation
+
+The [budget inventory tool](../scripts/summarize_program_learning_budgets.py)
+sums an explicit list of study ledgers, retaining failed requests, missing usage
+and pending reservations. It checks sealed manifests, budget owners and limits,
+canonical contiguous claims, receipt bindings and numerical costs. Repeated
+paths are rejected; identical-content physical reruns in distinct studies are
+counted separately. Two early pilot schemas have explicit compatibility rules.
+Nine [targeted tests](../tests/test_program_learning_budget_inventory.py) cover
+unknown and failed attempts, duplicate paths, real reruns, tampering, orphan
+receipts, missing slots, manifest-budget drift and legacy pilots.
+
+Run from the repository root, with a fresh output path:
+
+```bash
+python scripts/summarize_program_learning_budgets.py \
+  --study runs/diagnosis-operator-factorial-v1-20261112 \
+  --study runs/repair-transfer-controls-v2-20261112 \
+  --out results/local-cost-inventory.json
+```
+
+Each output names every included study and claim. Historical generation and
+prerequisites enter the total only when their own ledgers are selected; a shared
+input reference does not add another charge. Pending reservations remain
+distinct from settled attempts, and partial known sums retain unknown counts.
+The inventory verifies ledger integrity; native outcomes and model usage still
+require the corresponding study audits. It does not assert whole-project
+coverage, equal per-arm spending, terminal completion or elapsed wall-clock
+latency. The final campaign synthesis must explicitly include the relevant
+completed, rejected and corrective studies and identify costs outside its scope.
+
 ## Staged execution without shrinking the objective
 
 ### Stage 0: executable foundation and parity
