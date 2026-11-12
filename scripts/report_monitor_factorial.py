@@ -71,7 +71,7 @@ def audit(out):
     entries={e['claim']['sha256']:e for e in budget['attempts'] if e['receipt'] is not None}
     jobs={read(p)['claim']['sha256']:p for folder in ('parity','development','calibration','evaluation') for p in (out/folder).rglob('*-job.json')}
     model_paths={read(p)['sha256']:p.parent for folder in ('search','development','calibration','evaluation') for p in (out/folder).rglob('claim.json')}
-    episodes=[];models=[];verified_rows={};compiled={}
+    episodes=[];models=[];verified_rows={};compiled={};application_cache={};validated_programs=set()
     cases_by_id={c['id']:c for c in m['cases']}
     for h,e in entries.items():
         claim=e['claim'];receipt=e['receipt']
@@ -111,7 +111,9 @@ def audit(out):
         ap=out/'applications'/label/f'{c["program"]}.json'
         if ap not in compiled:
             app=read(ap);parent=read(out/'parents'/f'{c["program"]}.json')
-            if app['program']['kind']=='original':need(app=={'program':parent},'native application differs')
+            application_key=digest({'parent':parent,'application':app})
+            if application_key in application_cache:pass
+            elif app['program']['kind']=='original':need(app=={'program':parent},'native application differs')
             else:
                 refs=app['program']['proposal_refs'];need(len(refs)==1,'ambiguous proposal ancestry')
                 ref=refs[0]
@@ -126,10 +128,16 @@ def audit(out):
                     try:matches.append(compile_boundaries(parent,pair,ref)==app)
                     except (ValueError,TypeError):matches.append(False)
                 need(any(matches),'compiled application not derived from proposal')
+            application_cache[application_key]=True
             compiled[ap]=app['program']
         need(job['program']==compiled[ap],'job program differs from compiled proposal')
         need(claim['proposal_sha256']==digest({'program':job['program']['sha256'],'case':job['case'],'policy':job['policy']}),'rollout claim inputs differ')
-        validate_program(job['program']);process=read(dest/'process.json');r=read(dest/'result.json') if (dest/'result.json').exists() else None
+        # Recheck the complete content seal every time; run the expensive native
+        # static validator once per identical sealed program in this snapshot.
+        verify_seal(job['program'])
+        if job['program']['sha256'] not in validated_programs:
+            validate_program(job['program']);validated_programs.add(job['program']['sha256'])
+        process=read(dest/'process.json');r=read(dest/'result.json') if (dest/'result.json').exists() else None
         valid=runtime_valid(dest,r,process);rec=read(dest/'receipt.json')
         need(receipt['evidence_sha256']==sha(dest/'receipt.json'),'physical settlement differs')
         expected={'job_sha256':sha(jp),'process_sha256':sha(dest/'process.json'),'result_sha256':sha(dest/'result.json') if r else None,

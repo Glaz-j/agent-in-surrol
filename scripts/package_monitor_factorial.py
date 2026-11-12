@@ -47,7 +47,8 @@ def package(destination):
         'archive_sha256':sha(destination),'files':files,'restore':'Run this script --restore MANIFEST in WSL; existing matching files are left intact.'})
     mp=destination.with_suffix(destination.suffix+'.json');write_new(mp,manifest)
     # Removing new index entries leaves all live/native files untouched.
-    for i in range(0,len(names),100):subprocess.run(['git','reset','-q','HEAD','--',*names[i:i+100]],cwd=ROOT,check=True)
+    subprocess.run(['git','reset','-q','HEAD','--pathspec-from-file=-','--pathspec-file-nul'],
+        input=b'\0'.join(p.encode() for p in names)+b'\0',cwd=ROOT,check=True)
     subprocess.run(['git','add','--',str(destination.relative_to(ROOT)),str(mp.relative_to(ROOT))],cwd=ROOT,check=True)
     return {'archive':manifest['archive'],'files':len(files),'bytes':destination.stat().st_size,'manifest':mp.relative_to(ROOT).as_posix()}
 

@@ -202,9 +202,22 @@ restore the original paths **inside WSL**, with the simulator Python:
 python scripts/package_monitor_factorial.py --restore results/monitor-factorial-v1-20261112/native-aux-seed.tar.gz.json
 ```
 
+Later checkpoints can add another `native-aux-*.tar.gz.json` manifest. Restore
+each such manifest in WSL before auditing the complete published snapshot.
 The restorer checks archive/member hashes, rejects unexpected paths and links,
 and never overwrites differing evidence. Existing matching native files are
 only verified. Other raw evidence remains directly available in the run folder.
+
+The [independent-A checkpoint](../results/monitor-factorial-v1-20261112/independent-a-audit.json)
+verifies **559 physical attempts**, all valid, **17 model requests**, **112,583
+tokens**, 22,625 simulation steps and 5,100 public state queries. These new
+costs include shared initialization and the complete independent-A search.
+All four proposed candidates complete 11/12 fixed-check development cases,
+matching the shared seed. The frozen tie-breaking rule selects
+`caps_bounded_release_settling`, with exactly the seed's completion and measured
+step/query utility. A selection exists before independent-stack fitting; no
+learned allocation model was fitted for any A-search candidate. The joint
+branch remains in progress. This is development evidence, not a held-out gain.
 
 ### Learned statement-boundary placement
 
