@@ -1,0 +1,1 @@
+sl_call_7c8a9459d5ae52ca(g, u, high, 'Descend', 1, 0.3, 12, 'Close', 4, 'Lift', 0, 1, 1, 12)

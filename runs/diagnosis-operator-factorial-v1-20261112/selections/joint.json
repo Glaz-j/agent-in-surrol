@@ -1,0 +1,82 @@
+{
+  "selected": "explicit_arm_distance_reserve",
+  "scores": {
+    "original": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 2.42,
+      "resource_cost": 1.58,
+      "unknown_cost_cases": 0
+    },
+    "vector_small_query_free_extension": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 2.42,
+      "resource_cost": 1.58,
+      "unknown_cost_cases": 0
+    },
+    "explicit_arm_distance_reserve": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 5,
+      "regressions": 0,
+      "utility": 3.3749999999999996,
+      "resource_cost": 1.6250000000000004,
+      "unknown_cost_cases": 0
+    }
+  },
+  "operator": {
+    "id": "explicit_arm_distance_reserve",
+    "origin": "merge",
+    "parents": [
+      "distance_estimated_delivery_budget",
+      "planar_transport_release_reserve"
+    ],
+    "rationale": "Merge distance-based allowance estimation with the planar target structure and four-step release reserve, binding the explicitly selected arm so distance is measured from the correct public tip state. Support both positional and keyword closed-gripper syntax and call-free height expressions, including numeric heights. The supplied bimanual failure also ended short after a tightly budgeted transport and release, but provides no verified repaired counterpart; these extensions are therefore hypotheses, not demonstrated causal improvements. The merge addresses the distance parent's single-arm limitation without reading task identity or changing targets.",
+    "failure_boundary": "Requires a valid explicit arm, numeric coordinates, and a positive numeric travel cap. Two state queries are added per selected transport execution and one per selected release execution. Distance estimation ignores contact, orientation, lag, and grasp quality. Each syntax rule selects independently, so both may change sites in one program; the final lexical release need not belong to either transport or even the same arm. Four reserved steps can be insufficient, especially around handoffs. Calls in helpers can execute repeatedly. Matching does not establish physical applicability, and existing control flow must prevent post-termination motion.",
+    "rules": [
+      {
+        "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+        "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=max(1, min(40, robo.state(arm=CAP_ARM).steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT]) - np.asarray(robo.state(arm=CAP_ARM).tip_pos)) / CAP_SPEED)) + 2))))",
+        "selection": "last",
+        "capture_types": {
+          "CAP_POINT": "name",
+          "CAP_HEIGHT": "pure_expression",
+          "CAP_ARM": "pure_expression",
+          "CAP_SPEED": "pure_expression",
+          "CAP_BUDGET": "number"
+        }
+      },
+      {
+        "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+        "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=max(1, min(40, robo.state(arm=CAP_ARM).steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT]) - np.asarray(robo.state(arm=CAP_ARM).tip_pos)) / CAP_SPEED)) + 2))))",
+        "selection": "last",
+        "capture_types": {
+          "CAP_POINT": "name",
+          "CAP_HEIGHT": "pure_expression",
+          "CAP_ARM": "pure_expression",
+          "CAP_SPEED": "pure_expression",
+          "CAP_BUDGET": "number"
+        }
+      },
+      {
+        "before": "robo.set_gripper(False, arm=CAP_ARM, steps=CAP_RELEASE)",
+        "after": "robo.set_gripper(False, arm=CAP_ARM, steps=max(1, min(CAP_RELEASE, robo.state(arm=CAP_ARM).steps_left)))",
+        "selection": "last",
+        "capture_types": {
+          "CAP_ARM": "pure_expression",
+          "CAP_RELEASE": "number"
+        }
+      }
+    ]
+  },
+  "operator_ref": {
+    "path": "runs/diagnosis-operator-factorial-v1-20261112/search/joint/stage0-evolution/proposal/submission.json",
+    "sha256": "9e53e1424eb5b0ff50b631ef5be8bd4dc0bda616381380d1d243f7f14600b3ee"
+  },
+  "search_result_sha256": "0a5cecb98efa6cc15db87fde8edb90729d8c9a8f8abf0076f0418564ef727f9b"
+}

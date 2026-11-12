@@ -32,6 +32,10 @@ Novelty remains a research hypothesis. Core source methods and closest overlap:
   non-failing executions, repair specifications and mutation-strategy memory.
 - [LOGIV](https://arxiv.org/abs/2610.40016): dependency checking, local restoration
   and retained-continuation validation; these alone are not our novelty claim.
+- [PyRUA-REAL](https://arxiv.org/abs/2611.06768), submitted November 4, 2026:
+  physical exploration, persistent memory, executable skill reuse and deployment
+  without an online agent. Its abstract establishes close overlap with generic
+  code self-improvement; detailed methodological comparison remains required.
 
 ## Shared implementation
 
@@ -112,6 +116,25 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ### Executable skill structure and retained versions
 
+The native preflight is now complete and [independently audited](../results/skill-structure-preflight-v1-20261112/final-audit.json):
+**120 valid executions, zero model requests, 8,416 simulator steps and 582
+state queries**. All thirty programs (ten tasks x three source programs) match
+in exact actions, final state, completion, initial state and episode horizon.
+Each arm completes 29/30 tasks using 2,104 steps; the original source-2 MisOrient
+failure remains in all arms. Original/split/merged each use 125 queries; observed
+dispatch uses 207, exactly 82 additional logged invocations. This is functional
+parity, not a 100% task success claim or evidence of learned skill benefits.
+
+The subsequent proposal interface accepts two generic structure candidates,
+then two full skill-body alternatives against their exact canonical interfaces.
+Native compilation rejects undeclared source globals, changed returns, duplicate
+versions and invalid ancestry. The intervention engine now executes each probe
+from the original initial state, checks the pre-intervention physical prefix,
+fits scene-weighted competence values, and retains failures and old-task banks.
+Five additional tests cover these contracts. These learning components have not
+yet been used for a real Astra skill-learning campaign; sequential orders and
+the full A/B/stack/joint comparisons remain required.
+
 The new `repro/skill_learning` compiler creates actual parameterized Python
 functions from source programs. A structural expression chooses split/merge
 boundaries; alpha normalization and optional literal parameters expose identical
@@ -156,6 +179,22 @@ requirements. Exception-side partial namespace writes are not guaranteed
 equivalent; any Python error invalidates an execution.
 
 ### Active diagnosis coupled to operator evolution
+
+The completed search and independent selection phase now has a separate
+[reconstruction audit](../results/diagnosis-operator-factorial-v1-20261112/search-audit-v2.json):
+**186 valid physical executions, 12 Astra requests, 271,173 known tokens,
+7,565 simulator steps and 1,371 public state queries**. Each of A, B, stack,
+joint and random used all twelve paired search slots. Eighteen new operator
+ancestries, model input isolation, information-gain choices, posterior updates,
+stopping rules, tested-only shortlists and independent selections were checked.
+This audit excludes the still-running held-out evaluation. It establishes that
+the requested coupling was executed, not that it improves transfer.
+
+An initial audit reconstruction used floating-point `0.0` for a zero runtime
+model cost that the executor serialized as integer `0`; numeric equality passed
+but the posterior's evidence digest correctly rejected the byte-level mismatch.
+The auditor now reconstructs the original integer representation. No model
+response, experiment outcome or frozen learning code was changed.
 
 `scripts/run_diagnosis_operator_factorial.py` now implements a prospective
 coupled search. Its three original operators are disclosed shared historical

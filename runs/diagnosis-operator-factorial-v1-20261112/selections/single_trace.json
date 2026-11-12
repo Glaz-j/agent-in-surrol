@@ -1,0 +1,66 @@
+{
+  "prediction": {
+    "selected": "distance_estimated_delivery_budget",
+    "scores": {
+      "distance_estimated_delivery_budget": {
+        "expected_net_success_gain": 1.254,
+        "expected_paired_steps": 257.0
+      },
+      "terminal_vector_allowance": {
+        "expected_net_success_gain": 0.7234999999999999,
+        "expected_paired_steps": 256.0
+      },
+      "planar_transport_release_reserve": {
+        "expected_net_success_gain": 0.5674999999999999,
+        "expected_paired_steps": 253.0
+      }
+    },
+    "scope": "uncalibrated single-trace prediction only; no prospective outcomes or selection data"
+  },
+  "proposal_ref": {
+    "path": "runs/diagnosis-operator-factorial-v1-20261112/search/A/stage0-prediction/proposal/submission.json",
+    "sha256": "cf8d9de4168bfd6f654e80cf8b2999eba84dab3022bf480227bb45c358305fca"
+  },
+  "operator": {
+    "id": "distance_estimated_delivery_budget",
+    "origin": "induction",
+    "parents": [],
+    "rationale": "Both verified failures underallocated delivery iterations while leaving the target and grasp intact. Instead of assigning all remaining transport time, estimate a delivery allowance from live tip-to-target distance divided by the existing travel cap, with two additional iterations for convergence. Retain the original allowance when larger, cap allocation by the remaining horizon minus four release steps, and clamp release duration. Separate rules support named-vector conversions and call-free target expressions without duplicating arbitrary target calls. The estimate is restricted to single-arm programs because the matched call need not explicitly bind an arm.",
+    "failure_boundary": "Distance divided by step_clip is only an estimate: rotation, IK lag, contact, and obstacles can require more iterations, and a stalled target can still waste the allowance. This does not repair geometry, grasp quality, or an incorrect speed. It assumes a positive numeric travel cap and a numeric three-vector target. Each changed move adds two state queries. The two target-form rules select independently, so a program containing both forms can have two call sites changed. Lexical last does not establish dynamic finality, four release steps may be insufficient, and existing termination handling remains necessary.",
+    "rules": [
+      {
+        "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+        "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=(max(1, min(40, robo.state().steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray(CAP_VECTOR) - np.asarray(robo.state().tip_pos)) / CAP_SPEED)) + 2))) if robo.n_arms == 1 else CAP_BUDGET))",
+        "selection": "last",
+        "capture_types": {
+          "CAP_VECTOR": "name",
+          "CAP_SPEED": "pure_expression",
+          "CAP_BUDGET": "number"
+        }
+      },
+      {
+        "before": "robo.move_to(CAP_TARGET, gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+        "after": "robo.move_to(CAP_TARGET, gripper=-1, step_clip=CAP_SPEED, max_steps=(max(1, min(40, robo.state().steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray(CAP_TARGET) - np.asarray(robo.state().tip_pos)) / CAP_SPEED)) + 2))) if robo.n_arms == 1 else CAP_BUDGET))",
+        "selection": "last",
+        "capture_types": {
+          "CAP_TARGET": "pure_expression",
+          "CAP_SPEED": "pure_expression",
+          "CAP_BUDGET": "number"
+        }
+      },
+      {
+        "before": "robo.set_gripper(False, steps=CAP_RELEASE)",
+        "after": "robo.set_gripper(False, steps=(max(1, min(CAP_RELEASE, robo.state().steps_left)) if robo.n_arms == 1 else CAP_RELEASE))",
+        "selection": "last",
+        "capture_types": {
+          "CAP_RELEASE": "number"
+        }
+      }
+    ]
+  },
+  "operator_ref": {
+    "path": "runs/diagnosis-operator-factorial-v1-20261112/initial-operators.json",
+    "sha256": "0fb1cc08b5d44453a07c2bf6cfcea2d7b65a56c64ac31d4b653f321d2aa0e553"
+  },
+  "selected_before_prospective_experiments": true
+}

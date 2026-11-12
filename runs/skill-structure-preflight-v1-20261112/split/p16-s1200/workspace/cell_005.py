@@ -1,0 +1,7 @@
+sg = robo.state(0)
+receive = np.array(sg.grasp_point)
+sl_call_f0c08607802c64d4(receive, sg)
+sl_call_d2b02af1b943b0e1(receive)
+sl_call_fb15919c790dff76()
+print(robo.state(0))
+print(robo.state(1))

@@ -40,7 +40,9 @@
 
 方案一的主动诊断—算子学习联合流程现已实现并[冻结协议](runs/diagnosis-operator-factorial-v1-20261112/manifest.json)：A 单独、B 单独、独立组合、交替联合、随机固定库，以及单轨迹预测选库控制。七项机制测试与 39 次程序应用检查通过。每个主要搜索分支最多十二组完整配对试验；联合版本把主动试验反馈送入下一轮算子进化，独立组合在主动阶段前冻结算子库。最终七组各覆盖 **100 个正常场景＋60 个机械臂扰动场景**，全流程最多 1,306 次新执行、12 次模型请求。实际消耗与共同预算上限分别报告，尚无本批效果结论；不受限直接修复、文本／整段代码检索控制和方案三仍待完成。见[算法与比较范围](docs/program-learning-workplan-v1.md#active-diagnosis-coupled-to-operator-evolution)。
 
-方案三已实现可拆分、合并、参数化的原生技能函数、完整 Python 技能体替换和基于公开状态的版本路由。十一项机制测试通过；[120 场冻结检查](runs/skill-structure-preflight-v1-20261112/manifest.json)将比较十任务、三个程序来源在原程序、拆分、合并、带观测合并下的物理一致性与查询成本。本阶段零模型调用，尚不构成技能学习效果或持续学习结果，详见[当前实现与剩余实验](docs/program-learning-workplan-v1.md#executable-skill-structure-and-retained-versions)。
+方案三已实现可拆分、合并、参数化的原生技能函数、完整 Python 技能体替换和基于公开状态的版本路由。[120 场原生检查全部通过审计](results/skill-structure-preflight-v1-20261112/final-audit.json)：十任务、三个程序来源的四种执行方式均为 29/30，动作和最终状态完全一致；拆分、合并未增加查询，观测路由额外读取 82 次。十一项基础测试与五项学习接口测试通过。本阶段零模型调用，尚不构成技能学习效果或持续学习结果，详见[当前实现与剩余实验](docs/program-learning-workplan-v1.md#executable-skill-structure-and-retained-versions)。
+
+方案一的搜索与独立选择阶段已通过[重建审计](results/diagnosis-operator-factorial-v1-20261112/search-audit-v2.json)：**186 次有效原生执行、12 次 Astra 请求、271,173 token**。五个分支各完成十二组配对试验；十八个新算子的来源、主动选择、后验与停止条件均已核对。最终迁移评测仍在运行，此处尚无联合方法优于对照的结论。
 
 | 程序来源 | 原程序 | 提速 | 恢复 | 提速＋恢复 | 提速＋简单标志 |
 |---|---:|---:|---:|---:|---:|

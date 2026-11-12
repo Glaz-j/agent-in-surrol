@@ -1,0 +1,116 @@
+{
+  "operators": [
+    {
+      "id": "vector_bounded_query_free",
+      "origin": "mutation",
+      "parents": [
+        "held_vector_terminal_allowance"
+      ],
+      "rationale": "Replace the parent's holding and remaining-horizon queries with a bounded doubling of the captured local allowance, restricted to single-arm environments. The historical vector repair supports increasing an insufficient delivery budget. However, the prospective successful-to-successful pair used the same simulator steps and lost 0.02 in value from two additional queries; the other reported pairs showed no completion improvement for this parent. This mutation removes that query overhead rather than treating a holding check as demonstrated protection. Doubling is a new, unverified compromise between the original short allowance and spending the entire remaining horizon.",
+      "failure_boundary": "This removes the live holding safeguard and can prolong a failed grasp or unreachable motion. Twice the original allowance may still be insufficient, and no time is reserved for subsequent release or other work. The native horizon is unchanged, but an enlarged call can exhaust it. The matched budget is assumed to be a valid positive integer. Last lexical match does not imply final dynamic motion, especially in helpers and loops. Matching a vector conversion does not establish physical applicability, and no termination guards are added.",
+      "rules": [
+        {
+          "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, max_steps=(max(CAP_BUDGET, min(40, 2 * CAP_BUDGET)) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_VECTOR": "name",
+            "CAP_BUDGET": "number"
+          }
+        }
+      ]
+    },
+    {
+      "id": "planar_bounded_reserve_extension",
+      "origin": "mutation",
+      "parents": [
+        "planar_reserve_callform_extension"
+      ],
+      "rationale": "Retain both planar call forms, unchanged geometry and speed, the four-step release reserve, and release clamping, but limit transport allocation to twice its original local budget. The prospective failure-to-success pair with value 0.995 supports retaining the positional-gripper extension and delivery-budget mechanism; it does not establish that all remaining transport time is necessary. The reported failure-to-failure pair also shows that this structural family is not a universal repair. The new ceiling is an unverified attempt to limit additional time spent on stalled or intermediate motions while retaining room for modest delivery overruns.",
+      "failure_boundary": "A doubled allowance can be too short even when the parent's larger allocation would succeed. Conversely, it can still waste steps on wrong geometry, grasp loss, or a failed handoff. Four steps may not suffice for release and settling. Each changed motion and release adds one public state query, including when completion is unchanged. The two motion rules select independently and may modify two sites; lexical last does not establish execution order or terminality. Captured budgets and release durations must be valid positive integers. Existing control flow must prevent motion after termination; the lower bound of one is not a termination guard.",
+      "rules": [
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=max(1, min(40, 2 * CAP_BUDGET, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, step_clip=CAP_SPEED, max_steps=max(1, min(40, 2 * CAP_BUDGET, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.set_gripper(False, steps=CAP_RELEASE)",
+          "after": "robo.set_gripper(False, steps=max(1, min(CAP_RELEASE, robo.state().steps_left)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_RELEASE": "number"
+          }
+        }
+      ]
+    },
+    {
+      "id": "low_query_vector_planar_merge",
+      "origin": "merge",
+      "parents": [
+        "held_vector_terminal_allowance",
+        "planar_reserve_callform_extension"
+      ],
+      "rationale": "Combine complementary target-form coverage while using different allowance strategies: a query-free bounded increase for single-arm vector conversions, and the planar parent's remaining-horizon-minus-four allocation for keyword or positional closed-gripper transports. Retain release clamping. This preserves the planar intervention associated with the prospective 0.995 improvement while responding to the vector parent's observed 0.02 query-only loss. Historical examples motivate both coverage branches, but the combined operator and the query-free vector modification have not been verified. No reported pair establishes that the holding check prevents regressions, and unchanged failures are not treated as evidence of repair.",
+      "failure_boundary": "The structural distinction between vector and planar targets does not prove whether release is required. Vector moves reserve no release time and their bounded increase can be insufficient; planar moves can spend nearly all remaining time and still fail, with only four steps reserved. Removing the vector holding check can prolong unsuccessful grasps. Each selected planar motion and release adds one query; vector changes add none. Independently selected rules may affect several sites, and release clamping may apply even without a matching transport. Lexical order is not dynamic order. Geometry, arm keywords, speed, and orientation remain unchanged, so failed handoffs, unreachable targets, and unsafe paths are not repaired. Valid positive integer budgets and existing termination handling are required.",
+      "rules": [
+        {
+          "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, max_steps=(max(CAP_BUDGET, min(40, 2 * CAP_BUDGET)) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_VECTOR": "name",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=max(1, min(40, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, step_clip=CAP_SPEED, max_steps=max(1, min(40, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.set_gripper(False, steps=CAP_RELEASE)",
+          "after": "robo.set_gripper(False, steps=max(1, min(CAP_RELEASE, robo.state().steps_left)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_RELEASE": "number"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+s0, s1, u, p0, p1 = sl_call_7c13b93fdaba3497(0, 1, 0.01, 'Handoff alignment; estimated 11 steps, then descend/close/release and delivery ~20 more.', 1, 0, 0, 0.16, 1, 6, 6, 0.5, 14, 0)
+print(robo.state(1))

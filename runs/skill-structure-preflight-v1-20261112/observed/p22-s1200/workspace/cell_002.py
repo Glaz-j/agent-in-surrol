@@ -1,0 +1,1 @@
+high, = sl_call_66193031c030f511(g, s, u, 'Descend', 1, 0.3, 12, 'Close', 4, 2, 3.5, 'Lift', 0, 1, 1, 12)

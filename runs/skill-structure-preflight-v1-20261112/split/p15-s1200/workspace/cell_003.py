@@ -1,0 +1,5 @@
+g1 = np.array(robo.state(1).grasp_point)
+sl_call_a1a58ea55033a1ed(g1)
+sl_call_89bcb04d362052cf(g1)
+sl_call_5ca58fb51d001a95()
+print(robo.state(1))

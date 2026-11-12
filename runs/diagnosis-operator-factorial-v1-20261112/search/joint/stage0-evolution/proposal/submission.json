@@ -1,0 +1,100 @@
+{
+  "operators": [
+    {
+      "id": "vector_distance_capped_allowance",
+      "origin": "mutation",
+      "parents": [
+        "terminal_vector_allowance"
+      ],
+      "rationale": "The verified vector-delivery failure exhausted its five-step local allowance while still holding the object and retaining sixteen native steps. Mutate the parent to require an explicit travel cap and allocate a distance-estimated allowance rather than automatically exposing all remaining steps to the move. Keep the larger of the original allowance and ceil(distance / travel cap) plus two convergence steps, bounded by the remaining horizon. Restrict the change to single-arm execution because this pattern does not bind an arm. This is a proposed refinement, not a separately verified repair; no prospective paired outcomes were supplied.",
+      "failure_boundary": "Requires a numeric three-vector and a positive numeric travel cap. Distance divided by travel cap can underestimate rotation, contact, or servo lag; unreachable targets can still waste the enlarged allowance. There is no release reserve, so this is unsuitable when substantial work follows the selected call. Last lexical matching does not imply final dynamic execution. Two additional public state queries are made per execution on a single-arm robot. The rule neither fixes grasp or geometry nor prevents calls after episode termination.",
+      "rules": [
+        {
+          "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=(max(1, min(40, robo.state().steps_left, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray(CAP_VECTOR) - np.asarray(robo.state().tip_pos)) / CAP_SPEED)) + 2))) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_VECTOR": "name",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bounded_planar_reserve_extension",
+      "origin": "mutation",
+      "parents": [
+        "planar_transport_release_reserve"
+      ],
+      "rationale": "The verified planar transport needed twelve iterations rather than its original nine, followed by release. Retain the parent's four-step release reserve and release-duration clamp, but limit transport allowance growth to four steps beyond the captured budget. This reduces exposure to an unreachable or misclassified target compared with allocating every remaining transport step. The supplied failure demonstrates premature release after an incomplete move, not that every planar target should receive the entire remaining horizon. The bounded-growth refinement itself has no prospective verification.",
+      "failure_boundary": "A four-step increase may be too small for a longer transport, and four reserved steps may not suffice for release and settling. The target shape does not prove that this is delivery or that the object is held. The remaining-horizon cap can reduce the original allowance when little time remains. Each selected move or release execution adds one state query. Last lexical matches may be helpers or loop bodies; no termination guards or reachability checks are inserted. Speed, geometry, orientation, and any intervening work remain unchanged.",
+      "rules": [
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=max(1, min(40, CAP_BUDGET + 4, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "name",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.set_gripper(False, steps=CAP_RELEASE)",
+          "after": "robo.set_gripper(False, steps=max(1, min(CAP_RELEASE, robo.state().steps_left)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_RELEASE": "number"
+          }
+        }
+      ]
+    },
+    {
+      "id": "explicit_arm_distance_reserve",
+      "origin": "merge",
+      "parents": [
+        "distance_estimated_delivery_budget",
+        "planar_transport_release_reserve"
+      ],
+      "rationale": "Merge distance-based allowance estimation with the planar target structure and four-step release reserve, binding the explicitly selected arm so distance is measured from the correct public tip state. Support both positional and keyword closed-gripper syntax and call-free height expressions, including numeric heights. The supplied bimanual failure also ended short after a tightly budgeted transport and release, but provides no verified repaired counterpart; these extensions are therefore hypotheses, not demonstrated causal improvements. The merge addresses the distance parent's single-arm limitation without reading task identity or changing targets.",
+      "failure_boundary": "Requires a valid explicit arm, numeric coordinates, and a positive numeric travel cap. Two state queries are added per selected transport execution and one per selected release execution. Distance estimation ignores contact, orientation, lag, and grasp quality. Each syntax rule selects independently, so both may change sites in one program; the final lexical release need not belong to either transport or even the same arm. Four reserved steps can be insufficient, especially around handoffs. Calls in helpers can execute repeatedly. Matching does not establish physical applicability, and existing control flow must prevent post-termination motion.",
+      "rules": [
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=max(1, min(40, robo.state(arm=CAP_ARM).steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT]) - np.asarray(robo.state(arm=CAP_ARM).tip_pos)) / CAP_SPEED)) + 2))))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_ARM": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=max(1, min(40, robo.state(arm=CAP_ARM).steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT]) - np.asarray(robo.state(arm=CAP_ARM).tip_pos)) / CAP_SPEED)) + 2))))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_ARM": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.set_gripper(False, arm=CAP_ARM, steps=CAP_RELEASE)",
+          "after": "robo.set_gripper(False, arm=CAP_ARM, steps=max(1, min(CAP_RELEASE, robo.state(arm=CAP_ARM).steps_left)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_ARM": "pure_expression",
+            "CAP_RELEASE": "number"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+print(robo.move_to(goal.tolist(), gripper=-1, step_clip=0.4 * u, max_steps=max(1, min(40, robo.state().steps_left, max(5, int(math.ceil(np.linalg.norm(np.asarray(goal) - np.asarray(robo.state().tip_pos)) / (0.4 * u))) + 2))) if robo.n_arms == 1 else 5))
+print(robo.state())

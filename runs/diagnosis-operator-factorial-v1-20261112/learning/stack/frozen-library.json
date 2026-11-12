@@ -1,0 +1,166 @@
+{
+  "operators": {
+    "estimated_shape_specific_allowance": {
+      "id": "estimated_shape_specific_allowance",
+      "origin": "merge",
+      "parents": [
+        "terminal_vector_allowance",
+        "planar_transport_release_reserve",
+        "distance_estimated_delivery_budget"
+      ],
+      "rationale": "Merge the vector parent's no-release-reserve allocation with the planar parent's four-step reserve, using the distance parent's live-distance estimate to avoid automatically granting every available iteration. Unlike the distance parent, the vector form does not subtract a release reserve; unlike the planar parent, the planar form limits its request to the larger of the original budget and the estimated travel requirement plus two convergence iterations. These distinct treatments reflect the two verified repair shapes, not proof that syntax identifies task semantics. Restrict changed execution to single-arm programs to avoid querying the wrong arm's pose. Each changed move uses two public queries, and the release clamp uses one. No prospective paired results establish the merged operator's net value.",
+      "failure_boundary": "A vector conversion does not prove release is unnecessary, and a planar target does not prove a release follows. Euclidean distance divided by speed ignores rotation, contact, IK lag, and workspace clipping; it can overestimate or underestimate time. Speed must be positive and finite and the captured vector must be numeric with three components. The two move rules select separately and can alter multiple call sites. Remaining-time clamping may reduce an original budget, four reserved steps may not suffice, and existing control flow must prevent post-termination calls. Neither the historical examples nor AST matches guarantee physical applicability or absence of regressions.",
+      "rules": [
+        {
+          "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=(max(1, min(40, robo.state().steps_left, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray(CAP_VECTOR) - np.asarray(robo.state().tip_pos)) / CAP_SPEED)) + 2))) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_VECTOR": "name",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=(max(1, min(40, robo.state().steps_left - 4, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT]) - np.asarray(robo.state().tip_pos)) / CAP_SPEED)) + 2))) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "name",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.set_gripper(False, steps=CAP_RELEASE)",
+          "after": "robo.set_gripper(False, steps=(max(1, min(CAP_RELEASE, robo.state().steps_left)) if robo.n_arms == 1 else CAP_RELEASE))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_RELEASE": "number"
+          }
+        }
+      ]
+    },
+    "bounded_terminal_vector_extension": {
+      "id": "bounded_terminal_vector_extension",
+      "origin": "mutation",
+      "parents": [
+        "terminal_vector_allowance"
+      ],
+      "rationale": "The verified vector-delivery failure retained its grasp but exhausted a five-step local allowance while native time remained. Mutate the parent to add at most eight iterations instead of offering the entire remaining horizon, and restrict the change to single-arm execution. This preserves the verified repair's direction while limiting additional time lost on a stalled target. The eight-step bound is a proposed conservative limit, not a causally established optimum; no prospective paired outcomes were supplied. One public query is added when the single-arm branch executes.",
+      "failure_boundary": "The bounded extension may still be too short for long delivery, and it reserves no release time. A named vector does not establish delivery, reachability, or a valid grasp. Last means lexical last, so a selected helper can run repeatedly. Calls after termination remain unguarded. Single-arm calls with unusual argument values or targets still require the native checker and simulator; structural matching does not establish physical applicability.",
+      "rules": [
+        {
+          "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, max_steps=(max(1, min(40, CAP_BUDGET + 8, robo.state().steps_left)) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_VECTOR": "name",
+            "CAP_BUDGET": "number"
+          }
+        }
+      ]
+    },
+    "bounded_shape_allowance_union": {
+      "id": "bounded_shape_allowance_union",
+      "origin": "merge",
+      "parents": [
+        "estimated_shape_specific_allowance",
+        "arm_explicit_transport_reserve",
+        "bounded_terminal_vector_extension"
+      ],
+      "rationale": "Combine the prospectively successful vector estimator with both planar transport syntaxes from the explicit-arm parent and the bounded parent's eight-step extension ceiling. Preserve the vector branch's lack of a release reserve, but retain four reserved steps for planar transport. Planar branches use bounded remaining-time allocation rather than distance estimation, saving one pose query per changed move. The supplied failure/failure result motivates addressing positional-arm coverage without treating coverage as proof of physical repair. The unchanged success/success pair is not evidence of intervention safety. Vector execution uses two public queries; each planar move and release uses one.",
+      "failure_boundary": "Syntax does not establish whether release is needed, whether a grasp succeeded, or whether targets are reachable. The vector estimate requires a positive finite travel cap and a numeric three-vector; it remains restricted to single-arm execution. Eight extra iterations can be too few, while an unreachable target can waste all eight. Four release steps may be inadequate. The three move rules select independently and may modify several sites, including repeatedly executed helpers or intermediate transports. Release clamping can add a query even when no transport changes and cannot prevent post-termination calls. Geometry, orientation, speed and handoff correctness remain unchanged. The merged operator requires native validation and has no verified paired outcome of its own.",
+      "rules": [
+        {
+          "before": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to(CAP_VECTOR.tolist(), gripper=-1, step_clip=CAP_SPEED, max_steps=(max(1, min(40, CAP_BUDGET + 8, robo.state().steps_left, max(CAP_BUDGET, int(math.ceil(np.linalg.norm(np.asarray(CAP_VECTOR) - np.asarray(robo.state().tip_pos)) / CAP_SPEED)) + 2))) if robo.n_arms == 1 else CAP_BUDGET))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_VECTOR": "name",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], gripper=-1, step_clip=CAP_SPEED, max_steps=max(1, min(40, CAP_BUDGET + 8, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "name",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=CAP_BUDGET)",
+          "after": "robo.move_to([CAP_POINT[0], CAP_POINT[1], CAP_HEIGHT], -1, arm=CAP_ARM, step_clip=CAP_SPEED, max_steps=max(1, min(40, CAP_BUDGET + 8, robo.state().steps_left - 4)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_POINT": "name",
+            "CAP_HEIGHT": "pure_expression",
+            "CAP_ARM": "pure_expression",
+            "CAP_SPEED": "pure_expression",
+            "CAP_BUDGET": "number"
+          }
+        },
+        {
+          "before": "robo.set_gripper(False, steps=CAP_RELEASE)",
+          "after": "robo.set_gripper(False, steps=max(1, min(CAP_RELEASE, robo.state().steps_left)))",
+          "selection": "last",
+          "capture_types": {
+            "CAP_RELEASE": "number"
+          }
+        }
+      ]
+    }
+  },
+  "refs": {
+    "estimated_shape_specific_allowance": {
+      "path": "runs/diagnosis-operator-factorial-v1-20261112/search/stack/stage0-evolution/proposal/submission.json",
+      "sha256": "98374939077dfb6753d32fe5f8ea6793f730e1f335a7afb2857ea50e16f4673f"
+    },
+    "bounded_terminal_vector_extension": {
+      "path": "runs/diagnosis-operator-factorial-v1-20261112/search/stack/stage0-evolution/proposal/submission.json",
+      "sha256": "98374939077dfb6753d32fe5f8ea6793f730e1f335a7afb2857ea50e16f4673f"
+    },
+    "bounded_shape_allowance_union": {
+      "path": "runs/diagnosis-operator-factorial-v1-20261112/search/stack/stage1-evolution/proposal/submission.json",
+      "sha256": "593dc644b9f58b2518942207496f6053da334c8782ab5c8eab98610ce4adad4c"
+    }
+  },
+  "passive_shortlist": {
+    "selected": [
+      "estimated_shape_specific_allowance",
+      "bounded_terminal_vector_extension",
+      "bounded_shape_allowance_union"
+    ],
+    "scores": {
+      "bounded_terminal_vector_extension": {
+        "program_balanced_gain": 0.0,
+        "valid_pairs": 1,
+        "program_support": 1,
+        "repairs": 0,
+        "regressions": 0
+      },
+      "estimated_shape_specific_allowance": {
+        "program_balanced_gain": 0.3233333333333333,
+        "valid_pairs": 2,
+        "program_support": 2,
+        "repairs": 1,
+        "regressions": 0
+      },
+      "bounded_shape_allowance_union": {
+        "program_balanced_gain": -0.02,
+        "valid_pairs": 3,
+        "program_support": 3,
+        "repairs": 0,
+        "regressions": 0
+      }
+    },
+    "rule": "mean paired utility gain over three programs; missing program evidence zero; regression/support/lexical tie-break"
+  },
+  "paired_evidence_sha256": "c6dd6d63e23a374606dfd3740d3df8cf642d1365db95decb3c18640c947cf044"
+}
