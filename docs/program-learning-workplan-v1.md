@@ -190,3 +190,32 @@ single-trace repair control, and test whether operator reuse changes experiment
 selection or repair cost. Expanding this successful development repair into a
 general or novel method is still outstanding. Both other studies and all full
 A/B/stack/joint comparisons remain in scope and incomplete.
+
+### Operator-learning component pilot
+
+The next frozen pilot learns **local call-expression transformations**, with
+captured expression roles and explicit structural applicability predicates.
+Nonmatching code and unmentioned keyword arguments remain intact. This grammar
+does not yet represent arbitrary statement edits or learned skill boundaries.
+Seven tests cover role consistency, keyword preservation, lexical selection,
+numeric applicability, invalid names/identity use, native candidate lineage and
+population ancestry. They do not establish empirical transfer.
+
+Only NeedlePick source 1 and PegTransfer source 0 verified repair examples enter
+the operator learner. Development uses those two programs at scenes 1000/1001.
+Astra proposes three operators; native execution scores the population. A second
+Astra request receives all development scores and up to two public failure,
+regression or high-cost examples, then proposes two mutations and one merge.
+The selected operator competes with the unchanged original under a frozen
+success/regression/step/query objective. All proposals, failed applications and
+execution faults are retained. Selection never reads transfer outcomes.
+
+Transfer uses NeedleRegrasp source 0, GauzeRetrieve source 0, NeedlePick source 2
+and PegTransfer source 2 at scenes 1010/1011. It includes task-program holdout
+and source-program holdout; the researcher has previously seen these SurRoL
+tasks. Initial and evolved selections are compared with shared fresh original
+controls. No-match fallback and coverage are explicit. Repeated policies, if
+evolution retains the first generation, are not independent evidence of benefit.
+The cap is **2 model calls and 52 physical episodes**, with four isolated native
+execution processes per matrix. This remains a component pilot; the complete
+diagnosis A/B/stack/joint and both other studies are still required.
