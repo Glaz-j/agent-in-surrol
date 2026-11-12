@@ -30,3 +30,15 @@ sequential task study.
 The already published continual V1 protocol has not been launched. Its temporal
 selector is preserved. A subsequent protocol must explicitly freeze any selector
 revision before execution; no frozen source or completed result is rewritten.
+
+Five acquisition tests cover unknown arguments/memory, operand-valued Python
+short circuiting, scope/method exclusion and per-version budget limits. The
+diagnostic is running. Its execution auditor and full learning reconstruction
+auditor are implemented, but a final audit requires terminal physical results.
+
+The continual reconstruction auditor additionally checks every proposal against
+the exact observed task prefix, immutable candidate/version registries, empirical
+calibration decisions, chronological cost prefixes and the 27 sealed checkpoint
+plans. Three adversarial tests reject future-task views and skipped failed cost
+claims. This is auditor implementation evidence; the full sequential run remains
+outstanding.
