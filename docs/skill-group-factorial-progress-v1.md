@@ -167,3 +167,22 @@ confirmation. V4 learned candidates, competence models and calibration/evaluatio
 outcomes are not imported into V5. Its new proposals also mean V4-versus-V5
 outcomes alone cannot isolate a causal compiler effect. The existing V3/V4
 factorials and three continual runs remain frozen; results are pending.
+
+## V5: first settled execution audit
+
+The [first execution snapshot](../results/skill-group-factorial-v5-20261113/execution-snapshot-001.json)
+verifies 28 settled native executions with zero invalid execution records,
+1,109 environment steps and 243 public-state queries. It covers the 12 original
+development executions, 12 seed observation executions and four seed probes.
+Those probes include four actual skill-body attempts and four returns. There
+are no new model requests in this snapshot; the historical seed-generation
+and prerequisite costs remain declared in the manifest.
+
+The ledger had 30 claims at the audit cutoff, of which two were pending and
+are excluded from the 28 reconstructed executions. Corresponding immutable
+jobs, receipts and native traces are published for the settled executions.
+This snapshot checks execution integrity and costs; it does not establish
+candidate-selection validity, transfer, calibration or a learned performance
+gain. The full factorial remains in progress. Its finalizer waits for the
+actual runner to exit and the finished result artifact, then checks pinned
+sources, reconstructs the complete study and produces the paired analysis.
