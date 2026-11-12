@@ -225,6 +225,58 @@ the full independent A/B/stack/joint comparison, not substitutes for it. The
 active-diagnosis/operator study and skill-structure/version-routing study remain
 in scope, including transfer and continual-task-order evaluation.
 
+### Native multi-action continuation and the factorial study
+
+The next implementation connects actual runtime model calls to native Python
+continuations. It keeps the source cells and their shared namespace, inserting
+an intervention between completed cells. It does not pretend that a simulator
+snapshot restores a Python stack. The selector sees an emitted public summary
+containing the latest cached observation, its age, the public Move result and
+remaining native steps. Neither host-side physical state nor scene identity is
+an allocation feature. A separate cache per arm prevents cross-arm confusion.
+
+The available PSM pathways are continue; observe one arm and run the generated
+monitor; refresh both arms when available and run the monitor; invoke the local
+repair using cached information; or request a validated Astra repair body and
+then continue the unexecuted source cells. The last pathway executes a real
+model request, not a cached simulated answer. Native success and the 50-step
+horizon remain fixed. Runtime calls have a 75-second request limit inside the
+native 120-second episode wall budget. The model cannot mutate compiler-owned
+bookkeeping or read undeclared source globals. Rejected requests retain costs
+and fall back to the existing continuation; a Python execution error aborts the
+continuation and invalidates the attempt.
+
+Before fitting learners to this expanded action space, a frozen integration
+matrix uses the three existing source programs at scenes 1040/1041, clean and
+under strong physical attenuation. It requires 24 original/no-op parity runs,
+then matched intervention trials on a published seed pair. A public discrepancy
+rule selects among **all observed cell checkpoints**, including later ones.
+Every case receives check and local-repair probes if eligible, dual-arm cases
+also receive a refresh probe, and one predeclared control-failure-preferred case
+per program receives a real online model attempt. The ceiling is **67 physical
+episodes and three model calls**. This verifies runtime capabilities and costs;
+it does not itself supply a fitted resource allocator or factorial evidence.
+
+The subsequent factorial study must distinguish these learners explicitly:
+
+| Arm | Program/monitor search | Runtime allocation |
+|---|---|---|
+| Original | None | Native source execution |
+| Shared seed reference | Frozen prior pair | Fixed checks |
+| A only | Search using fixed-check counterexamples | Fixed checks |
+| B only | Frozen prior pair | Fit paid-action values |
+| Independent stack | Freeze A-only output before fitting B | Fit B afterward; A never sees B feedback |
+| Joint | Search sees allocation failures, intervention values and costs | Refit and validate as the pair changes |
+
+Fixed-rate/threshold controls and direct model replanning use the same public
+interface and declared budgets. Search requests, model interventions, rejected
+outputs and full replay prefixes all count. Shared historical inputs and reused
+physical controls are disclosed; separate learners cannot borrow each other's
+search outcomes. Counterexample search must include missing grasp effects and
+later delivery failures. ECM observation/action support, ten-task coverage,
+held-out task/program transfer and independent calibration remain required
+before closing the monitor study.
+
 The 40-attempt native Python parity preflight is complete: all initial states,
 actions, duration-stripped public traces, final states and outcomes match the
 audited baseline, including all duplicate executions and 500-step ActiveTrack.

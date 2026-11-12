@@ -1,0 +1,27 @@
+{
+  "id": "budgeted_endpoint_completion",
+  "rationale": "All three traces show a successful lift and a still-held object, followed by a transport that exhausts its local cap before reaching its endpoint. The single-arm programs also spend avoidable steps on empty-handed approach. Two local rules raise the explicit 0.8-unit empty approach to 1.0 unit and the explicit 0.3-unit descent to 0.4 unit, retaining alignment, grasp coordinates and all other arguments. The monitor requires a fresh holding signal, exhausted local cap, measurable progress and an estimated affordable continuation. Repair repeats the original endpoint without changing its geometry or rotation channel. It reserves seven native steps for downstream release and cache synchronization and uses at most six steps per invocation. This tests conditional completion rather than unconditional enlargement of transport caps. No cached-state displacement is used because cached observations may be old or describe the other arm.",
+  "policy_rules": [
+    {
+      "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+      "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+      "selection": "all",
+      "capture_types": {
+        "CAP_TARGET": "expression",
+        "CAP_UNIT": "pure_expression"
+      }
+    },
+    {
+      "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+      "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+      "selection": "all",
+      "capture_types": {
+        "CAP_TARGET": "expression",
+        "CAP_UNIT": "pure_expression"
+      }
+    }
+  ],
+  "monitor_expression": "bool(not (state.terminated or state.truncated or result.terminated or result.truncated) and state.arm == arm and gripper < 0 and state.holding and not result.reached and result.steps_used >= cap and min(budget, state.steps_left) >= 8 and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > (tol if tol is not None else 0.0002*state.world_scale) and (np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target))) > 0.0005*state.world_scale*max(1,result.steps_used) and math.ceil(np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target))*max(1,result.steps_used)/(np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)))) <= min(6,int(min(budget,state.steps_left))-7))",
+  "repair_body": "remaining = int(min(budget, state.steps_left))\nsteps = min(6, remaining - 7)\nif steps < 1 or state.terminated or state.truncated or result.terminated or result.truncated or not state.holding or gripper >= 0:\n    return result\nresult = robo.move_to(list(target), gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\nreturn result",
+  "failure_boundary": "This is an endpoint-completion repair, not a grasp, slip or handoff recovery. It deliberately declines interventions when holding is false, progress is negligible, or the estimated continuation cannot fit with seven steps reserved. Average past progress can overestimate future progress under changing attenuation or an impending workspace boundary. The seven-step reserve covers the observed final release but does not guarantee sufficient budget after an earlier lift or intermediate carry. Faster empty descents may reduce grasp robustness under perturbation; the bimanual source's different positional-call descent is unchanged. Repeating the original endpoint cannot correct a stale placement offset or an incorrect source waypoint."
+}
