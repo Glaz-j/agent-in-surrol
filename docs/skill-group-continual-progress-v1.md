@@ -354,10 +354,14 @@ records reporting exact parity. Each arm completes 28/30 tasks and takes 2,154
 environment steps; original execution uses 128 state queries, while generic and
 revised execution each use 210. The two original failures (NeedlePick source 1
 and MisOrient source 2) are preserved in both compiled arms. These are compiler
-validation scenes, not a learned-policy benchmark. Raw execution evidence is
-published; the independent reconstruction audit is still running, so complete
-audit acceptance is not yet claimed. The five existing learning studies retain
-their frozen code and original evidence.
+validation scenes, not a learned-policy benchmark. The
+[independent reconstruction audit](../results/skill-reachability-preflight-v1-20261113/final-audit.json)
+now passes with `complete_parity=true`, 90 physical attempts, zero invalid
+executions and zero model requests. It reconstructs 6,462 total environment
+steps and 548 queries. Both compiled arms have 121 body attempts and 121 body
+returns, with identical dispatch and memory traces. See the
+[complete compiler report](../results/skill-reachability-preflight-v1-20261113/report.md).
+The five existing learning studies retain their frozen code and original evidence.
 
 The [full-population counterfactual](../results/skill-group-continual-v3-20261113/reachability-population-diagnostic-001.json)
 also replays the exact rejected response through the original `validate_update`
