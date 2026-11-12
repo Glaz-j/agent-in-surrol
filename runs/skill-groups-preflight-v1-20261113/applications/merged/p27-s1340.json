@@ -1,0 +1,348 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 2,
+    "task": "MisOrient",
+    "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed2.json",
+    "bundle_file_sha256": "5c42afda68878984f754ed998d54007426b90ae59aff89ebab146c4bd30c1a97",
+    "source_policy_sha256": "8f15c8d387b4e12305b9e6eeac4252f89b3d7583ab3131c9edcc0c1a0f8d6c33",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_8a844fec47f7f062_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"import json\\nhs_policy = {'kind': 'none'}\\nhs_version_scopes = {}\\n\\nhs_counter = [0]\\n\\ndef hs_choose(context, method, args):\\n    if context['version'] is not None:\\n        return context['version']\\n    index = hs_counter[0]\\n    hs_counter[0] += 1\\n    context['index'] = index\\n    group = context['group']\\n    selected = 'original'\\n    features = None\\n    observed_step = None\\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\\n    observe = hs_policy['kind'] in ('fixed', 'probe') or hs_policy['kind'] == 'learned' and bool(applicable_models)\\n    if observe:\\n        state = robo.state()\\n        scale = max(0.000001, state.world_scale)\\n        tip = state.eef_pos\\n        holding = 0.0\\n        arms = 0.0\\n        observed_step = state.step\\n        target = args.get('xyz', args.get('xyz0'))\\n        target_distance = 0.0\\n        target_height = 0.0\\n        if target is not None:\\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target)-np.asarray(tip)))/(0.01*scale))\\n            target_height = max(-10.0, min(10.0, (target[2]-tip[2])/(0.01*scale)))\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        features = [holding, max(0.0, min(1.0, state.steps_left/50)), min(10.0, max(0.0, goal/(0.01*scale))),\\n            target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0),\\n            float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')),\\n            float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count']/8.0),\\n            float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0))/50))]\\n        if hs_policy['kind'] == 'fixed' or hs_policy['kind'] == 'probe' and index == hs_policy['index']:\\n            selected = hs_policy['version']\\n        elif hs_policy['kind'] == 'learned':\\n            best = hs_policy['threshold']\\n            for version in sorted(hs_policy['models']):\\n                model = hs_policy['models'][version]\\n                supported = model['scope'] == group['scope'] and all([model['lower'][i]-model['margins'][i] <= features[i] <= model['upper'][i]+model['margins'][i] for i in range(16)])\\n                if supported:\\n                    value = model['coefficients'][0]+sum([model['coefficients'][i+1]*features[i] for i in range(16)])\\n                    if value > best:\\n                        selected = version\\n                        best = value\\n    if hs_version_scopes.get(selected) != group['scope']:\\n        selected = 'original'\\n    context['features'] = features\\n    context['version'] = selected\\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\\n    return selected\\n\\n\\ndef hs_native_roll_by(values):\\n    return robo.roll_by(deg=values['deg'], tol_deg=values['tol_deg'], max_steps=values['max_steps'])\\n\\ndef hs_call_roll_by(context, arg0, arg1, arg2):\\n    args = {'deg': arg0, 'tol_deg': arg1, 'max_steps': arg2}\\n    selected = hs_choose(context, 'roll_by', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'roll_by', 'applied': False}, sort_keys=True))\\n    return hs_native_roll_by(args)\\n\\ndef hs_native_roll_to(values):\\n    return robo.roll_to(deg=values['deg'], tol_deg=values['tol_deg'], max_steps=values['max_steps'])\\n\\ndef hs_call_roll_to(context, arg0, arg1, arg2):\\n    args = {'deg': arg0, 'tol_deg': arg1, 'max_steps': arg2}\\n    selected = hs_choose(context, 'roll_to', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'roll_to', 'applied': False}, sort_keys=True))\\n    return hs_native_roll_to(args)\\n\\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['roll_by'], 'roles': {'roll_by': ['deg', 'tol_deg', 'max_steps']}, 'action_count': 1, 'statement_count': 4, 'has_grip': False, 'has_both': False, 'key': 'aab005aa3d11b473b85452587346b1751d4b914721f761328f43ccca4700c774'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nbefore = robo.state()\\nprint(before)\\nprobe = hs_call_roll_by(hs_context_0, arg0=6.0, arg2=5, arg1=None)\\nprint(probe)\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_8a844fec47f7f062_02",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"hs_context_1 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['roll_to'], 'roles': {'roll_to': ['deg', 'tol_deg', 'max_steps']}, 'action_count': 1, 'statement_count': 4, 'has_grip': False, 'has_both': False, 'key': 'b21bdb8f256be2a36ee547e59c182d83ad4bba03687aeb90dceb258ddcbdb8a4'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nafter = robo.state()\\nslope = math.degrees(probe.misorientation_after - probe.misorientation_before) / (probe.final_deg - probe.start_deg)\\ntarget = probe.final_deg - math.degrees(after.misorientation) / slope\\nprint(hs_call_roll_to(hs_context_1, arg0=target, arg2=10, arg1=None))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_8a844fec47f7f062_03",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"Corrected the endoscope's view rotation in 4 simulator steps. Final misorientation was −0.00182 rad (−0.105°), within the 0.01 rad tolerance; the simulator reported terminated=True.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "bf6ca48202ac44db10377f7351af0fbcf620bcf328ed3aa0acb26f3ff54918cd",
+    "proposal_refs": [
+      {
+        "kind": "inline_group_preflight",
+        "parent_program_sha256": "bf6ca48202ac44db10377f7351af0fbcf620bcf328ed3aa0acb26f3ff54918cd"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "MisOrient",
+      "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+      "parent_policy_sha256": "8f15c8d387b4e12305b9e6eeac4252f89b3d7583ab3131c9edcc0c1a0f8d6c33",
+      "cells": [
+        {
+          "title": "source-0",
+          "code": "import json\nhs_policy = {'kind': 'none'}\nhs_version_scopes = {}\n\nhs_counter = [0]\n\ndef hs_choose(context, method, args):\n    if context['version'] is not None:\n        return context['version']\n    index = hs_counter[0]\n    hs_counter[0] += 1\n    context['index'] = index\n    group = context['group']\n    selected = 'original'\n    features = None\n    observed_step = None\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\n    observe = hs_policy['kind'] in ('fixed', 'probe') or hs_policy['kind'] == 'learned' and bool(applicable_models)\n    if observe:\n        state = robo.state()\n        scale = max(0.000001, state.world_scale)\n        tip = state.eef_pos\n        holding = 0.0\n        arms = 0.0\n        observed_step = state.step\n        target = args.get('xyz', args.get('xyz0'))\n        target_distance = 0.0\n        target_height = 0.0\n        if target is not None:\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target)-np.asarray(tip)))/(0.01*scale))\n            target_height = max(-10.0, min(10.0, (target[2]-tip[2])/(0.01*scale)))\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        features = [holding, max(0.0, min(1.0, state.steps_left/50)), min(10.0, max(0.0, goal/(0.01*scale))),\n            target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0),\n            float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')),\n            float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count']/8.0),\n            float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0))/50))]\n        if hs_policy['kind'] == 'fixed' or hs_policy['kind'] == 'probe' and index == hs_policy['index']:\n            selected = hs_policy['version']\n        elif hs_policy['kind'] == 'learned':\n            best = hs_policy['threshold']\n            for version in sorted(hs_policy['models']):\n                model = hs_policy['models'][version]\n                supported = model['scope'] == group['scope'] and all([model['lower'][i]-model['margins'][i] <= features[i] <= model['upper'][i]+model['margins'][i] for i in range(16)])\n                if supported:\n                    value = model['coefficients'][0]+sum([model['coefficients'][i+1]*features[i] for i in range(16)])\n                    if value > best:\n                        selected = version\n                        best = value\n    if hs_version_scopes.get(selected) != group['scope']:\n        selected = 'original'\n    context['features'] = features\n    context['version'] = selected\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\n    return selected\n\n\ndef hs_native_roll_by(values):\n    return robo.roll_by(deg=values['deg'], tol_deg=values['tol_deg'], max_steps=values['max_steps'])\n\ndef hs_call_roll_by(context, arg0, arg1, arg2):\n    args = {'deg': arg0, 'tol_deg': arg1, 'max_steps': arg2}\n    selected = hs_choose(context, 'roll_by', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'roll_by', 'applied': False}, sort_keys=True))\n    return hs_native_roll_by(args)\n\ndef hs_native_roll_to(values):\n    return robo.roll_to(deg=values['deg'], tol_deg=values['tol_deg'], max_steps=values['max_steps'])\n\ndef hs_call_roll_to(context, arg0, arg1, arg2):\n    args = {'deg': arg0, 'tol_deg': arg1, 'max_steps': arg2}\n    selected = hs_choose(context, 'roll_to', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'roll_to', 'applied': False}, sort_keys=True))\n    return hs_native_roll_to(args)\n\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['roll_by'], 'roles': {'roll_by': ['deg', 'tol_deg', 'max_steps']}, 'action_count': 1, 'statement_count': 4, 'has_grip': False, 'has_both': False, 'key': 'aab005aa3d11b473b85452587346b1751d4b914721f761328f43ccca4700c774'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nbefore = robo.state()\nprint(before)\nprobe = hs_call_roll_by(hs_context_0, arg0=6.0, arg2=5, arg1=None)\nprint(probe)"
+        },
+        {
+          "title": "source-1",
+          "code": "hs_context_1 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['roll_to'], 'roles': {'roll_to': ['deg', 'tol_deg', 'max_steps']}, 'action_count': 1, 'statement_count': 4, 'has_grip': False, 'has_both': False, 'key': 'b21bdb8f256be2a36ee547e59c182d83ad4bba03687aeb90dceb258ddcbdb8a4'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nafter = robo.state()\nslope = math.degrees(probe.misorientation_after - probe.misorientation_before) / (probe.final_deg - probe.start_deg)\ntarget = probe.final_deg - math.degrees(after.misorientation) / slope\nprint(hs_call_roll_to(hs_context_1, arg0=target, arg2=10, arg1=None))"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "Corrected the endoscope's view rotation in 4 simulator steps. Final misorientation was −0.00182 rad (−0.105°), within the 0.01 rad tolerance; the simulator reported terminated=True."
+      },
+      "candidate_sha256": "8a844fec47f7f06241ec02534ac88d78af219cb655f00be7b2c88aa6e6100d5d"
+    },
+    "sha256": "163cadd9767a23d3334785bebeb7ec347e953470593478b864d16802f4f38a43"
+  },
+  "graph": {
+    "structure": {
+      "cut_expression": "0",
+      "max_statements": 8,
+      "interface_mode": "sequence"
+    },
+    "interface_scope": "ecm",
+    "groups": [
+      {
+        "index": 0,
+        "context": "hs_context_0",
+        "key": "aab005aa3d11b473b85452587346b1751d4b914721f761328f43ccca4700c774",
+        "descriptor": {
+          "scope": "ecm",
+          "interface_mode": "sequence",
+          "methods": [
+            "roll_by"
+          ],
+          "roles": {
+            "roll_by": [
+              "deg",
+              "tol_deg",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 4,
+          "has_grip": false,
+          "has_both": false,
+          "key": "aab005aa3d11b473b85452587346b1751d4b914721f761328f43ccca4700c774"
+        },
+        "source_statement_paths": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        "source_ast_sha256": "f7dac4795f725a8bef6437b46c89249a2e723570c26dc39626397eab1c09f189"
+      },
+      {
+        "index": 1,
+        "context": "hs_context_1",
+        "key": "b21bdb8f256be2a36ee547e59c182d83ad4bba03687aeb90dceb258ddcbdb8a4",
+        "descriptor": {
+          "scope": "ecm",
+          "interface_mode": "sequence",
+          "methods": [
+            "roll_to"
+          ],
+          "roles": {
+            "roll_to": [
+              "deg",
+              "tol_deg",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 4,
+          "has_grip": false,
+          "has_both": false,
+          "key": "b21bdb8f256be2a36ee547e59c182d83ad4bba03687aeb90dceb258ddcbdb8a4"
+        },
+        "source_statement_paths": [
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            3
+          ]
+        ],
+        "source_ast_sha256": "2e06948c4e632f4ed3de60fdde555d23e91e37150ff9405155435bf1e13f0cab"
+      }
+    ],
+    "sites": [
+      {
+        "path": [
+          0,
+          3,
+          8
+        ],
+        "group": 0,
+        "method": "roll_by",
+        "source_ast_sha256": "396991d55eb64e132ce32b5ad56f5fe035c3f9e14509eb098bc4e34dd3fed316",
+        "bindings": {
+          "arg0": "6.0",
+          "arg2": "5",
+          "arg1": "None"
+        }
+      },
+      {
+        "path": [
+          1,
+          4,
+          6
+        ],
+        "group": 1,
+        "method": "roll_to",
+        "source_ast_sha256": "256a1beab7c7253c917eed58a02bf5a966f65b080cd658f3c60cff686cb0323a",
+        "bindings": {
+          "arg0": "target",
+          "arg2": "10",
+          "arg1": "None"
+        }
+      }
+    ],
+    "interfaces": {
+      "aab005aa3d11b473b85452587346b1751d4b914721f761328f43ccca4700c774": {
+        "scope": "ecm",
+        "interface_mode": "sequence",
+        "methods": [
+          "roll_by"
+        ],
+        "roles": {
+          "roll_by": [
+            "deg",
+            "tol_deg",
+            "max_steps"
+          ]
+        },
+        "action_count": 1,
+        "statement_count": 4,
+        "has_grip": false,
+        "has_both": false,
+        "key": "aab005aa3d11b473b85452587346b1751d4b914721f761328f43ccca4700c774"
+      },
+      "b21bdb8f256be2a36ee547e59c182d83ad4bba03687aeb90dceb258ddcbdb8a4": {
+        "scope": "ecm",
+        "interface_mode": "sequence",
+        "methods": [
+          "roll_to"
+        ],
+        "roles": {
+          "roll_to": [
+            "deg",
+            "tol_deg",
+            "max_steps"
+          ]
+        },
+        "action_count": 1,
+        "statement_count": 4,
+        "has_grip": false,
+        "has_both": false,
+        "key": "b21bdb8f256be2a36ee547e59c182d83ad4bba03687aeb90dceb258ddcbdb8a4"
+      }
+    },
+    "signatures": {
+      "move_to": {
+        "positional": [
+          "xyz"
+        ],
+        "roles": [
+          "xyz",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol": "None",
+          "step_clip": "None",
+          "max_steps": "40"
+        }
+      },
+      "roll_to": {
+        "positional": [
+          "deg"
+        ],
+        "roles": [
+          "deg",
+          "tol_deg",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol_deg": "None",
+          "max_steps": "40"
+        }
+      },
+      "roll_by": {
+        "positional": [
+          "deg"
+        ],
+        "roles": [
+          "deg",
+          "tol_deg",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol_deg": "None",
+          "max_steps": "40"
+        }
+      },
+      "cvc": {
+        "positional": [
+          "pan",
+          "tilt",
+          "dolly"
+        ],
+        "roles": [
+          "pan",
+          "tilt",
+          "dolly",
+          "steps"
+        ],
+        "defaults": {
+          "pan": "0.0",
+          "tilt": "0.0",
+          "dolly": "0.0",
+          "steps": "1"
+        }
+      },
+      "track": {
+        "positional": [],
+        "roles": [
+          "steps",
+          "tol_px",
+          "target_ndc"
+        ],
+        "defaults": {
+          "steps": "200",
+          "tol_px": "1.0",
+          "target_ndc": "None"
+        }
+      }
+    },
+    "barriers": [],
+    "static_groups": 2,
+    "static_calls": 2,
+    "unique_interfaces": 2,
+    "direct_native_actions": 2,
+    "unwrapped_native_actions": 0,
+    "adapter": {
+      "path": "repro/code_as_action/surrol_ecm_adapter.py",
+      "sha256": "0df5baf659996eff9a8f511c175b94a03ced2e22cda48e79bd1f12da18a3db37"
+    },
+    "scope": "inline straight-line groups with explicit per-entry memory; structural sequence is not dynamic execution order; opaque statements remain native",
+    "sha256": "b02a2347e985812c4d071a2b384241e59ba6e294b057df10cba356f8fc10b416"
+  },
+  "versions": [],
+  "policy": {
+    "kind": "none"
+  },
+  "scope": "native source statements remain inline; grouping controls memory lifetime and one version choice per dynamic group entry"
+}

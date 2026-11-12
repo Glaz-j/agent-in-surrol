@@ -1,0 +1,257 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 0,
+    "task": "ActiveTrack",
+    "bundle_path": "results/offline-source-20261107/fixed-cells-seed0.json",
+    "bundle_file_sha256": "be425e1acef5f2f77e4b00546e332364bfa686fb459fd74dfccbe1ccc2a50e65",
+    "source_policy_sha256": "206757680b0d2ba887748da81b4f3cd524ac1bd65a936fac2fd8089a92b833ce",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_f84e80c8577ecbd1_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"import json\\nhs_policy = {'kind': 'none'}\\nhs_version_scopes = {}\\n\\nhs_counter = [0]\\n\\ndef hs_choose(context, method, args):\\n    if context['version'] is not None:\\n        return context['version']\\n    index = hs_counter[0]\\n    hs_counter[0] += 1\\n    context['index'] = index\\n    group = context['group']\\n    selected = 'original'\\n    features = None\\n    observed_step = None\\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\\n    observe = hs_policy['kind'] in ('fixed', 'probe') or hs_policy['kind'] == 'learned' and bool(applicable_models)\\n    if observe:\\n        state = robo.state()\\n        scale = max(0.000001, state.world_scale)\\n        tip = state.eef_pos\\n        holding = 0.0\\n        arms = 0.0\\n        observed_step = state.step\\n        target = args.get('xyz', args.get('xyz0'))\\n        target_distance = 0.0\\n        target_height = 0.0\\n        if target is not None:\\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target)-np.asarray(tip)))/(0.01*scale))\\n            target_height = max(-10.0, min(10.0, (target[2]-tip[2])/(0.01*scale)))\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        features = [holding, max(0.0, min(1.0, state.steps_left/500)), min(10.0, max(0.0, goal/(0.01*scale))),\\n            target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0),\\n            float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')),\\n            float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count']/8.0),\\n            float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0))/500))]\\n        if hs_policy['kind'] == 'fixed' or hs_policy['kind'] == 'probe' and index == hs_policy['index']:\\n            selected = hs_policy['version']\\n        elif hs_policy['kind'] == 'learned':\\n            best = hs_policy['threshold']\\n            for version in sorted(hs_policy['models']):\\n                model = hs_policy['models'][version]\\n                supported = model['scope'] == group['scope'] and all([model['lower'][i]-model['margins'][i] <= features[i] <= model['upper'][i]+model['margins'][i] for i in range(16)])\\n                if supported:\\n                    value = model['coefficients'][0]+sum([model['coefficients'][i+1]*features[i] for i in range(16)])\\n                    if value > best:\\n                        selected = version\\n                        best = value\\n    if hs_version_scopes.get(selected) != group['scope']:\\n        selected = 'original'\\n    context['features'] = features\\n    context['version'] = selected\\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\\n    return selected\\n\\n\\ndef hs_native_track(values):\\n    return robo.track(steps=values['steps'], tol_px=values['tol_px'], target_ndc=values['target_ndc'])\\n\\ndef hs_call_track(context, arg0, arg1, arg2):\\n    args = {'steps': arg0, 'tol_px': arg1, 'target_ndc': arg2}\\n    selected = hs_choose(context, 'track', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': False}, sort_keys=True))\\n    return hs_native_track(args)\\n\\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['track'], 'roles': {'track': ['steps', 'tol_px', 'target_ndc']}, 'action_count': 1, 'statement_count': 5, 'has_grip': False, 'has_both': False, 'key': 'f95b4b82bcf904b24428db0c612fc3bab7a97449ba1fe4f83515925558e2941e'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nst = robo.state()\\nprint(st)\\nresult = hs_call_track(hs_context_0, arg0=st.steps_left, arg1=1.0, arg2=None)\\nprint(result)\\nprint(robo.state())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_f84e80c8577ecbd1_02",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"Completed all 500 simulator steps with the target remaining in view throughout (lost=False). Mean centering error was 1.658 pixels, with a final error of 0.449 pixels.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 500,
+    "parent_program_sha256": "ac4f304f10bbfb9e0ec709bb7410a38cad64e34f4657b3e8a52b6270d2cc7968",
+    "proposal_refs": [
+      {
+        "kind": "inline_group_preflight",
+        "parent_program_sha256": "ac4f304f10bbfb9e0ec709bb7410a38cad64e34f4657b3e8a52b6270d2cc7968"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "ActiveTrack",
+      "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+      "parent_policy_sha256": "206757680b0d2ba887748da81b4f3cd524ac1bd65a936fac2fd8089a92b833ce",
+      "cells": [
+        {
+          "title": "source-0",
+          "code": "import json\nhs_policy = {'kind': 'none'}\nhs_version_scopes = {}\n\nhs_counter = [0]\n\ndef hs_choose(context, method, args):\n    if context['version'] is not None:\n        return context['version']\n    index = hs_counter[0]\n    hs_counter[0] += 1\n    context['index'] = index\n    group = context['group']\n    selected = 'original'\n    features = None\n    observed_step = None\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\n    observe = hs_policy['kind'] in ('fixed', 'probe') or hs_policy['kind'] == 'learned' and bool(applicable_models)\n    if observe:\n        state = robo.state()\n        scale = max(0.000001, state.world_scale)\n        tip = state.eef_pos\n        holding = 0.0\n        arms = 0.0\n        observed_step = state.step\n        target = args.get('xyz', args.get('xyz0'))\n        target_distance = 0.0\n        target_height = 0.0\n        if target is not None:\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target)-np.asarray(tip)))/(0.01*scale))\n            target_height = max(-10.0, min(10.0, (target[2]-tip[2])/(0.01*scale)))\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        features = [holding, max(0.0, min(1.0, state.steps_left/500)), min(10.0, max(0.0, goal/(0.01*scale))),\n            target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0),\n            float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')),\n            float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count']/8.0),\n            float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0))/500))]\n        if hs_policy['kind'] == 'fixed' or hs_policy['kind'] == 'probe' and index == hs_policy['index']:\n            selected = hs_policy['version']\n        elif hs_policy['kind'] == 'learned':\n            best = hs_policy['threshold']\n            for version in sorted(hs_policy['models']):\n                model = hs_policy['models'][version]\n                supported = model['scope'] == group['scope'] and all([model['lower'][i]-model['margins'][i] <= features[i] <= model['upper'][i]+model['margins'][i] for i in range(16)])\n                if supported:\n                    value = model['coefficients'][0]+sum([model['coefficients'][i+1]*features[i] for i in range(16)])\n                    if value > best:\n                        selected = version\n                        best = value\n    if hs_version_scopes.get(selected) != group['scope']:\n        selected = 'original'\n    context['features'] = features\n    context['version'] = selected\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\n    return selected\n\n\ndef hs_native_track(values):\n    return robo.track(steps=values['steps'], tol_px=values['tol_px'], target_ndc=values['target_ndc'])\n\ndef hs_call_track(context, arg0, arg1, arg2):\n    args = {'steps': arg0, 'tol_px': arg1, 'target_ndc': arg2}\n    selected = hs_choose(context, 'track', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': False}, sort_keys=True))\n    return hs_native_track(args)\n\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['track'], 'roles': {'track': ['steps', 'tol_px', 'target_ndc']}, 'action_count': 1, 'statement_count': 5, 'has_grip': False, 'has_both': False, 'key': 'f95b4b82bcf904b24428db0c612fc3bab7a97449ba1fe4f83515925558e2941e'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nst = robo.state()\nprint(st)\nresult = hs_call_track(hs_context_0, arg0=st.steps_left, arg1=1.0, arg2=None)\nprint(result)\nprint(robo.state())"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "Completed all 500 simulator steps with the target remaining in view throughout (lost=False). Mean centering error was 1.658 pixels, with a final error of 0.449 pixels."
+      },
+      "candidate_sha256": "f84e80c8577ecbd1c0e415f49977cbc385056305710de9a7b1a287676c42fdeb"
+    },
+    "sha256": "d297f76be4052ef2135eefcf4ec69ccc9f15b0f1cdae980007d5f3a825d41414"
+  },
+  "graph": {
+    "structure": {
+      "cut_expression": "0",
+      "max_statements": 8,
+      "interface_mode": "sequence"
+    },
+    "interface_scope": "ecm",
+    "groups": [
+      {
+        "index": 0,
+        "context": "hs_context_0",
+        "key": "f95b4b82bcf904b24428db0c612fc3bab7a97449ba1fe4f83515925558e2941e",
+        "descriptor": {
+          "scope": "ecm",
+          "interface_mode": "sequence",
+          "methods": [
+            "track"
+          ],
+          "roles": {
+            "track": [
+              "steps",
+              "tol_px",
+              "target_ndc"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 5,
+          "has_grip": false,
+          "has_both": false,
+          "key": "f95b4b82bcf904b24428db0c612fc3bab7a97449ba1fe4f83515925558e2941e"
+        },
+        "source_statement_paths": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "source_ast_sha256": "d56a7a30b64c6d7c4fccbd1f3c3306d486d48d0ba3a3c4bfb08010dc12f3fcbe"
+      }
+    ],
+    "sites": [
+      {
+        "path": [
+          0,
+          3,
+          9
+        ],
+        "group": 0,
+        "method": "track",
+        "source_ast_sha256": "20c3e89f4d986d4b766c10e9128a698e1cb6bd45462338c801096529d6a2e102",
+        "bindings": {
+          "arg0": "st.steps_left",
+          "arg1": "1.0",
+          "arg2": "None"
+        }
+      }
+    ],
+    "interfaces": {
+      "f95b4b82bcf904b24428db0c612fc3bab7a97449ba1fe4f83515925558e2941e": {
+        "scope": "ecm",
+        "interface_mode": "sequence",
+        "methods": [
+          "track"
+        ],
+        "roles": {
+          "track": [
+            "steps",
+            "tol_px",
+            "target_ndc"
+          ]
+        },
+        "action_count": 1,
+        "statement_count": 5,
+        "has_grip": false,
+        "has_both": false,
+        "key": "f95b4b82bcf904b24428db0c612fc3bab7a97449ba1fe4f83515925558e2941e"
+      }
+    },
+    "signatures": {
+      "move_to": {
+        "positional": [
+          "xyz"
+        ],
+        "roles": [
+          "xyz",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol": "None",
+          "step_clip": "None",
+          "max_steps": "40"
+        }
+      },
+      "roll_to": {
+        "positional": [
+          "deg"
+        ],
+        "roles": [
+          "deg",
+          "tol_deg",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol_deg": "None",
+          "max_steps": "40"
+        }
+      },
+      "roll_by": {
+        "positional": [
+          "deg"
+        ],
+        "roles": [
+          "deg",
+          "tol_deg",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol_deg": "None",
+          "max_steps": "40"
+        }
+      },
+      "cvc": {
+        "positional": [
+          "pan",
+          "tilt",
+          "dolly"
+        ],
+        "roles": [
+          "pan",
+          "tilt",
+          "dolly",
+          "steps"
+        ],
+        "defaults": {
+          "pan": "0.0",
+          "tilt": "0.0",
+          "dolly": "0.0",
+          "steps": "1"
+        }
+      },
+      "track": {
+        "positional": [],
+        "roles": [
+          "steps",
+          "tol_px",
+          "target_ndc"
+        ],
+        "defaults": {
+          "steps": "200",
+          "tol_px": "1.0",
+          "target_ndc": "None"
+        }
+      }
+    },
+    "barriers": [],
+    "static_groups": 1,
+    "static_calls": 1,
+    "unique_interfaces": 1,
+    "direct_native_actions": 1,
+    "unwrapped_native_actions": 0,
+    "adapter": {
+      "path": "repro/code_as_action/surrol_ecm_adapter.py",
+      "sha256": "0df5baf659996eff9a8f511c175b94a03ced2e22cda48e79bd1f12da18a3db37"
+    },
+    "scope": "inline straight-line groups with explicit per-entry memory; structural sequence is not dynamic execution order; opaque statements remain native",
+    "sha256": "c78ea00db51416ce64f548c99cb7d64c3d6d138be5ada80183dfa127d212cec4"
+  },
+  "versions": [],
+  "policy": {
+    "kind": "none"
+  },
+  "scope": "native source statements remain inline; grouping controls memory lifetime and one version choice per dynamic group entry"
+}

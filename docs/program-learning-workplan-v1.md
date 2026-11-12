@@ -126,6 +126,45 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Inline skill groups with persistent local memory
+
+The new `repro/skill_groups` representation removes the exact-expression matching
+bottleneck without lifting source statements into functions. Each straight-line
+group creates an explicit local context, and its public API calls receive whole
+arguments bound to native parameter roles. Parameters retain their evaluation
+order, return objects remain usable by the original source, and source assignments
+before an exception remain visible. Loops and helpers create fresh contexts on
+each entry; no global context stack or Python-state rollback is used.
+
+Splitting and merging now changes actual behavior capacity: actions in one group
+can share memory and one version choice; separate groups cannot. Versions are
+generated Python action transducers with pure applicability guards and an
+`original(values)` callback. Version selection uses sixteen public observation,
+incoming-argument and structural features. Competence models are keyed by stable
+version identifiers and interface scope, not exact code-template hashes. Models
+require at least two scene clusters and abstain outside their observed support.
+This expands admissible transfer; it does not demonstrate transfer benefit.
+
+Eight tests verify argument order, native returns, partial writes at exceptions,
+group memory isolation, meaningful split/merge behavior and query costs, reuse
+across source spellings, scope/support fallback, and scene-cluster accounting.
+The [150-attempt native preflight](../runs/skill-groups-preflight-v1-20261113/manifest.json)
+covers all ten tasks and three original programs, with original, atomic, merged,
+observed and stateful-identity arms. The identity body updates memory then calls
+the original action; it is explicitly a validation fixture, not a learned fix.
+All 120 compiled variants passed the native static checker before registration.
+The first three programs are a stop-on-failure physical parity gate. This study
+adds zero model requests and does not replace the full skill-learning factorial.
+
+The separate `repro/skill_group_learning/proposal.py` interface lets Astra propose
+two structures, each retaining two to four conditional versions. Existing version
+contents cannot change under the same identifier; revisions need explicit parent
+identifiers. Every version is compiled under its actual fixed-version policy on
+every supplied compatible parent. Four additional tests check ancestry, duplicate
+behavior, inadmissible group-hash lookup and coverage of native policy validation.
+Real model search, paired competence fitting, A/B/stack/joint controls, multiple
+continual task orders and old-task regression banks remain to be run.
+
 ### Full adaptive learning audit and matched-bank analysis
 
 The new `scripts/report_adaptive_monitor_factorial.py` reconstructs both the
