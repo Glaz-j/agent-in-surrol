@@ -1,8 +1,27 @@
 # Native group-structure and conditional-version learning
 
-The current [V3 frozen factorial protocol](../runs/skill-group-factorial-v3-20261113/manifest.json)
+The revised [V4 frozen factorial protocol](../runs/skill-group-factorial-v4-20261113/manifest.json)
 uses real Astra proposals and native PyRUA Python execution. It is the next
 learning experiment for scheme three, not a claim that the proposed method works.
+
+The V3 run remains unchanged. Its initial cap-one probes never dispatched a skill
+body. A separately frozen [192-execution acquisition comparison](../results/skill-probe-coverage-v1-20261113/final-analysis.md)
+now passes complete audit: with the same two-probe ceiling, structural guard
+filtering increases applied-body samples from 4/48 to 28/36 and learned development
+completion from 8/12 to 10/12. Both repairs are clean BiPegTransfer cases. Fixed
+delivery already completes 10/12, so this motivates useful evidence acquisition
+rather than a superiority claim over fixed execution.
+
+V4 applies guard-feasible acquisition consistently across the eight factorial arms,
+including independently searched atomic/fixed controls. It reuses the exact same
+historical two-version seed and pays for fresh learning/calibration/evaluation;
+no V3 learned model or evaluation outcome enters it. Two probes per scene/version
+raise the enumerated maximum to 4,856 native attempts and eight new Astra requests,
+within a 5,000-execution hard ceiling. Initialization rejections and the 192-run
+diagnostic remain explicit historical costs. The 220-case final bank is shared
+with V3 for paired research comparisons, not an independent fresh benchmark.
+Seven V4 feedback-isolation/calibration/budget tests pass. Full outcome and audit
+are still required. The compiler rejection history below remains unchanged.
 
 V1 terminated at its bootstrap validation gate. Its [terminal audit](../results/skill-group-factorial-v1-20261113/terminal-audit.json)
 accounts for twelve native original-program executions (8/12), one Astra request,

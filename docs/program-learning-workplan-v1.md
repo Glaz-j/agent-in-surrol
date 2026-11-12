@@ -126,6 +126,15 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+The acquisition diagnostic has [completed and passed full audit](../results/skill-probe-coverage-v1-20261113/final-audit.json):
+192 native executions, zero new model calls, zero invalid executions. Guard-feasible
+sampling produces 28/36 applied-body samples versus 4/48 temporal samples and
+improves learned development completion from 8/12 to 10/12. The same fixed delivery
+body already completes 10/12; learned routing saves eleven queries against it.
+This is exposed-development evidence, not held-out superiority. The V4 full
+factorial and V2 continual protocols use the revised acquisition rule; V3 remains
+an immutable ongoing comparison. All full final results remain required.
+
 The [sequential skill study](skill-group-continual-progress-v1.md) now has a frozen
 executable protocol: three task-batch orders, learned/fixed boundaries and
 single-version replacement controls, fresh old-task update screens, and 27 saved

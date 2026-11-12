@@ -31,10 +31,26 @@ The already published continual V1 protocol has not been launched. Its temporal
 selector is preserved. A subsequent protocol must explicitly freeze any selector
 revision before execution; no frozen source or completed result is rewritten.
 
+The diagnostic completed **192 native executions**, zero new model requests and
+zero invalid executions, and passed the [full reconstruction audit](../results/skill-probe-coverage-v1-20261113/final-audit.json).
+The [paired analysis](../results/skill-probe-coverage-v1-20261113/final-analysis.md)
+reports temporal acquisition at 4/48 applied-body samples and guard-feasible
+acquisition at 28/36. The latter repairs two BiPegTransfer clean scenes, and its
+learned complete policy improves from 8/12 to 10/12 without regressions.
+Validation uses 84 executions rather than 96. This is exposed development evidence.
+
+The new learned policy uses 479 physical steps and 153 state queries, compared
+with 485/136 for temporal learning. Thus improved completion costs 17 additional
+queries. Relative to always using the delivery version, it matches 10/12 and 479
+steps while reducing queries from 164 to 153. A fixed version already achieves
+the same completion: these results establish acquisition coverage and conditional
+reuse on this bank, not a new best task solver or held-out transfer.
+
 Five acquisition tests cover unknown arguments/memory, operand-valued Python
-short circuiting, scope/method exclusion and per-version budget limits. The
-diagnostic is running. Its execution auditor and full learning reconstruction
-auditor are implemented, but a final audit requires terminal physical results.
+short circuiting, scope/method exclusion and per-version budget limits. Every
+probe plan, native prefix, full continuation, competence fit, matrix and cost claim
+was reconstructed in the final audit. The original frozen factorial is preserved;
+the revised full factorial and continual studies have separate protocols.
 
 The continual reconstruction auditor additionally checks every proposal against
 the exact observed task prefix, immutable candidate/version registries, empirical
