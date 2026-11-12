@@ -16,6 +16,19 @@ def need(condition,message):
     if not condition:raise ValueError(message)
 
 
+def action_prefix(left,right):
+    exact=0;near=0
+    for a,b in zip(left,right):
+        if a['applied']!=b['applied']:break
+        exact+=1
+    for a,b in zip(left,right):
+        if len(a['applied'])!=len(b['applied']) or any(abs(x-y)>1e-7 for x,y in zip(a['applied'],b['applied'])):break
+        near+=1
+    return {'exact_applied_action_prefix':exact,'prefix_with_absolute_tolerance_1e_7':near,
+            'left_actions':len(left),'right_actions':len(right),
+            'interpretation':'Observed action-prefix agreement only; not proof of a single isolated causal change.'}
+
+
 def audit(out):
     m=verify_seal(read(out/'manifest.json'));report=read(out/'results.json')
     need(report['manifest_sha256']==m['sha256'],'manifest mismatch')
@@ -25,7 +38,7 @@ def audit(out):
     ledger=BudgetLedger(out/'budget',{'model_call':0,'rollout':m['max_rollouts']},owner='failure_validation')
     summary=ledger.summary();need(summary==report['budget'],'budget differs')
     need(not summary['unsettled'],'unsettled attempts')
-    claims={e['claim']['sha256']:e for e in summary['attempts']};seen=set();rows=[]
+    claims={e['claim']['sha256']:e for e in summary['attempts']};seen=set();rows=[];prefixes=[]
     for c in m['cases']:
         pc=next(x for x in pm['cases'] if x['id']==c['id']);pilot=pm_path.parent
         parent=read(pilot/pc['input']/'parent.json');validate_program(parent,verify_native=True)
@@ -78,6 +91,11 @@ def audit(out):
                 'intervention_success':intervention.get('success') if intervention else None,
                 'original_receipt':receipts['original'],'intervention_receipt':receipts[variant],
                 'eligible_patch_example':bool(valid and not baseline['success'] and intervention['success'])})
+        action_dir=out/'validation'/c['id']
+        if all(receipts[v]['valid_execution'] for v in ('original','e0','e1')):
+            actions={v:read(action_dir/f'pair0-{v}'/'actions.json') for v in ('original','e0','e1')}
+            prefixes.append({'case':c['id'],**{f'{a}_vs_{b}':action_prefix(actions[a],actions[b])
+                for a,b in (('original','e0'),('original','e1'),('e0','e1'))}})
     need(rows==report['rows'],'reported validation differs')
     need(seen==set(claims),'unaccounted attempt')
     return {'schema':'program-learning-failure-validation-audit-v1','complete_valid':True,'errors':[],
@@ -87,6 +105,7 @@ def audit(out):
         'simulation_steps':sum(x['receipt']['costs']['env_steps'] or 0 for x in summary['attempts']),
         'state_queries':sum(x['receipt']['costs']['public_state_queries'] or 0 for x in summary['attempts']),
         'new_model_calls':0,'proposal_costs_ref':m['pilot_manifest_path'],
+        'action_prefix_diagnostics':prefixes,
         'patches':[{'case':x['case'],'intervention':x['intervention'],'task':x['task']} for x in rows if x['eligible_patch_example']],
         'scope':'known failure development validation; comparisons share three initial scenes, not six independent samples'}
 

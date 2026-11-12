@@ -140,3 +140,53 @@ diagnosis study: learned operator evolution and transfer, full A/B/stack/joint
 comparisons, the monitor study and the skill study remain pending. New program
 generation and every failed/invalid attempt are charged. Existing paper results
 remain unchanged.
+
+### Executed diagnosis pilot and source-failure validation
+
+All three Astra requests produced statically accepted experiment proposals.
+The 24 new-scene executions finished and passed the
+[pilot audit](../results/program-learning-diagnosis-pilot-v1-20261112/final-audit.json).
+Each arm executed six paired comparisons (12 physical episodes): every original
+and intervention succeeded. Active and random selection therefore both have
+zero gains and zero regressions, with identical 434 simulation steps and 134
+state queries per arm. These observations do not establish active acquisition
+superiority. In particular, high conditional posterior confidence is not a
+substitute for an observed decision benefit or calibrated attribution accuracy.
+
+Both frozen interventions were then tested on each original failure, with one
+fresh original execution shared by the two interventions. The nine additional
+episodes passed the
+[source-failure audit](../results/program-learning-failure-validation-v1-20261112/final-audit.json).
+All original failures reproduced with identical actions and final states.
+
+| Development failure | Original | e0: transport budget / release dependency | e1: live coordinate correction |
+|---|---|---|---|
+| NeedlePick, source 1, scene 1000 | failure, 34 steps | success, 37 steps | failure, 34 steps |
+| PegTransfer, source 0, scene 1000 | failure, 49 steps | success, 47 steps | failure, 49 steps |
+| BiPegTransfer, source 2, scene 1000 | failure, 43 steps | success, 40 steps | failure, 43 steps |
+
+This provides three verified repair examples, not six independent failure
+samples. Astra saw these failures before proposing the interventions. The
+proposals also introduced termination guards; the bimanual proposal used
+helper functions and shared live-geometry substitutions. e0 changes both the
+transport allowance and release dependency in the bimanual case. Consequently,
+the experiment supports the observed program repair, not an isolated causal
+effect for every individual edited expression. The audit reports exact and
+numerically tolerant common action prefixes to make these differences visible.
+
+New costs for this stage: **3 Astra calls, 71,696 reported tokens, 33 physical
+episodes, 1,244 simulation steps and 382 state queries**. Provider token usage
+is known for all three requests; model-request wall time totals approximately
+281 seconds. The source-failure validation reuses the three generated proposals
+and does not charge them a second time. These costs exclude the separately
+reported 40-case parity preflight and historical source-program generation.
+
+The first mechanism finding is that the selected failures expose local motion
+caps and premature releases, which Astra can already infer confidently from a
+single trace. More diagnostic trials have not yet shown an advantage over that
+information. The next diagnosis iteration must constrain code edits more
+precisely, learn executable transforms from verified patches, include the
+single-trace repair control, and test whether operator reuse changes experiment
+selection or repair cost. Expanding this successful development repair into a
+general or novel method is still outstanding. Both other studies and all full
+A/B/stack/joint comparisons remain in scope and incomplete.

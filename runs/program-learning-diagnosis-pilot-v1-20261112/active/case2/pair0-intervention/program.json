@@ -1,0 +1,65 @@
+{
+  "schema": "program-learning-program-v1",
+  "kind": "candidate",
+  "source": 2,
+  "task": "BiPegTransfer",
+  "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed2.json",
+  "bundle_file_sha256": "5c42afda68878984f754ed998d54007426b90ae59aff89ebab146c4bd30c1a97",
+  "source_policy_sha256": "c8d720fbf5eaf89a82b9c5c57d8b5d721ebf5caec000e22a0b94a1346b4e4095",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_4bc3efc29f6f4425_01",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"import numpy as np\\nimport math\\n\\ndef move(xyz, jaw, arm, speed, cap, yaw=None):\\n    s = robo.state(arm)\\n    if s.terminated or s.truncated or s.steps_left <= 0:\\n        return None\\n    result = robo.move_to(list(xyz), jaw, arm=arm, target_yaw=yaw, step_clip=speed, max_steps=min(cap, s.steps_left))\\n    print(result)\\n    return result\\n\\ndef grip(close, arm, steps):\\n    s = robo.state(arm)\\n    if s.terminated or s.truncated or s.steps_left <= 0:\\n        return\\n    result = robo.set_gripper(close, arm=arm, steps=min(steps, s.steps_left))\\n    print(result)\\n\\ndef run():\\n    s0 = robo.state(0)\\n    s1 = robo.state(1)\\n    print(s0)\\n    print(s1)\\n    if s0.terminated or s0.truncated or s0.steps_left <= 0:\\n        return\\n    u = 0.01 * s0.world_scale\\n    g0 = np.array(s0.grasp_point)\\n    g1 = np.array(s1.grasp_point)\\n    high = g1[2] + 3.0 * u\\n    hover_z0 = s0.tip_pos[2]\\n    retreat_z1 = s1.tip_pos[2]\\n    mid_y = 0.5 * (s0.tip_pos[1] + s1.tip_pos[1])\\n    handoff1 = np.array([g1[0], mid_y - 0.5 * u, high])\\n    hover0 = g0 + (handoff1 - g1)\\n    hover0[2] = hover_z0\\n    hover1 = g1 + np.array([0.0, 0.0, 1.6 * u])\\n    yaw0 = s0.object_yaw + math.pi\\n    yaw1 = s1.object_yaw\\n    print('plan', hover0, hover1, handoff1)\\n    print(robo.move_to_both(hover0.tolist(), 1, hover1.tolist(), 1, target_angle0=yaw0, target_angle1=yaw1, step_clip=u, max_steps=min(9, s0.steps_left)))\\n    move(g1.tolist(), 1, 1, 0.5 * u, 5, yaw1)\\n    grip(True, 1, 3)\\n    move([g1[0], g1[1], high], -1, 1, 0.5 * u, 7)\\n    print('after lift', robo.state(1))\\n    move(handoff1.tolist(), -1, 1, 0.7 * u, 8)\\n    print('after carry', robo.state(0), robo.state(1))\\n    live = robo.state(0)\\n    grab0 = np.array(live.grasp_point)\\n    move([grab0[0], grab0[1], hover_z0], 1, 0, u, 3, live.object_yaw + math.pi)\\n    move(grab0.tolist(), 1, 0, 0.4 * u, 3)\\n    grip(True, 0, 3)\\n    grip(False, 1, 2)\\n    print('after handoff', robo.state(0), robo.state(1))\\n    p1 = robo.state(1).tip_pos\\n    move([p1[0], p1[1], retreat_z1], 1, 1, 0.8 * u, 2)\\n    delivery = robo.state(0)\\n    if delivery.terminated or delivery.truncated or delivery.steps_left <= 0:\\n        return\\n    p = delivery.place_point\\n    delivery_z = delivery.tip_pos[2]\\n    transport_budget = delivery.steps_left - 6\\n    if transport_budget > 0:\\n        result = move([p[0], p[1], delivery_z], -1, 0, 0.7 * u, transport_budget)\\n        print('before release', robo.state(0))\\n        if result is not None and result.reached:\\n            grip(False, 0, 6)\\n    print('native final', robo.state(0))\\n\\nrun()\\n\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_4bc3efc29f6f4425_02",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"stuck\",\"summary\":\"Controlled replacement submitted; no rollout outcome is claimed. Only the unchanged native evaluator determines success.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "max_episode_steps": 50,
+  "parent_program_sha256": "af1fe3ac402fc6eb179a84472da160b745a80eae44374abbf0010adfbf12dc3c",
+  "proposal_refs": [
+    {
+      "path": "runs/program-learning-diagnosis-pilot-v1-20261112/proposals/case2/submission.json",
+      "sha256": "ea1a98ae1fe72d29fc980013f0d11c200ab34291149f74ba29f9eff7de250783"
+    }
+  ],
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "BiPegTransfer",
+    "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+    "parent_policy_sha256": "c8d720fbf5eaf89a82b9c5c57d8b5d721ebf5caec000e22a0b94a1346b4e4095",
+    "cells": [
+      {
+        "title": "Complete replacement: completion-dependent delivery and release",
+        "code": "import numpy as np\nimport math\n\ndef move(xyz, jaw, arm, speed, cap, yaw=None):\n    s = robo.state(arm)\n    if s.terminated or s.truncated or s.steps_left <= 0:\n        return None\n    result = robo.move_to(list(xyz), jaw, arm=arm, target_yaw=yaw, step_clip=speed, max_steps=min(cap, s.steps_left))\n    print(result)\n    return result\n\ndef grip(close, arm, steps):\n    s = robo.state(arm)\n    if s.terminated or s.truncated or s.steps_left <= 0:\n        return\n    result = robo.set_gripper(close, arm=arm, steps=min(steps, s.steps_left))\n    print(result)\n\ndef run():\n    s0 = robo.state(0)\n    s1 = robo.state(1)\n    print(s0)\n    print(s1)\n    if s0.terminated or s0.truncated or s0.steps_left <= 0:\n        return\n    u = 0.01 * s0.world_scale\n    g0 = np.array(s0.grasp_point)\n    g1 = np.array(s1.grasp_point)\n    high = g1[2] + 3.0 * u\n    hover_z0 = s0.tip_pos[2]\n    retreat_z1 = s1.tip_pos[2]\n    mid_y = 0.5 * (s0.tip_pos[1] + s1.tip_pos[1])\n    handoff1 = np.array([g1[0], mid_y - 0.5 * u, high])\n    hover0 = g0 + (handoff1 - g1)\n    hover0[2] = hover_z0\n    hover1 = g1 + np.array([0.0, 0.0, 1.6 * u])\n    yaw0 = s0.object_yaw + math.pi\n    yaw1 = s1.object_yaw\n    print('plan', hover0, hover1, handoff1)\n    print(robo.move_to_both(hover0.tolist(), 1, hover1.tolist(), 1, target_angle0=yaw0, target_angle1=yaw1, step_clip=u, max_steps=min(9, s0.steps_left)))\n    move(g1.tolist(), 1, 1, 0.5 * u, 5, yaw1)\n    grip(True, 1, 3)\n    move([g1[0], g1[1], high], -1, 1, 0.5 * u, 7)\n    print('after lift', robo.state(1))\n    move(handoff1.tolist(), -1, 1, 0.7 * u, 8)\n    print('after carry', robo.state(0), robo.state(1))\n    live = robo.state(0)\n    grab0 = np.array(live.grasp_point)\n    move([grab0[0], grab0[1], hover_z0], 1, 0, u, 3, live.object_yaw + math.pi)\n    move(grab0.tolist(), 1, 0, 0.4 * u, 3)\n    grip(True, 0, 3)\n    grip(False, 1, 2)\n    print('after handoff', robo.state(0), robo.state(1))\n    p1 = robo.state(1).tip_pos\n    move([p1[0], p1[1], retreat_z1], 1, 1, 0.8 * u, 2)\n    delivery = robo.state(0)\n    if delivery.terminated or delivery.truncated or delivery.steps_left <= 0:\n        return\n    p = delivery.place_point\n    delivery_z = delivery.tip_pos[2]\n    transport_budget = delivery.steps_left - 6\n    if transport_budget > 0:\n        result = move([p[0], p[1], delivery_z], -1, 0, 0.7 * u, transport_budget)\n        print('before release', robo.state(0))\n        if result is not None and result.reached:\n            grip(False, 0, 6)\n    print('native final', robo.state(0))\n\nrun()\n"
+      }
+    ],
+    "finish": {
+      "status": "stuck",
+      "summary": "Controlled replacement submitted; no rollout outcome is claimed. Only the unchanged native evaluator determines success."
+    },
+    "candidate_sha256": "4bc3efc29f6f44258d9b89c9738302870d796fb6689cefe4ba2bf22931e9e0a1"
+  },
+  "sha256": "f9be24a68c3cdf220ee5191eac3bb7ffa1430a49c221d2928b4ec670c33cee1b"
+}
