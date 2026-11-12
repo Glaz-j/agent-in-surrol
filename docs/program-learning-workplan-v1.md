@@ -160,6 +160,25 @@ versions to use this representation. Atomic API abstraction is a foundation;
 learned split/merge hierarchy, conditional competence and continual evaluation
 remain required and are not replaced by this preflight.
 
+That preflight is now [fully audited](../results/skill-roles-preflight-v1-20261112/final-audit.json):
+90 valid native executions, no model calls, 6,312 steps and 511 queries.
+Original, role interfaces and observed role dispatch each achieve 28/30 with
+2,104 steps and exactly matching physical trajectories. Queries are respectively
+128, 128 and 255, accounting for all 127 observed invocations. Two further tests
+execute the same conditional replacement across different expression/keyword
+shapes, preserve the non-applicable case, and reject identity/duplicate bodies
+or broken return contracts. These are interface tests, not learned task results.
+
+A [bounded role-transfer protocol](../runs/skill-roles-transfer-v1-20261112/manifest.json)
+now fixes one Astra request for two conditional full-body versions. Six new
+selection cases compare original and both alternatives; the selected candidate
+then faces 32 new task/program/scene cases against original. The ceiling is 82
+physical executions and one model request; the complete request is frozen at
+44,028 bytes. This tests whether the previous zero-match bottleneck is removed
+in actual learned deployment before adding more continual-learning stages.
+It does not claim learned hierarchy or fitted competence routing. Those, the
+independent factorial and task-order studies remain part of the original goal.
+
 ### Completed program–monitor factorial
 
 The [final audit](../results/monitor-factorial-v1-20261112/final-audit.json)

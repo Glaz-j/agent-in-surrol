@@ -26,6 +26,8 @@
 
 ## Full-task normal benchmark: 100 scenes per source and method
 
+针对技能迁移的匹配障碍，新增公开 API 参数角色表示已完成[90 场原生一致性审计](results/skill-roles-preflight-v1-20261112/final-audit.json)：十任务、三份源程序的动作和最终状态全部保持一致。原程序／接口改写／带观测调度均为 28/30；接口改写不增加查询，带观测调度增加 127 次。新表示把不同表达式和参数写法下的 127 个调用位置归入七类接口；这只证明接口兼容，实际泛化将由[单次 Astra、最多 82 场的条件技能迁移试验](runs/skill-roles-transfer-v1-20261112/manifest.json)检验。
+
 方案三首轮学习现已完成并[通过审计](results/skill-learning-pilot-v1-20261112/final-audit.json)：**272 次有效执行、3 次 Astra 请求、69,527 token**。固定技能版本在选择集由 7/12 提升至 10/12，但新评测的原程序、固定版本和路由选择均为 30/32。逐次[覆盖分析](results/skill-learning-pilot-v1-20261112/final-analysis.json)发现：十份目标程序均未匹配到新技能体，固定版本只是增加 122 次查询，路由则选择退回原程序。因此本批没有技能迁移收益。下一步改进技能抽象，并按[已冻结的组合干预协议](runs/skill-interaction-diagnostic-v1-20261112/manifest.json)检查单技能收益是否遗漏组合效果；完整独立对照与持续学习仍在推进。
 
 新研究进展：三套程序学习方案见[完整工作计划与结果](docs/program-learning-workplan-v1.md)。原生完整 Python 执行器已通过 **40/40 一致性审计**。Astra 已实际生成竞争假设和六个可执行干预，新增 **33 场仿真、3 次模型调用、71,696 token**：三个原始失败均被步数／释放时机干预修复，坐标干预均未修复；24 场新场景对照中，主动与随机选择表现相同，尚未显示主动选择收益。两批均通过审计。修复算子进化、程序/监控共同进化和技能结构学习的完整比较尚未完成，暂未更新论文主张。
