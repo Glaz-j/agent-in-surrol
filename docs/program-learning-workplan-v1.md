@@ -135,6 +135,19 @@ Five additional tests cover these contracts. These learning components have not
 yet been used for a real Astra skill-learning campaign; sequential orders and
 the full A/B/stack/joint comparisons remain required.
 
+The first actual skill-learning [component protocol](../runs/skill-learning-pilot-v1-20261112/manifest.json)
+now fixes three Astra requests: two structure proposals, followed by two full
+skill-body alternatives for each accepted structure. Each structure has twelve
+development cases; up to two modified invocation sites and two versions are
+tested with complete paired executions. Twelve disjoint selection cases choose
+among fixed versions and learned routing. Three deployment arms each cover
+32 new cases: ten tasks x two clean seeds, plus six manipulation tasks x two
+strong-disturbance seeds. At most 300 executions are scheduled under a 312-slot
+ledger cap. Fixed and routed selection share this pilot's candidate data; this
+is explicitly a component experiment, not independently fitted factorial arms.
+Static request checks cover 65,985–72,871 bytes and 12–20 canonical templates
+for the extreme width fixtures. No learned-skill effect is reported yet.
+
 The new `repro/skill_learning` compiler creates actual parameterized Python
 functions from source programs. A structural expression chooses split/merge
 boundaries; alpha normalization and optional literal parameters expose identical
