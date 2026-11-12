@@ -206,7 +206,33 @@ The restorer checks archive/member hashes, rejects unexpected paths and links,
 and never overwrites differing evidence. Existing matching native files are
 only verified. Other raw evidence remains directly available in the run folder.
 
-### Monitor/program learning component pilot
+### Learned statement-boundary placement
+
+The running factorial retains its frozen original-cell interface. A separate
+`boundary_learning` experiment addresses a concrete expressivity gap identified
+by its real proposals: delivery and release can occur in one Python cell, so
+a cell-boundary monitor has no opportunity to inspect between them.
+
+Astra now proposes a program/monitor pair plus a structural boundary priority
+expression. The expression sees only declared syntax features (public moves,
+queries, gripper calls, adjacent literal release, compound statements, relative
+position and remaining code-cell capacity). It ranks top-level statement cuts
+across every supplied program. Original boundaries remain, compound statements
+stay atomic, and each candidate retains at most 15 cells including runtime,
+reserving the native validator's sixteenth slot for a possible online repair.
+The compiler verifies the entire ordered statement AST is unchanged by cuts.
+
+The separate pilot uses two requests of two candidates, six development cases
+(three programs, scene 1080, clean/strong attenuation) and twelve final cases
+(scenes 1081/1082). Each candidate is tested with original versus learned cuts
+and with checks disabled versus enabled. Exact physical parity of the two
+no-check arms is required for selection. Twelve original/max-cut parity trials
+precede generation. The ceiling is **168 physical attempts and two model calls**.
+This adds learned placement to contribution A; it does not substitute for
+multi-action allocation, full factorial comparison, camera tasks, learned
+disturbance synthesis or either of the other two research schemes.
+
+### Earlier monitor component pilot
 
 The first monitor pilot compiles generated policy/monitor/repair pairs into
 native PSM Python programs. It observes `move_to` endpoints using actual public
