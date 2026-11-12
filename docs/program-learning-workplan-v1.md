@@ -245,6 +245,40 @@ This adds learned placement to contribution A; it does not substitute for
 multi-action allocation, full factorial comparison, camera tasks, learned
 disturbance synthesis or either of the other two research schemes.
 
+The placement study has finished all **168 physical attempts**, with two valid
+Astra proposals totaling **55,830 tokens**, 6,420 simulation steps and 1,335
+public state queries. See the [complete audit](../results/boundary-learning-v1-20261112/final-audit.json).
+All four generated candidates complete 5/6 development cases. The second-round
+`safe_hover_completion_one_cut` wins among placement candidates by the frozen
+cost tie-break, but still costs more than its own no-check ablation. Its four
+control rewrites are exactly the shared seed's rewrites; they are not a new
+discovery of this experiment.
+
+| Independent placement evaluation | Native success | Simulation steps | State queries | Paid checks | Monitor alarms / repair invocations |
+|---|---:|---:|---:|---:|---:|
+| Original programs | 4/12 | 479 | 80 | 0 | 0 / 0 |
+| Shared control edits, original cells, no checks | 10/12 | 459 | 80 | 0 | 0 / 0 |
+| Same control edits, learned cells, no checks | 10/12 | 459 | 80 | 0 | 0 / 0 |
+| Same control edits, original cells, checks | 10/12 | 459 | 110 | 30 | 0 / 0 |
+| Same control edits, learned cells, checks | 10/12 | 459 | 114 | 34 | 0 / 0 |
+
+The two no-check layouts have identical physical trajectories. Neither checked
+arm raises a monitor alarm or invokes repair in final evaluation. Both retain
+the two no-check failures, so the observed deficit is missed detection under
+these generated conditions, not an executed repair that fails. The four extra
+checks caused by learned placement add observations without changing task
+completion. The six gains over original programs already occur without checks
+and belong to the shared control edits. These twelve cases provide no evidence
+of a benefit from learned placement. They are scene holdouts within three
+known task programs, not new-task transfer or a population error-rate estimate.
+
+This scoped negative result does not justify scaling this placement candidate.
+The frozen full factorial continues independently. The next diagnosis work must
+couple actual interventions to operator learning and test single-trace and
+retrieval alternatives; skill structure and version routing remain unimplemented.
+Historical initialization and source-generation costs are separate shared inputs,
+not included in the 55,830 newly consumed tokens.
+
 ### Earlier monitor component pilot
 
 The first monitor pilot compiles generated policy/monitor/repair pairs into
