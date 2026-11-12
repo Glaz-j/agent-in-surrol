@@ -142,3 +142,30 @@ rejection and model costs remain intact; passing compilation alone does not
 establish execution correctness, learning benefit or transfer. Before use in a
 new physical study, the compiler revision needs its own frozen implementation
 and native execution validation.
+
+The [native compiler validation protocol](../runs/skill-suite-preflight-v1-20261113/manifest.json)
+now freezes 90 executions: ten tasks × three original source programs × three
+arms (unmodified, generic compiler, revised specialized compiler). Both compiled
+arms execute the exact same stateful identity fixture. Its nested method and
+constant branches reproduce the old syntax defect in 24/30 source programs.
+Acceptance requires exact actions and final states against the original and
+matching queries, dispatch events and memory traces between the compiled arms.
+The first three programs form a stop-on-failure gate. This is compiler validation,
+with zero model requests, and does not count as another skill-learning benchmark.
+The [runner](../scripts/run_skill_suite_preflight.py) and
+[full reconstruction auditor](../scripts/report_skill_suite_preflight.py) retain
+all execution costs and invalid attempts.
+
+## Fixed-structure proposal contract
+
+The frozen generic tool description asks for “Two different group structures”,
+while fixed controls require both proposals to use exactly one supplied structure.
+That inconsistency is a proposal-interface defect; the observed fixed-structure
+rejections alone do not prove it is their sole cause. A separate
+[branch-specific contract](../repro/skill_group_contracts/proposal.py) removes the
+conflicting description and restricts all three structure fields with single-value
+enums in fixed/atomic controls. Open structure search retains all original
+structure dimensions. The local validation gate still rejects a wrong structure
+without rewriting it; identifier constraints also match the existing validator.
+Four focused tests pass. This revision has not changed any frozen prompt or been
+used for a new model request, so improved proposal yield remains untested.
