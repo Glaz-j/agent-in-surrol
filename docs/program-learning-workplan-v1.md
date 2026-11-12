@@ -102,6 +102,23 @@ coverage, equal per-arm spending, terminal completion or elapsed wall-clock
 latency. The final campaign synthesis must explicitly include the relevant
 completed, rejected and corrective studies and identify costs outside its scope.
 
+The [first real-data inventory](../results/program-learning-costs-v1-20261113/completed-subset-001.json)
+selects 15 completed studies explicitly. It contains 6,113 settled native
+attempts, including 971 task failures, and 99 settled model requests, including
+14 invalid proposals. Known model usage is 971,054 tokens with no unknown token
+records in this subset; native receipts record 289,497 environment steps and
+39,932 public-state queries. The [cross-check](../results/program-learning-costs-v1-20261113/completed-subset-001-crosscheck.json)
+compares each study's counts and available token totals with its existing final
+audit and verifies the exact committed ledger bytes.
+
+This is an integration check on a declared completed subset. The seven live
+studies, rejected bootstrap studies, other diagnostics and original source
+construction are not all included here, so these numbers are not the final
+three-study campaign total. The two early pilots use a different native-duration
+field; the inventory retains those fields and their missing-value counts
+separately instead of assuming identical timing semantics. No simulation or
+model request is launched by this read-only aggregation.
+
 ## Staged execution without shrinking the objective
 
 ### Stage 0: executable foundation and parity
