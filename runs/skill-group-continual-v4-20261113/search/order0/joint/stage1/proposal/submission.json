@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o0_joint_s1_contact_guard",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release or length >= 6",
+        "max_statements": 6,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "contact_guard_dry_close_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Keep the final approach, closure and lift together where native barriers permit. The unsuccessful development episode transported an empty tool; a successful move and a release were not evidence of acquisition. Refresh only a geometrically recognizable grasp descent, and use unequivocal dry-closure evidence for one bounded local repair. Closure without a constraint alone is never treated as failure.",
+          "failure_boundary": "A blocked jaw can still be a bad grasp; this version deliberately does not retry that ambiguous case. It cannot join cells or opaque statements, repair large approach errors, or guarantee that the remaining transport will fit after a retry. It does not retry an unreached or rotation-stalled descent.",
+          "applicability": "features['arm_count'] == 0.5 and group.get('has_grip', False) and (method == 'move_to' or (method == 'set_gripper' and args['close']))",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\nif method == 'move_to':\n    if args['gripper'] > 0 and not s.holding and s.grasp_point is not None:\n        g = s.grasp_point\n        xy = math.hypot(args['xyz'][0] - g[0], args['xyz'][1] - g[1])\n        if xy <= 0.5*u and abs(args['xyz'][2] - g[2]) <= 0.3*u:\n            memory['contact_point'] = list(g)\n            values['xyz'] = list(g)\n            values['tol'] = min(args.get('tol') or 0.02*u, 0.02*u)\n            if args.get('target_yaw') is not None and s.object_yaw is not None:\n                values['target_yaw'] = s.object_yaw\n            result = original(values)\n            memory['descent_ok'] = result.reached and result.angle_reached\n            return result\n    result = original(values)\n    if args['gripper'] < 0 and not result.terminated and not result.truncated and memory.get('closed', False):\n        live = robo.state(arm=arm)\n        memory['lift_holding'] = live.holding\n    return result\nresult = original(values)\nmemory['closed'] = True\nmemory['jaw_blocked'] = result.jaws_blocked\nif result.terminated or result.truncated:\n    return result\nif result.grasp_constraint or result.jaws_blocked or result.jaw_opening_final >= 0.05 or memory.get('repaired', False):\n    return result\nif not memory.get('descent_ok', False):\n    return result\nlive = robo.state(arm=arm)\nif live.holding or live.grasp_point is None or live.steps_left < 25:\n    return result\ng = live.grasp_point\nif np.linalg.norm(np.array(live.tip_pos) - np.array(g)) > 0.5*u:\n    return result\nmemory['repaired'] = True\nopened = robo.set_gripper(False, arm=arm, steps=1)\nif opened.terminated or opened.truncated:\n    return opened\napproach = robo.move_to(list(g), gripper=1.0, arm=arm, step_clip=0.3*u, tol=0.02*u, max_steps=3)\nif approach.terminated or approach.truncated:\n    return opened\nvalues['steps'] = 3\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "contact_guard_fixture_carry_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Separate transport from contact repair and release. For an already verified hold with a fixture-offset placement target, use the live tracked-object error rather than assuming the frozen pre-grasp offset remains exact. This cannot fix the observed empty-tool failure; it is a conditional transport complement, not an alternative success claim.",
+          "failure_boundary": "Restricted to single-arm, closed-gripper transport toward a nearby fixture placement target. Equal-goal transport, pure reaching, unheld objects and unrelated waypoints remain unchanged. Live correction can still be invalidated by slip during the move.",
+          "applicability": "features['arm_count'] == 0.5 and features['holding'] > 0.5 and method == 'move_to' and args['gripper'] < 0 and not group.get('has_grip', False)",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nif s.holding and s.place_point is not None:\n    p = s.place_point\n    fixture = math.hypot(p[0] - s.desired_goal[0], p[1] - s.desired_goal[1]) > 0.02*u\n    near_destination = math.hypot(args['xyz'][0] - p[0], args['xyz'][1] - p[1]) <= 0.75*u\n    lateral = math.hypot(args['xyz'][0] - s.tip_pos[0], args['xyz'][1] - s.tip_pos[1]) > 0.5*u\n    if fixture and near_destination and lateral:\n        target = list(args['xyz'])\n        target[0] = s.tip_pos[0] + s.desired_goal[0] - s.achieved_goal[0]\n        target[1] = s.tip_pos[1] + s.desired_goal[1] - s.achieved_goal[1]\n        values['xyz'] = target\n        values['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.7*u)\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "A contact-chain proposal with conservative, evidence-triggered dry-closure repair and a separate verified-hold transport version. Observe/release boundaries keep measurements and settling native and prevent a contact intervention from owning the delivery phase. The actual failed episode had no native success despite its prose summary; the exact cause of its missed grasp is unknown. These are unvalidated repair hypotheses, while unchanged pure reaching and equal-goal transport limit regressions."
+    },
+    {
+      "id": "o0_joint_s1_lift_checkpoint",
+      "parents": [],
+      "structure": {
+        "cut_expression": "length >= 1",
+        "max_statements": 1,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "local_live_descent_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Use action-local geometry instead of a cross-call closure history. Refresh the final grasp point and any already-declared yaw channel; a 0.4-unit final approach is within the documented grasp-descent range and can save steps for acquisition verification. Leave the demonstrated successful pure reach untouched.",
+          "failure_boundary": "Only recognizes targets already close to the live grasp point. It does not invent a rotation channel, correct a substantially displaced target or infer grasp success from descent convergence. Increasing the final descent cap from 0.3 to 0.4 units remains a development hypothesis for this prefix.",
+          "applicability": "features['arm_count'] == 0.5 and features['holding'] < 0.5 and method == 'move_to' and args['gripper'] > 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nif not s.holding and s.grasp_point is not None:\n    g = s.grasp_point\n    near_xy = math.hypot(args['xyz'][0] - g[0], args['xyz'][1] - g[1]) <= 0.5*u\n    if near_xy and abs(args['xyz'][2] - g[2]) <= 0.3*u:\n        values['xyz'] = list(g)\n        values['tol'] = min(args.get('tol') or 0.02*u, 0.02*u)\n        values['step_clip'] = 0.4*u\n        if args.get('target_yaw') is not None and s.object_yaw is not None:\n            angle = s.object_yaw\n            while angle - s.tip_euler[2] > math.pi/2:\n                angle = angle - math.pi\n            while angle - s.tip_euler[2] < -math.pi/2:\n                angle = angle + math.pi\n            values['target_yaw'] = angle\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "local_lift_checkpoint_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Instead of trusting jaw evidence or completing a full empty lift, split an observable vertical acquisition lift at 0.8 unit, above the documented attachment clearances. Query holding there. A successful acquisition continues to the original target; a reached checkpoint without holding allows one short live-point regrasp before the remaining lift. This addresses the empty-tool transport failure even when jaws_blocked was misleading.",
+          "failure_boundary": "Only applies to a long vertical lift starting close to an unheld grasp point on one arm. No repair follows a stalled checkpoint, insufficient remaining budget or large object displacement. The fixed conservative reserve does not know future source arguments and cannot guarantee delivery within the horizon. A second missed acquisition is not retried.",
+          "applicability": "features['arm_count'] == 0.5 and features['holding'] < 0.5 and method == 'move_to' and args['gripper'] < 0",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\nif s.holding or s.grasp_point is None:\n    result = original(values)\n    return result\ng = s.grasp_point\nvertical = math.hypot(args['xyz'][0] - s.tip_pos[0], args['xyz'][1] - s.tip_pos[1]) <= 0.25*u\nat_contact = np.linalg.norm(np.array(s.tip_pos) - np.array(g)) <= 0.6*u\nif not vertical or not at_contact or args['xyz'][2] - s.tip_pos[2] <= 1.2*u or args['max_steps'] < 6:\n    result = original(values)\n    return result\nvalues['xyz'] = [s.tip_pos[0], s.tip_pos[1], s.tip_pos[2] + 0.8*u]\nvalues['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.4*u)\nvalues['max_steps'] = min(args['max_steps'], 4)\nresult = original(values)\nif result.terminated or result.truncated:\n    return result\nlive = robo.state(arm=arm)\nif not live.holding and result.reached and live.grasp_point is not None and live.steps_left >= 26:\n    fresh = live.grasp_point\n    distance = np.linalg.norm(np.array(live.tip_pos) - np.array(fresh))\n    if distance <= 1.2*u:\n        opened = robo.set_gripper(False, arm=arm, steps=1)\n        if opened.terminated or opened.truncated:\n            return result\n        if result.rot_kind == 'yaw':\n            descent = robo.move_to(list(fresh), gripper=1.0, arm=arm, target_yaw=live.object_yaw, step_clip=0.4*u, tol=0.02*u, max_steps=4)\n        else:\n            descent = robo.move_to(list(fresh), gripper=1.0, arm=arm, step_clip=0.4*u, tol=0.02*u, max_steps=4)\n        if descent.terminated or descent.truncated:\n            return descent\n        closed = robo.set_gripper(True, arm=arm, steps=3)\n        if closed.terminated or closed.truncated:\n            return descent\nvalues = dict(args)\nvalues['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.4*u)\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "A behaviorally distinct singleton proposal: it isolates every action and validates physical acquisition during the lift rather than coupling descent and closure evidence. It can respond to an empty lift even after an apparently blocked closure, but pays additional calls and may fragment a previously successful lift. The separate live-descent version seeks a small budget saving without modifying pure reach, release, already-held transport or unsupported bimanual behavior. Neither version claims validation beyond the supplied native evidence."
+    }
+  ]
+}

@@ -432,3 +432,34 @@ of the compiler's causal effect on learning success. The exact-response static
 diagnostics isolate the validation change. Previous learned candidates, samples
 and calibration/evaluation outcomes do not initialize the new branches. Existing
 V2/V3 runs and factorial studies remain frozen, and their costs are retained.
+
+## V4: first reconstructed learning stage
+
+The [first V4 prefix audit](../results/skill-group-continual-v4-20261113/learning-prefix-audit-001.json)
+passes. It reconstructs order 0 / joint / stage 0, including the exact proposal
+contract, both valid candidate acquisitions, competence fitting, development
+selection, version registry and paid checkpoint. This completed prefix contains
+64 native executions (12 shared original cases and 24/28 candidate acquisition
+attempts) and one Astra request with 18,620 tokens. No update is accepted.
+
+| Stage-0 development policy | Successes | Frozen runtime resource cost | Frozen utility |
+|---|---:|---:|---:|
+| Original incumbent | 4/4 | 0.505 | 3.495 |
+| Candidate 0, learned routing | 4/4 | 0.585 | 3.415 |
+| Candidate 1, learned routing | 4/4 | 0.625 | 3.375 |
+
+Both candidates pass acquisition, but their learned routes cost more than the
+incumbent at the same completion count. The declared development ordering keeps
+the incumbent, so no calibration proposal is deployed at this stage. One fixed
+version of candidate 0 succeeds on only 3/4 cases; its failed execution and all
+alternative-version validation costs remain included. The structural reuse
+metrics and successful routing do not establish an improvement over the original.
+
+The broader execution snapshot verifies 102 native executions with zero invalid
+execution records and two model requests totaling 39,030 tokens. Its additional
+38 executions and 20,410-token stage-1 request are settled execution evidence;
+stage 1 has no reconstructed checkpoint in this audit. All 104 claims in the
+snapshot are settled, with no unknown token counts. Corresponding immutable raw
+evidence is published. The complete continual experiment and held-out checkpoint
+evaluations remain in progress; this prefix establishes no continual-learning
+or cross-task benefit.
