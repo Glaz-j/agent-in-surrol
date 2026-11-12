@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from repro.skill_group_contracts.proposal import proposal_contract, validate_required_structure
+from repro.skill_group_contracts.proposal import proposal_contract, validate_required_structure, validate_candidate_prefix
 from repro.skill_group_learning_v3.proposal import TOOL
 
 
@@ -40,6 +40,20 @@ class ProposalContractTests(unittest.TestCase):
         self.assertEqual(value, before)
         value['candidates'][1]['structure'] = copy.deepcopy(required)
         self.assertIs(validate_required_structure(value, required), value)
+
+    def test_request_namespaces_exclude_historical_stage_ids_without_renaming(self):
+        value = {'candidates': [{'id': 'o0_joint_s0_first'}, {'id': 'o0_joint_s0_second'}]}
+        before = copy.deepcopy(value)
+        with self.assertRaisesRegex(ValueError, 'outside this request namespace'):
+            validate_candidate_prefix(value, 'o0_joint_s1_')
+        self.assertEqual(value, before)
+        self.assertIs(validate_candidate_prefix(value, 'o0_joint_s0_'), value)
+        system, tool = proposal_contract(candidate_prefix='o0_joint_s1_')
+        pattern = tool['function']['parameters']['properties']['candidates']['items']['properties']['id']['pattern']
+        self.assertRegex('o0_joint_s1_first', pattern)
+        self.assertNotRegex('o0_joint_s0_first', pattern)
+        self.assertNotRegex('o0_joint_s1_'+'x'*40, pattern)
+        self.assertIn('never a runtime feature', system)
 
 
 if __name__ == '__main__': unittest.main()

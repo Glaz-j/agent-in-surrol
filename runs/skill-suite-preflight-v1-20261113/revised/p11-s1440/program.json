@@ -1,0 +1,65 @@
+{
+  "schema": "program-learning-program-v1",
+  "kind": "candidate",
+  "source": 0,
+  "task": "StaticTrack",
+  "bundle_path": "results/offline-source-20261107/fixed-cells-seed0.json",
+  "bundle_file_sha256": "be425e1acef5f2f77e4b00546e332364bfa686fb459fd74dfccbe1ccc2a50e65",
+  "source_policy_sha256": "8a810c6d730c08296bba9d228b5b26efee4eca3866bd21f6e174bc8503bcb6f7",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_d230d5626d628849_01",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"def hs_guard_0_track(method, args, memory, features, group):\\n    return True\\n\\ndef hs_version_0_track(method, args, memory, features, group, original):\\n    memory['calls'] = memory.get('calls', 0) + 1\\n    if features[1] >= 0:\\n        pass\\n    phase = ''\\n    if features[1] >= 0:\\n        pass\\n    print('SUITE_MEMORY', memory)\\n    return original(args)\\nimport json\\nhs_policy = {'kind': 'fixed', 'version': 'ecm_suite_identity'}\\nhs_version_scopes = {'ecm_suite_identity': 'ecm'}\\nhs_counter = [0]\\n\\ndef hs_choose(context, method, args):\\n    if context['version'] is not None:\\n        return context['version']\\n    index = hs_counter[0]\\n    hs_counter[0] += 1\\n    context['index'] = index\\n    group = context['group']\\n    selected = 'original'\\n    features = None\\n    observed_step = None\\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\\n    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))\\n    if observe:\\n        state = robo.state()\\n        scale = max(1e-06, state.world_scale)\\n        tip = state.eef_pos\\n        holding = 0.0\\n        arms = 0.0\\n        observed_step = state.step\\n        target = args.get('xyz', args.get('xyz0'))\\n        target_distance = 0.0\\n        target_height = 0.0\\n        if target is not None:\\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))\\n            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]\\n        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):\\n            selected = hs_policy['version']\\n        elif hs_policy['kind'] == 'learned':\\n            best = hs_policy['threshold']\\n            for version in sorted(hs_policy['models']):\\n                model = hs_policy['models'][version]\\n                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])\\n                if supported:\\n                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])\\n                    if value > best:\\n                        selected = version\\n                        best = value\\n    if hs_version_scopes.get(selected) != group['scope']:\\n        selected = 'original'\\n    context['features'] = features\\n    context['version'] = selected\\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\\n    return selected\\n\\ndef hs_native_track(values):\\n    return robo.track(steps=values['steps'], tol_px=values['tol_px'], target_ndc=values['target_ndc'])\\n\\ndef hs_call_track(context, arg0, arg1, arg2):\\n    args = {'steps': arg0, 'tol_px': arg1, 'target_ndc': arg2}\\n    selected = hs_choose(context, 'track', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    if selected == 'ecm_suite_identity' and hs_guard_0_track('track', args, context['memory'], features, group):\\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': True}, sort_keys=True))\\n        result = hs_version_0_track('track', args, context['memory'], features, group, hs_native_track)\\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track'}, sort_keys=True))\\n        return result\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': False}, sort_keys=True))\\n    return hs_native_track(args)\\n\\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['track'], 'roles': {'track': ['steps', 'tol_px', 'target_ndc']}, 'action_count': 1, 'statement_count': 3, 'has_grip': False, 'has_both': False, 'key': '872b8d3f818a9bf1945f13acc97d0a90ba7651975470440cb467aad3bd66919e'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nst = robo.state()\\nprint(st)\\nprint(hs_call_track(hs_context_0, arg0=min(st.steps_left, 50), arg1=0.6, arg2=None))\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_d230d5626d628849_02",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"The simulator reported success after 14 steps. The target cube's centroid finished 0.38 pixels from image centre, within the 1.28-pixel success threshold.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "max_episode_steps": 50,
+  "parent_program_sha256": "63e2555c1eea247a7f066bc25a75faf2ea308d9b9e14ac3c0863451a583f01a3",
+  "proposal_refs": [
+    {
+      "kind": "suite_compiler_preflight",
+      "parent": "63e2555c1eea247a7f066bc25a75faf2ea308d9b9e14ac3c0863451a583f01a3"
+    }
+  ],
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "StaticTrack",
+    "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+    "parent_policy_sha256": "8a810c6d730c08296bba9d228b5b26efee4eca3866bd21f6e174bc8503bcb6f7",
+    "cells": [
+      {
+        "title": "source-0",
+        "code": "def hs_guard_0_track(method, args, memory, features, group):\n    return True\n\ndef hs_version_0_track(method, args, memory, features, group, original):\n    memory['calls'] = memory.get('calls', 0) + 1\n    if features[1] >= 0:\n        pass\n    phase = ''\n    if features[1] >= 0:\n        pass\n    print('SUITE_MEMORY', memory)\n    return original(args)\nimport json\nhs_policy = {'kind': 'fixed', 'version': 'ecm_suite_identity'}\nhs_version_scopes = {'ecm_suite_identity': 'ecm'}\nhs_counter = [0]\n\ndef hs_choose(context, method, args):\n    if context['version'] is not None:\n        return context['version']\n    index = hs_counter[0]\n    hs_counter[0] += 1\n    context['index'] = index\n    group = context['group']\n    selected = 'original'\n    features = None\n    observed_step = None\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\n    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))\n    if observe:\n        state = robo.state()\n        scale = max(1e-06, state.world_scale)\n        tip = state.eef_pos\n        holding = 0.0\n        arms = 0.0\n        observed_step = state.step\n        target = args.get('xyz', args.get('xyz0'))\n        target_distance = 0.0\n        target_height = 0.0\n        if target is not None:\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))\n            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]\n        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):\n            selected = hs_policy['version']\n        elif hs_policy['kind'] == 'learned':\n            best = hs_policy['threshold']\n            for version in sorted(hs_policy['models']):\n                model = hs_policy['models'][version]\n                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])\n                if supported:\n                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])\n                    if value > best:\n                        selected = version\n                        best = value\n    if hs_version_scopes.get(selected) != group['scope']:\n        selected = 'original'\n    context['features'] = features\n    context['version'] = selected\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\n    return selected\n\ndef hs_native_track(values):\n    return robo.track(steps=values['steps'], tol_px=values['tol_px'], target_ndc=values['target_ndc'])\n\ndef hs_call_track(context, arg0, arg1, arg2):\n    args = {'steps': arg0, 'tol_px': arg1, 'target_ndc': arg2}\n    selected = hs_choose(context, 'track', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    if selected == 'ecm_suite_identity' and hs_guard_0_track('track', args, context['memory'], features, group):\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': True}, sort_keys=True))\n        result = hs_version_0_track('track', args, context['memory'], features, group, hs_native_track)\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track'}, sort_keys=True))\n        return result\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'track', 'applied': False}, sort_keys=True))\n    return hs_native_track(args)\n\nhs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['track'], 'roles': {'track': ['steps', 'tol_px', 'target_ndc']}, 'action_count': 1, 'statement_count': 3, 'has_grip': False, 'has_both': False, 'key': '872b8d3f818a9bf1945f13acc97d0a90ba7651975470440cb467aad3bd66919e'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nst = robo.state()\nprint(st)\nprint(hs_call_track(hs_context_0, arg0=min(st.steps_left, 50), arg1=0.6, arg2=None))"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "The simulator reported success after 14 steps. The target cube's centroid finished 0.38 pixels from image centre, within the 1.28-pixel success threshold."
+    },
+    "candidate_sha256": "d230d5626d62884906f0dfd5be1d29eb82e65af7af36c4ab87a3ae33a4ee9747"
+  },
+  "sha256": "a5070bc59649e23f9502831d08bdb1a2eb853815f9df888e2b0c2b4f3474b2d4"
+}

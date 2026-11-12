@@ -144,7 +144,7 @@ new physical study, the compiler revision needs its own frozen implementation
 and native execution validation.
 
 The [native compiler validation protocol](../runs/skill-suite-preflight-v1-20261113/manifest.json)
-now freezes 90 executions: ten tasks × three original source programs × three
+has completed all 90 executions and [passed full audit](../results/skill-suite-preflight-v1-20261113/final-audit.json): ten tasks × three original source programs × three
 arms (unmodified, generic compiler, revised specialized compiler). Both compiled
 arms execute the exact same stateful identity fixture. Its nested method and
 constant branches reproduce the old syntax defect in 24/30 source programs.
@@ -154,7 +154,11 @@ The first three programs form a stop-on-failure gate. This is compiler validatio
 with zero model requests, and does not count as another skill-learning benchmark.
 The [runner](../scripts/run_skill_suite_preflight.py) and
 [full reconstruction auditor](../scripts/report_skill_suite_preflight.py) retain
-all execution costs and invalid attempts.
+all execution costs and invalid attempts. All three arms complete 30/30 cases
+with 2,087 native steps each. Generic and revised compilation each execute and
+return 127 skill-body calls, with matching memory traces. Both use 210 state
+queries versus the original's 128. Full cost is 90 valid executions, 6,261 native
+steps, 548 queries and zero model calls; see the [result table](../results/skill-suite-preflight-v1-20261113/report.md).
 
 ## Fixed-structure proposal contract
 
@@ -167,5 +171,22 @@ conflicting description and restricts all three structure fields with single-val
 enums in fixed/atomic controls. Open structure search retains all original
 structure dimensions. The local validation gate still rejects a wrong structure
 without rewriting it; identifier constraints also match the existing validator.
-Four focused tests pass. This revision has not changed any frozen prompt or been
-used for a new model request, so improved proposal yield remains untested.
+Five contract tests pass, including request-specific candidate ID prefixes that
+exclude earlier-round IDs without rewriting any submitted candidate. Existing
+version identities and ancestry rules remain enforced.
+
+The separate [corrective learning implementation](../repro/skill_group_revision/continual.py)
+now connects these contracts to actual proposal construction and uses the
+suite-preserving compiler for validation and acquisition. The
+[factorial search implementation](../repro/skill_group_revision/search.py) uses
+the same corrections while keeping A feedback separate from learned routing and
+joint feedback. Twenty-one contract, request-construction, search and continual
+tests pass in the native WSL environment. The requests carry their exact
+branch-specific schema, and wrong-namespace responses are rejected before
+compilation. A separate [corrective V3 runner](../scripts/run_skill_group_continual_v3.py)
+now imports this revision and refuses preparation without the complete compiler
+audit and matching source/result hashes. Its three prerequisite tests pass; the
+real audited evidence also passes that gate. This runner is not yet prepared or
+launched: its matching reconstruction auditors remain to be completed. None of
+the frozen studies or prompts has changed, and improved proposal yield remains
+untested.
