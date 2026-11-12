@@ -1,0 +1,76 @@
+{
+  "pairs": [
+    {
+      "id": "budgeted_endpoint_completion",
+      "rationale": "All three traces show a successful lift and a still-held object, followed by a transport that exhausts its local cap before reaching its endpoint. The single-arm programs also spend avoidable steps on empty-handed approach. Two local rules raise the explicit 0.8-unit empty approach to 1.0 unit and the explicit 0.3-unit descent to 0.4 unit, retaining alignment, grasp coordinates and all other arguments. The monitor requires a fresh holding signal, exhausted local cap, measurable progress and an estimated affordable continuation. Repair repeats the original endpoint without changing its geometry or rotation channel. It reserves seven native steps for downstream release and cache synchronization and uses at most six steps per invocation. This tests conditional completion rather than unconditional enlargement of transport caps. No cached-state displacement is used because cached observations may be old or describe the other arm.",
+      "policy_rules": [
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+          "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+          "selection": "all",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_UNIT": "pure_expression"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+          "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+          "selection": "all",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_UNIT": "pure_expression"
+          }
+        }
+      ],
+      "monitor_expression": "bool(not (state.terminated or state.truncated or result.terminated or result.truncated) and state.arm == arm and gripper < 0 and state.holding and not result.reached and result.steps_used >= cap and min(budget, state.steps_left) >= 8 and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > (tol if tol is not None else 0.0002*state.world_scale) and (np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target))) > 0.0005*state.world_scale*max(1,result.steps_used) and math.ceil(np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target))*max(1,result.steps_used)/(np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)))) <= min(6,int(min(budget,state.steps_left))-7))",
+      "repair_body": "remaining = int(min(budget, state.steps_left))\nsteps = min(6, remaining - 7)\nif steps < 1 or state.terminated or state.truncated or result.terminated or result.truncated or not state.holding or gripper >= 0:\n    return result\nresult = robo.move_to(list(target), gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\nreturn result",
+      "failure_boundary": "This is an endpoint-completion repair, not a grasp, slip or handoff recovery. It deliberately declines interventions when holding is false, progress is negligible, or the estimated continuation cannot fit with seven steps reserved. Average past progress can overestimate future progress under changing attenuation or an impending workspace boundary. The seven-step reserve covers the observed final release but does not guarantee sufficient budget after an earlier lift or intermediate carry. Faster empty descents may reduce grasp robustness under perturbation; the bimanual source's different positional-call descent is unchanged. Repeating the original endpoint cannot correct a stale placement offset or an incorrect source waypoint."
+    },
+    {
+      "id": "proactive_caps_live_delivery_correction",
+      "rationale": "This alternative moves ordinary cap-shortfall handling into the control program: the last lexical closed-gripper move in each calling convention receives three extra local steps. These sites are the final transports in the supplied sources, without identifying any task. The two empty-approach rules create headroom in the single-arm programs. Its monitor instead checks held-object delivery geometry at a waypoint near the public placement target, including cases where the tip reports reached but the tracked object has slipped. Repair uses the live tip-to-achieved-goal offset to correct placement, rather than repeating the source endpoint. When public place_point differs laterally from desired_goal, correction is lateral only at the source transport height, leaving release and settling to the unchanged program. Otherwise it corrects the full tracked-goal displacement. A five-step repair ceiling and seven-step reserve limit cost; the admission distance uses half the requested repair speed as an attenuation allowance. These are proposed alternatives, not claims of native completion.",
+      "policy_rules": [
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+          "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+          "selection": "all",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_UNIT": "pure_expression"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+          "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+          "selection": "all",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_UNIT": "pure_expression"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+          "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+          "selection": "last",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_CAP": "number"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+          "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+          "selection": "last",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_CAP": "number"
+          }
+        }
+      ],
+      "monitor_expression": "bool(not (state.terminated or state.truncated or result.terminated or result.truncated) and state.arm == arm and gripper < 0 and state.holding and min(budget,state.steps_left) >= 8 and (result.reached or (np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target))) > 0.0005*state.world_scale*max(1,result.steps_used)) and ((state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(state.place_point)[:2]) <= 0.005*state.world_scale and target[2] > state.place_point[2]+0.005*state.world_scale and max(0.001*state.world_scale,2*(tol if tol is not None else 0.0002*state.world_scale)) < np.linalg.norm(np.asarray(state.desired_goal)[:2]-np.asarray(state.achieved_goal)[:2]) <= min(5,int(min(budget,state.steps_left))-7)*0.002*state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) <= 0.0002*state.world_scale) and np.linalg.norm(np.asarray(target)-np.asarray(state.desired_goal)) <= 0.005*state.world_scale and max(0.001*state.world_scale,2*(tol if tol is not None else 0.0002*state.world_scale)) < np.linalg.norm(np.asarray(state.desired_goal)-np.asarray(state.achieved_goal)) <= min(5,int(min(budget,state.steps_left))-7)*0.002*state.world_scale)))",
+      "repair_body": "remaining = int(min(budget, state.steps_left))\nsteps = min(5, remaining - 7)\nif steps < 1 or state.terminated or state.truncated or result.terminated or result.truncated or not state.holding or gripper >= 0:\n    return result\nfixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) > 0.0002 * state.world_scale\ncorrection = np.asarray(state.desired_goal, dtype=float) - np.asarray(state.achieved_goal, dtype=float)\nendpoint = np.asarray(state.tip_pos, dtype=float) + correction\nif fixture:\n    endpoint[2] = target[2]\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=0.004*state.world_scale, max_steps=steps)\nreturn result",
+      "failure_boundary": "The lexical last-call rules identify final transports only in the supplied source structure; lexical order is not runtime phase detection. Their unconditional three-step cap extension may consume scarce budget under severe attenuation. Live correction requires a held object and a target geometrically near the public delivery point, so it does not address missed grasps, lost handoffs, rotation stalls or remote intermediate waypoints. Lateral place_point discrepancy is a public geometric indication of fixture placement, not a universal semantic guarantee. Tracked-goal error is used to choose a correction, never as a replacement success predicate. Small corrections may be unnecessary under the native tolerance, and altered object offsets during motion or settling can invalidate the rigid-offset estimate. Attenuation beyond the admission allowance, workspace limits, or a substantial vertical error at a fixture can still leave delivery incomplete."
+    }
+  ]
+}

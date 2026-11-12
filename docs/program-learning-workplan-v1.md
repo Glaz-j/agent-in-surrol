@@ -148,8 +148,31 @@ Held-out evaluation compares original, changed policy without checks, always,
 fixed failure-threshold, periodic and allocated checks. Every failed proposal,
 compilation, rollout and model cost is retained. The frozen ceiling is **two
 model calls and 276 physical episodes**, including parity, search, calibration
-and evaluation. The pilot's result is pending; it is component evidence, not
-completion of the full monitor study.
+and evaluation. It is component evidence, not completion of the full monitor
+study.
+
+The [first-round checkpoint audit](../results/monitor-learning-pilot-v1-20261112/round0-audit.json)
+now verifies **96 physical episodes**, comprising 12 exact instrumentation-parity
+episodes and 42 episodes for each of two generated candidates. All 96 executions
+are valid. This snapshot charges **one Astra call, 23,899 tokens, 3,887 simulation
+steps and 743 public state queries**. Later search/calibration/evaluation is
+outside this checkpoint and still running at publication.
+
+| Development candidate | No checks | Always check | Learned allocation |
+|---|---:|---:|---:|
+| Original source programs | 4/6 | — | — |
+| Budgeted endpoint completion | 4/6 | 5/6 | 4/6 |
+| Proactive caps and live delivery correction | 6/6 | 6/6 | 6/6 |
+
+Always checking issues 28 checks per candidate across six episodes. Learned
+allocation issues zero. The first candidate's successful extra repair happens
+at checkpoint 6 (zero-based), beyond the frozen probe indices 0–3. Its 22 usable
+single-check training labels are all negative; the allocator consequently misses
+that benefit. The second candidate succeeds through policy edits alone and its
+monitor performs no repairs. Its 22 fitted labels are also all negative. Each
+fit contains only three scene clusters, not 22 independent failure examples.
+These results motivate coverage-aware intervention acquisition and better
+abstention under missing evidence; they do not establish a joint-method gain.
 
 The 40-attempt native Python parity preflight is complete: all initial states,
 actions, duration-stripped public traces, final states and outcomes match the
