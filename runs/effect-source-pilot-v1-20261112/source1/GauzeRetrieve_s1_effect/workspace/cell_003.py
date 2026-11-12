@@ -1,0 +1,1 @@
+print('Close', robo.set_gripper(True, steps=4))
