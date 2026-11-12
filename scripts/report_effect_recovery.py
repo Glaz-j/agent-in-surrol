@@ -50,6 +50,7 @@ def main():
             assert [a['step'] for a in actions]==list(range(r['env_steps']))
             assert all(a['requested']==a['applied'] for a in actions),'unrequested perturbation'
             assert len(trace)==r['primitive_count']
+            assert any(e['name']=='view_env_state' for e in trace),'public state ledger missing'
             final=read(folder/'final_state.json')[0]
             assert final['step']==r['env_steps'] and final['success']==r['success']
             effect=r.get('effect_accounting',{})
@@ -62,7 +63,7 @@ def main():
             assert len(repairs)==effect.get('regrasp_attempts',0)
             assert sum(e['steps'] for e in repairs)==effect.get('regrasp_steps',0)
             rows.append({**case,'success':r['success'],'env_steps':r['env_steps'],
-              'path_m':r['path_m_total'],'public_state_queries':sum(e['name']=='state' for e in trace),
+              'path_m':r['path_m_total'],'public_state_queries':sum(e['name']=='view_env_state' for e in trace),
               'model_calls':0,'total_tokens':0,'local_retries':accounting['local_retries'],
               'effect':effect,'missed_effects':sum(e['kind']=='effect_probe' and e['missed'] for e in ev),
               'result_path':(folder/'result.json').resolve().relative_to(ROOT).as_posix(),
@@ -99,7 +100,7 @@ def main():
           'regressions':[k for k in common if not c[k]['success'] and ref[k]['success']],
           'shared_success_n':len(successful),'shared_steps_candidate':sum(c[k]['env_steps'] for k in successful),
           'shared_steps_reference':sum(ref[k]['env_steps'] for k in successful)})
-    result={'schema':'effect-recovery-pilot-audit-v1','manifest_sha256':sha(manifest_path),
+    result={'schema':'effect-recovery-pilot-audit-v2','reporter_sha256':sha(Path(__file__)),'manifest_sha256':sha(manifest_path),
       'declared':len(m['cases']),'audited':len(rows),'errors':errors,
       'complete_valid':not errors and len(rows)==len(m['cases']),
       'groups':groups,'pairs':pairs,'episodes':rows,

@@ -18,6 +18,8 @@
 
 2026-11-12 统一覆盖补测已完成：每批源程序、每种离线方法均为 **10 个任务 × 10 个初始场景＝100 场**。新增 700 场全部通过最终审计，无新增模型请求。见[完整正常评测](results/normal-extension-v1-20261112/report.md)及[协议与过程](docs/normal-extension-progress-v1.md)。这是原结果发布后的覆盖扩展，原冻结结果保留。
 
+2026-11-12 新一轮恢复研究：已完成 54 场开发试验和单列的 18 场已知失败诊断。效果检查与有界重抓在一个 GauzeRetrieve 失败场景中完成了实际修复；完整对照、额外开销和下一版算法见[恢复研究进展](docs/effect-recovery-progress-v1.md)。这些小样本不替代下方完整 benchmark，也尚未并入第五版论文。
+
 ## Full-task normal benchmark: 100 scenes per source and method
 
 | 程序来源 | 原程序 | 提速 | 恢复 | 提速＋恢复 | 提速＋简单标志 |
