@@ -34,8 +34,20 @@ Novelty remains a research hypothesis. Core source methods and closest overlap:
   and retained-continuation validation; these alone are not our novelty claim.
 - [PyRUA-REAL](https://arxiv.org/abs/2611.06768), submitted November 4, 2026:
   physical exploration, persistent memory, executable skill reuse and deployment
-  without an online agent. Its abstract establishes close overlap with generic
-  code self-improvement; detailed methodological comparison remains required.
+  without an online agent. Method sections 3.1-3.4 were checked against our proposed
+  mechanisms. Its researcher sets experiments and stopping criteria; its engineer
+  tests implementations. Facts, memory and executable implementations persist,
+  including applicability and limitations. Therefore experiment planning,
+  feedback-driven revision, reusable skills and agent-free deployment are shared
+  foundations, not sufficient novelty claims. Our narrower hypotheses concern
+  cost-aware competing-intervention selection and executable repair operators;
+  counterexample-driven joint program/monitor/placement search with learned runtime
+  action values; and evidence-driven skill-boundary changes with conditional
+  coexistence of incompatible versions. These are proposed distinctions to test,
+  not a claim that the paper proves their absence from all prior work. Text/code
+  retrieval controls here remain limited adaptations, not reproductions of its
+  researcher-engineer workflow. Cross-task and development-cost comparisons must
+  match observations, budgets and evaluation splits before claiming superiority.
 
 ## Shared implementation
 
@@ -138,6 +150,29 @@ once physically, and search branches never consume each other's observations.
 This supplies a required mechanism for subsequent counterexample-driven pair
 and checkpoint evolution; it does not complete joint learning, risk calibration,
 held-out-task transfer or the full A/B/stack/joint comparison.
+
+The [completed audit](../results/counterexample-acquisition-v1-20261112/final-audit.json)
+verifies 108 valid native executions, zero new model calls, 4,606 simulation steps
+and 852 state queries. In eighteen newly acquired pairs per arm, adaptive search
+finds six missed failures (1,530 steps, 280 queries), versus five for random
+search (1,566 steps, 284 queries). Adaptive discoveries concentrate on the dual-arm
+program; random search also finds PegTransfer failures. Fresh-seed confirmation
+retains one of two shortlisted development counterexamples for adaptive search,
+and two of four for random search. Both arms additionally expose two failures
+among previously successful shortlist cases; those are new failures, not
+reproduced development counterexamples. The [v2 analysis](../results/counterexample-acquisition-v1-20261112/final-analysis-v2.md)
+keeps these transitions separate. There is no consistent acquisition advantage.
+
+Public traces reveal an actionable timing limitation: an unsuccessful approach
+can be followed by a successful lift within the same source cell, leaving only
+the later Move result at its existing checkpoint. The new `adaptive_monitor`
+proposal interface jointly represents action/monitor/repair code and structural
+checkpoint placement. Four tests cover distinct layouts, rejection of duplicate
+executable candidates, forbidden layout inputs and exclusion of host/confirmation
+metadata from model feedback. Six candidate/source combinations pass native
+validation, with actual cuts added to all three source programs. This interface
+has not yet been used for a new model-driven joint-search experiment; compiler
+acceptance establishes neither learned improvement nor better resource allocation.
 
 ### Whole-program repair and retrieval controls
 
