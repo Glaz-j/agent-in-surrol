@@ -202,3 +202,46 @@ tests and four paired-analysis tests pass; the final analysis explicitly support
 V1/V2/V3 and rejects unknown study schemas. Prior frozen sources and prompts are
 unchanged. Improved proposal yield and continual learning benefit remain untested
 until V3 executions and their audits complete.
+
+## Corrective V3: first completed learning stage
+
+The [first V3 prefix audit](../results/skill-group-continual-v3-20261113/learning-prefix-audit-001.json)
+reconstructs order 0 / joint / stage 0, including the exact request-specific
+proposal contract, candidate execution, competence fitting and incumbent
+selection. It verifies 68 native attempts (12 shared initial development cases
+and 28 acquisition/validation executions per candidate), one Astra request and
+17,836 tokens. There are zero infrastructure-invalid executions. One subsequent
+model request was pending at the snapshot boundary; its outcome is outside this
+audit. This is a learning-prefix result, not a completed continual benchmark.
+
+| First-stage plan | Development completion | Runtime resource cost | Utility |
+|---|---:|---:|---:|
+| Original incumbent | 4/4 | 0.505 | 3.495 |
+| Learned contact-chain candidate | 4/4 | 0.585 | 3.415 |
+| Learned local-route candidate | 4/4 | 0.625 | 3.375 |
+
+These are paired development cases from two source programs, not independent
+transfer results. The resource cost is the protocol's normalized runtime score,
+not dollars or full development cost. Neither learned plan improves completion
+or utility, so the frozen acceptance rule retains the original program and does
+not trigger calibration. The two candidates' probes record 12 and 2 actual
+skill-body calls, respectively; zero paired control-episode improvements were
+observed. The first valid proposal establishes that the revised interface can
+feed real acquisition, not that proposal yield or learning performance improved.
+
+The local-route candidate also contains a failed fixed version,
+`local_empty_transit`: all four fixed-version executions fail with zero physical
+steps. Its applicability expression indexes the feature vector as a dictionary
+(`features['holding']`), producing `TypeError: list indices must be integers or
+slices, not str`. The recorded native tool messages preserve that error, including
+downstream undefined-variable errors in the longer program. These are generated
+program failures and remain in the denominator and cost ledger; a valid execution
+record does not mean the generated code succeeded. Although the replayed program
+contains a historical success message, the independent environment evaluator
+correctly records failure. The learned router avoids those four regressions in
+its development evaluation but still costs more than the original incumbent.
+
+The original V2 run, V3/V4 factorial studies and expanded monitor study remain
+unchanged. This prefix provides no evidence of reduced forgetting, cross-task
+transfer or superiority of joint learning; those require the pending complete
+comparisons and task-order evaluations.
