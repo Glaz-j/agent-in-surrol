@@ -1,0 +1,38 @@
+{
+  "candidate": {
+    "id": "bootstrap_budgeted_phases",
+    "parents": [],
+    "structure": {
+      "cut_expression": "0",
+      "max_statements": 4,
+      "interface_mode": "sequence"
+    },
+    "versions": [
+      {
+        "id": "fixture_delivery_budget_v1",
+        "parents": [],
+        "scope": "psm",
+        "rationale": "Two supplied failures retain holding=True but exhaust a five-step delivery with 0.042–0.050 world units still to travel, then release short of the fixture. Allocate enough iterations to the existing delivery, reserving six steps for settling. No success claim is inferred from the finish summaries.",
+        "failure_boundary": "Does not repair an absent grasp, unreachable target, substantial object slip, or a delivery without enough remaining steps. Only modifies held, elevated moves already aimed near the public fixture place point; ordinary reaching, handoff travel and non-fixture delivery remain unchanged.",
+        "applicability": "'move_to' in group['methods'] and (method == 'state' or (method == 'move_to' and args.get('gripper', 1) < 0))",
+        "body": "values = dict(args)\nif method == 'move_to':\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+      },
+      {
+        "id": "grasp_phase_budget_v1",
+        "parents": [],
+        "scope": "psm",
+        "rationale": "The public API requires arrival before closure and a closed vertical lift before holding can be judged. The supplied short descent/closure/lift sequences expose those dependencies in a four-statement group. Budget the final approach from measured distance, and use only an actually executed closure to enable a same-group lift adjustment. This is a conditional prevention hypothesis for the evidence with holding=False, not a diagnosis of its unseen earlier failure.",
+        "failure_boundary": "Cannot correct wrong orientation, missed contact, stale grasp geometry, or a lost object during handoff. Memory never crosses cells or group boundaries. Keeps twelve remaining steps as a conservative downstream reserve; insufficient-budget cases and nonlocal targets are left alone.",
+        "applicability": "'move_to' in group['methods'] and group['has_grip'] and method in ('state', 'move_to', 'set_gripper')",
+        "body": "values = dict(args)\nphase = ''\nif method == 'move_to':\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    if args['gripper'] >= 0 and not s.holding and s.grasp_point is not None:\n        if np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u:\n            memory['anchor'] = list(args['xyz'])\n            memory['arm'] = arm\n            memory['closed'] = False\n            phase = 'approach'\n    elif args['gripper'] < 0 and memory.get('closed', False) and memory.get('arm') == arm:\n        anchor = memory['anchor']\n        if np.linalg.norm(target[:2] - np.array(anchor[:2])) <= 0.2 * u and target[2] > anchor[2] + u:\n            phase = 'lift'\n            memory['closed'] = False\n    if phase and s.steps_left > 12:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 1\n        if needed > args.get('max_steps', 40):\n            values['max_steps'] = max(args.get('max_steps', 40), min(needed, s.steps_left - 12))\nresult = original(values)\nif phase == 'approach':\n    memory['arrived'] = result.reached\nif method == 'set_gripper' and memory.get('arm') == args.get('arm', 0):\n    memory['closed'] = bool(args['close'] and memory.get('arrived', False))\nreturn result"
+      }
+    ],
+    "rationale": "Uses the required four-statement sequence structure unchanged. One version isolates the directly observed delivery-budget failure; the other exploits approach→closure→lift memory without treating pre-lift holding=False as failure. Geometry and measured holding determine interventions, not task identity. All versions are new bootstrap hypotheses requiring native validation."
+  },
+  "ref": {
+    "kind": "revalidated_first_previously_unexecuted_candidate",
+    "path": "runs/skill-group-factorial-v2-20261113/search/bootstrap/round0/proposal/response.body",
+    "sha256": "70f8654eac9100ae501d38ff8780577e65908ca9fdf7ac71ee778c078925ba16",
+    "candidate_index": 0
+  }
+}
