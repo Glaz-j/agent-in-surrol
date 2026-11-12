@@ -126,6 +126,42 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Expanded adaptive monitor factorial
+
+The [new frozen protocol](../runs/adaptive-monitor-factorial-v1-20261112/manifest.json)
+integrates physical counterexample acquisition, learned checkpoint placement and
+multi-action resource allocation in one experiment. It keeps independent A,
+B-only, stack and joint comparisons, plus random counterexample search, fixed
+checks, threshold checks, periodic checks and direct replanning. Two Astra
+proposal rounds per search branch each produce two joint program/monitor/layout
+candidates. A model views omit B's fitted models and learned-policy outcomes;
+stack fitting occurs only after A selection. Joint first fits a warm allocator,
+then acquires counterexamples under that same allocator, refits from new paired
+probes and feeds its deployment results into subsequent proposals. Additional
+warm learned-policy executions are paid so the search surrogate does not mix
+outcomes from different runtime policies.
+
+The development bank contains nine cases; independent calibration uses eighteen
+cases across two seeds. Each final arm has **100 clean evaluations (ten tasks x
+ten scenes), 60 strong-attenuation evaluations and 60 evaluations with a new
+attenuation onset/duration/gain**, totalling 220. All source programs in evaluation
+differ from the three training sources. Four camera tasks use explicitly declared
+original-code fallback; monitor learning and novel perturbations apply to the six
+PSM tasks. This is broader source/scenario transfer, not an ECM monitor algorithm.
+
+The hard ceilings are 4,500 physical attempts and 1,100 model requests; the
+enumerated schedule allows at most 4,234 and 1,044, respectively, with actual
+consumption depending on reached checkpoints and selected runtime actions.
+No automatic retries spend spare capacity. Acquisition cost includes steps,
+queries, tokens and model request time in the same units as the selection
+utility. Calibration requires no observed success regression and no increased
+silent-failure count against fixed checks; unknown evidence cannot establish
+eligibility. Eleven tests cover model-cost-sensitive acquisition, observation
+boundaries, A/B view isolation, candidate/layout validation and risk selection.
+The run begins with eighteen paid maximal-layout parity executions before any
+new model-driven search. Completion still requires native result auditing and
+the remaining diagnosis and continual-skill studies.
+
 ### Adaptive physical counterexample acquisition
 
 A new acquisition implementation searches 53 bounded physical scenarios per
@@ -171,8 +207,8 @@ checkpoint placement. Four tests cover distinct layouts, rejection of duplicate
 executable candidates, forbidden layout inputs and exclusion of host/confirmation
 metadata from model feedback. Six candidate/source combinations pass native
 validation, with actual cuts added to all three source programs. This interface
-has not yet been used for a new model-driven joint-search experiment; compiler
-acceptance establishes neither learned improvement nor better resource allocation.
+is now bound to the expanded factorial protocol above; compiler acceptance
+establishes neither learned improvement nor better resource allocation.
 
 ### Whole-program repair and retrieval controls
 
