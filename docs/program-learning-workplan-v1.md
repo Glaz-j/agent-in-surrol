@@ -71,6 +71,17 @@ Novelty remains a research hypothesis. Core source methods and closest overlap:
    Shared data are charged once physically and disclosed as shared input to
    each method; method-specific search cannot borrow another arm's outcomes.
 
+### Audit replay without new experiments
+
+A [local-filesystem mirror validation](../results/program-learning-audit-mirror-v1-20261113/README.md)
+reproduces the published first V4 continual prefix audit exactly from 3,698
+hash-verified inputs. The unchanged auditor completed in 134.514 seconds after
+a 65.181-second copy phase; discovery time and uncontrolled caches prevent a
+controlled speedup claim. The earlier missing-requirements rejection is retained.
+This provides a checked route for relocating read-only audit inputs, with zero
+new model or native execution attempts. It does not replace any running study,
+change its frozen source, or count as completion of a final audit.
+
 ### Cross-study ledger aggregation
 
 The [budget inventory tool](../scripts/summarize_program_learning_budgets.py)

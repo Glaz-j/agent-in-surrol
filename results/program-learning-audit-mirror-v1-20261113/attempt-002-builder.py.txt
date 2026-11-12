@@ -1,0 +1,88 @@
+"""Reproduce a published prefix audit in a new byte-identical local checkout."""
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+target = Path.home()/'audit-mirror-prefix001-20261113-v2'
+target.mkdir(exist_ok=False)
+index = ROOT/'_internal/continual-v4-prefix-001.hashes.json'
+pins = json.loads(index.read_text(encoding='utf-8'))
+study = 'runs/skill-group-continual-v4-20261113'
+manifest = json.loads((ROOT/study/'manifest.json').read_text(encoding='utf-8'))
+
+def add(relative, expected=None):
+    path = Path(relative)
+    assert not path.is_absolute() and '..' not in path.parts, relative
+    assert (ROOT/path).is_file(), relative
+    if expected is None:
+        expected = hashlib.sha256((ROOT/path).read_bytes()).hexdigest()
+    assert relative not in pins or pins[relative] == expected, relative
+    pins[relative] = expected
+
+def nested(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(item, str) and len(item) == 64 and (ROOT/key).is_file():
+                add(key, item)
+            else:
+                nested(item)
+    elif isinstance(value, list):
+        for item in value:
+            nested(item)
+
+nested(manifest['implementation'])
+for relative, expected in manifest['external_inputs'].items():
+    add(relative, expected)
+for relative in ('results/offline-source-20261107/fixed-cells-seed0.json',
+                 'results/efficiency-recovery-20261112/sources/native-seed1.json',
+                 'results/efficiency-recovery-20261112/sources/native-seed2.json'):
+    add(relative)
+tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', 'repro/', 'scripts/'], cwd=ROOT)
+for raw in tracked.split(b'\0'):
+    if raw:
+        relative = raw.decode('utf-8')
+        if Path(relative).suffix in ('.py', '.md'):
+            add(relative)
+started = time.perf_counter()
+size = 0
+for relative, expected in sorted(pins.items()):
+    raw = (ROOT/relative).read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == expected, relative
+    path = target/relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('xb') as handle:
+        handle.write(raw)
+    size += len(raw)
+copied = time.perf_counter()-started
+with (target/'mirror-inputs.json').open('x', encoding='utf-8') as handle:
+    json.dump({'source_root': str(ROOT), 'source_index_sha256': hashlib.sha256(index.read_bytes()).hexdigest(),
+               'file_sha256': pins, 'copy_seconds': copied, 'bytes': size}, handle, indent=2)
+print(json.dumps({'phase': 'copy_verified', 'files': len(pins), 'bytes': size, 'copy_seconds': copied}), flush=True)
+started = time.perf_counter()
+command = [sys.executable, 'scripts/audit_skill_group_continual_v4_prefix.py', study,
+           '--out', '_mirror/prefix-audit.json']
+completed = subprocess.run(command, cwd=target, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+with (target/'audit-process.log').open('xb') as handle:
+    handle.write(completed.stdout)
+report = {'exit_code': completed.returncode, 'audit_seconds': time.perf_counter()-started,
+          'source_files': len(pins), 'source_bytes': size, 'copy_seconds': copied}
+if completed.returncode == 0:
+    expected = json.loads((target/'results/skill-group-continual-v4-20261113/learning-prefix-audit-001.json').read_text(encoding='utf-8'))
+    observed = json.loads((target/'_mirror/prefix-audit.json').read_text(encoding='utf-8'))
+    report['exact_published_audit_match'] = observed == expected
+    report['different_top_level_fields'] = [k for k in set(expected)|set(observed) if expected.get(k) != observed.get(k)]
+    report['completed_checkpoints'] = observed.get('completed_checkpoints_reconstructed')
+else:
+    error_path = target/'_mirror/prefix-audit.json'
+    report['audit_error'] = json.loads(error_path.read_text(encoding='utf-8')) if error_path.exists() else 'See private audit-process.log'
+for relative, expected in pins.items():
+    assert hashlib.sha256((target/relative).read_bytes()).hexdigest() == expected, relative
+report['mirror_inputs_unchanged_after_audit'] = True
+report['scope'] = 'Operational read-only replay of already published evidence; no new models or physical trials, and no change to active runners/finalizers.'
+with (target/'mirror-result.json').open('x', encoding='utf-8') as handle:
+    json.dump(report, handle, indent=2)
+print(json.dumps(report), flush=True)
