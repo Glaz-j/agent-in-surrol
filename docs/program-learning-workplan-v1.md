@@ -110,6 +110,59 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Active diagnosis coupled to operator evolution
+
+`scripts/run_diagnosis_operator_factorial.py` now implements a prospective
+coupled search. Its three original operators are disclosed shared historical
+initialization from the audited operator component pilot. A-only actively
+selects tests from that fixed library; B-only evolves the library using random
+paired trials; random-fixed is the acquisition control. The independent stack
+uses six passive pairs for operator learning, freezes its library, then spends
+six active pairs on diagnosis without further operator updates. Joint uses
+twelve active pairs and feeds first-round outcomes into second-round operator
+mutation/merging. Both stack and joint make two evolution and two prediction
+requests. All model predictions are pre-outcome subjective likelihoods, with
+an explicit unmodeled-cause hypothesis; posterior concentration is conditional
+on those predictions and is not proof of physical causation.
+
+Each branch has the same twelve pair slots, three programs at four fresh scene
+seeds 1102--1105 with alternating clean/strong conditions. Both executions in
+each pair pay for the complete native Python program. The next proposal sees
+only that branch's paired outcomes and chronological public tool feedback.
+Feedback budgets preserve early as well as late tool cells, with omissions
+marked. Program hashes are provenance, not runtime routing features. New
+requests include the public PSM API contract; the shared historical seed
+operators were learned with the earlier full operating-knowledge prompt.
+
+An operator must actually have been tried to enter the final shortlist. At
+most two shortlisted operators are compared against original on six separate
+selection cases (1110/1111); these results never enter proposal generation.
+The original remains an eligible fallback. Single-trace choice uses only the
+first A prediction, frozen before its prospective tests. It is a fixed-library
+control; unrestricted direct repair and text/whole-code retrieval comparisons
+remain required, not silently replaced by this control.
+
+After every branch has frozen its selection, each of seven deployment arms
+gets **ten tasks x ten clean scenes**, plus six PSM tasks x ten strong scenes:
+**160 cases per arm**, scenes 1120--1129. Seven task source programs are withheld
+from new learning, and the three trained families use different source programs.
+Researcher exposure remains. No-match camera execution measures coverage and
+regression, not successful transfer of a camera repair. Deployment makes no new
+model calls. This study still uses local call-expression transformations.
+
+The scheduled maximum is **1,306 physical attempts and twelve model requests**,
+within hard global ceilings of 1,320/12. Branch ceilings are 196 physical
+attempts and four requests. Actual usage is intentionally reported separately:
+A-only and B-only need at most two requests, stack and joint four, random zero;
+single-trace shares the first A prediction and must be charged that shared
+input. Equal ceilings are not equal consumed tokens or wall time. Historical
+source/seed learning costs stay separate. Seven tests cover acquisition,
+paired-evidence reuse rejection, shortlist support, public feedback and the
+different stack/joint feedback paths. These tests do not establish benefit.
+
+The full three-study objective remains open, especially unrestricted retrieval
+controls, broader operator expressivity and the skill-structure/version study.
+
 ### Independent and joint multi-action study
 
 `scripts/run_monitor_factorial.py` freezes a new PSM study with the strongest
