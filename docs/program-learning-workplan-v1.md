@@ -1473,3 +1473,53 @@ The intended distinctions are research questions to test. In particular, the
 current local-expression operator pilot neither implements the proposed monitor
 co-evolution nor learns skill boundaries. The remaining experiments must not
 rename operator variants as those two studies.
+
+### Program-library learning overlap check, 2026-11-13
+
+The skills study also intersects with program synthesis, beyond robot-specific
+repair systems. The following primary sources were checked while the frozen
+experiments continued. This review changes interpretation, not their search
+budgets, selection rules or evaluation cases.
+
+| Source and reading scope | Established mechanism | Implication for our claims |
+|---|---|---|
+| [DreamCoder, abstract](https://arxiv.org/abs/2006.08381) | Alternating program search and abstraction learning builds compositional symbolic libraries, with neural search guidance. | Growing reusable abstractions from experience is established; a growing robot skill library alone is not a new contribution. |
+| [Stitch, abstract](https://arxiv.org/abs/2211.16605) | Corpus-guided top-down synthesis discovers library functions that capture shared program structure; compression measures library quality. | Structural pattern matching, parameterized shared functions and compact code alone do not establish a new learning principle. |
+| [LILO, Sections 2–3 and Algorithm 1](https://arxiv.org/html/2310.19791v2#S3) | LLM-guided synthesis is combined with symbolic compression, program rewriting and generated documentation in an iterative library-learning loop. | Combining an LLM with abstraction discovery and reuse already has a close precedent. Description length is also an established objective. |
+
+The narrower hypothesis in this project is that **physical failure and repair
+evidence should influence skill boundaries jointly with observable-state
+selection among incompatible executable versions**. This is a proposed
+distinction, not an assertion that these papers or the wider literature lack
+every component. The evidence must connect a changed boundary to changed
+intervention effects and routing decisions, then to held-out completion, cost
+or regression behavior. Merely counting more functions cannot establish that
+connection.
+
+The current implementation also needs precise terminology:
+
+- [`structure_metrics`](../repro/skill_group_learning_v3/evidence.py) measures
+  zlib-compressed emitted source bytes, repeated interfaces, and action calls
+  within probed groups. These are structural surrogates, not a learned grammar
+  description-length objective or proof of semantic abstraction.
+- `select_candidate` in the same file orders native successes, regressions and
+  runtime utility before structural criteria. Structural and validation-cost
+  terms act later in a lexicographic ordering; they are not a jointly optimized
+  scalar objective equivalent to LILO's library-compression formulation.
+- [`feedback_view`](../repro/skill_group_reachable/search.py) gives the joint
+  branch competence estimates and group-intervention evidence; A-only feedback
+  excludes learned routing outcomes. This is an implemented feedback distinction,
+  whose practical benefit still requires the A/B/stack/joint comparison.
+- [`acceptance`](../repro/skill_group_reachable/continual.py) screens paired
+  calibration episodes for old-task regressions and improvement. Rejecting every
+  update can preserve old performance without demonstrating accumulated skill.
+
+Fixed boundaries, atomic groups and single-version replacement test particular
+mechanisms. None is a reproduction of DreamCoder, Stitch or LILO. If the full
+study supports pursuing the skills method, a separately frozen follow-up should
+compare failure-informed boundary search with a compression-driven abstraction
+control using the same source corpus, admissible code transformations, router,
+and total development budget. It must be described as an adapted control unless
+the original algorithm is actually reproduced. No such new comparison is
+claimed here, and no current evaluation outcomes may become its training data
+without a newly separated held-out evaluation.
