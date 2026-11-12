@@ -1,0 +1,259 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 1,
+    "task": "ECMReach",
+    "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed1.json",
+    "bundle_file_sha256": "4f884ea56e36d1739db2402ea771e6359d1e2c2a1cc1450394b1a21ce5aeb184",
+    "source_policy_sha256": "4ba4419f427aeb27d57a8c6b7d4c6b487b01909f28d8a67cf7df6f252d9d5e19",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_3da239836f1a5084_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"def hs_guard_0_move_to(method, args, memory, features, group):\\n    return group.get('scope', '') == 'ecm' and True\\n\\ndef hs_version_0_move_to(method, args, memory, features, group, original):\\n    memory['calls'] = memory.get('calls', 0) + 1\\n    if features[1] >= 0:\\n        memory['moves'] = memory.get('moves', 0) + 1\\n    print('REACH_MEMORY', memory)\\n    return original(args)\\nimport json\\nhs_policy = {'kind': 'fixed', 'version': 'ecm_reachability_identity'}\\nhs_version_scopes = {'ecm_reachability_identity': 'ecm'}\\nhs_counter = [0]\\n\\ndef hs_choose(context, method, args):\\n    if context['version'] is not None:\\n        return context['version']\\n    index = hs_counter[0]\\n    hs_counter[0] += 1\\n    context['index'] = index\\n    group = context['group']\\n    selected = 'original'\\n    features = None\\n    observed_step = None\\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\\n    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))\\n    if observe:\\n        state = robo.state()\\n        scale = max(1e-06, state.world_scale)\\n        tip = state.eef_pos\\n        holding = 0.0\\n        arms = 0.0\\n        observed_step = state.step\\n        target = args.get('xyz', args.get('xyz0'))\\n        target_distance = 0.0\\n        target_height = 0.0\\n        if target is not None:\\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))\\n            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]\\n        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):\\n            selected = hs_policy['version']\\n        elif hs_policy['kind'] == 'learned':\\n            best = hs_policy['threshold']\\n            for version in sorted(hs_policy['models']):\\n                model = hs_policy['models'][version]\\n                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])\\n                if supported:\\n                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])\\n                    if value > best:\\n                        selected = version\\n                        best = value\\n    if hs_version_scopes.get(selected) != group['scope']:\\n        selected = 'original'\\n    context['features'] = features\\n    context['version'] = selected\\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\\n    return selected\\n\\ndef hs_native_move_to(values):\\n    return robo.move_to(xyz=values['xyz'], tol=values['tol'], step_clip=values['step_clip'], max_steps=values['max_steps'])\\n\\ndef hs_call_move_to(context, arg0, arg1, arg2, arg3):\\n    args = {'xyz': arg0, 'tol': arg1, 'step_clip': arg2, 'max_steps': arg3}\\n    selected = hs_choose(context, 'move_to', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    if selected == 'ecm_reachability_identity' and hs_guard_0_move_to('move_to', args, context['memory'], features, group):\\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))\\n        result = hs_version_0_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)\\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))\\n        return result\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': False}, sort_keys=True))\\n    return hs_native_move_to(args)\\n\\nst = robo.state()\\nprint(st)\\nif st.mode == 'move' and (not st.terminated):\\n    hs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '4997f85b4e6085166ca01e2405f2773e2b9a0f7fca598a080cef29c11d3a88e1'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\n    print(hs_call_move_to(hs_context_0, arg0=list(st.desired_goal), arg2=0.01 * st.world_scale, arg1=0.2 * st.success_radius, arg3=min(40, st.steps_left)))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_3da239836f1a5084_02",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"The endoscope reached the target in 11 simulator steps, triggering the simulator's success predicate. Final distance to the target was 0.00177 m, within the 0.005 m success radius.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "2a4d9b7f84d32b02ae2bd214efcb1d701f4ecd1af6deaa165dd357183a18808b",
+    "proposal_refs": [
+      {
+        "kind": "reachability_compiler_preflight",
+        "parent": "2a4d9b7f84d32b02ae2bd214efcb1d701f4ecd1af6deaa165dd357183a18808b"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "ECMReach",
+      "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+      "parent_policy_sha256": "4ba4419f427aeb27d57a8c6b7d4c6b487b01909f28d8a67cf7df6f252d9d5e19",
+      "cells": [
+        {
+          "title": "source-0",
+          "code": "def hs_guard_0_move_to(method, args, memory, features, group):\n    return group.get('scope', '') == 'ecm' and True\n\ndef hs_version_0_move_to(method, args, memory, features, group, original):\n    memory['calls'] = memory.get('calls', 0) + 1\n    if features[1] >= 0:\n        memory['moves'] = memory.get('moves', 0) + 1\n    print('REACH_MEMORY', memory)\n    return original(args)\nimport json\nhs_policy = {'kind': 'fixed', 'version': 'ecm_reachability_identity'}\nhs_version_scopes = {'ecm_reachability_identity': 'ecm'}\nhs_counter = [0]\n\ndef hs_choose(context, method, args):\n    if context['version'] is not None:\n        return context['version']\n    index = hs_counter[0]\n    hs_counter[0] += 1\n    context['index'] = index\n    group = context['group']\n    selected = 'original'\n    features = None\n    observed_step = None\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\n    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))\n    if observe:\n        state = robo.state()\n        scale = max(1e-06, state.world_scale)\n        tip = state.eef_pos\n        holding = 0.0\n        arms = 0.0\n        observed_step = state.step\n        target = args.get('xyz', args.get('xyz0'))\n        target_distance = 0.0\n        target_height = 0.0\n        if target is not None:\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))\n            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 1.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]\n        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):\n            selected = hs_policy['version']\n        elif hs_policy['kind'] == 'learned':\n            best = hs_policy['threshold']\n            for version in sorted(hs_policy['models']):\n                model = hs_policy['models'][version]\n                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])\n                if supported:\n                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])\n                    if value > best:\n                        selected = version\n                        best = value\n    if hs_version_scopes.get(selected) != group['scope']:\n        selected = 'original'\n    context['features'] = features\n    context['version'] = selected\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\n    return selected\n\ndef hs_native_move_to(values):\n    return robo.move_to(xyz=values['xyz'], tol=values['tol'], step_clip=values['step_clip'], max_steps=values['max_steps'])\n\ndef hs_call_move_to(context, arg0, arg1, arg2, arg3):\n    args = {'xyz': arg0, 'tol': arg1, 'step_clip': arg2, 'max_steps': arg3}\n    selected = hs_choose(context, 'move_to', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    if selected == 'ecm_reachability_identity' and hs_guard_0_move_to('move_to', args, context['memory'], features, group):\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))\n        result = hs_version_0_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))\n        return result\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': False}, sort_keys=True))\n    return hs_native_move_to(args)\n\nst = robo.state()\nprint(st)\nif st.mode == 'move' and (not st.terminated):\n    hs_context_0 = {'group': {'scope': 'ecm', 'interface_mode': 'sequence', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '4997f85b4e6085166ca01e2405f2773e2b9a0f7fca598a080cef29c11d3a88e1'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\n    print(hs_call_move_to(hs_context_0, arg0=list(st.desired_goal), arg2=0.01 * st.world_scale, arg1=0.2 * st.success_radius, arg3=min(40, st.steps_left)))"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "The endoscope reached the target in 11 simulator steps, triggering the simulator's success predicate. Final distance to the target was 0.00177 m, within the 0.005 m success radius."
+      },
+      "candidate_sha256": "3da239836f1a5084f477479a4592ac6f707910495b917a8ed33c668168bab76a"
+    },
+    "sha256": "a8e93f55db6772a76bd185502892cd92263b0069e2d0505f2b8f1b878655e24b"
+  },
+  "graph": {
+    "structure": {
+      "cut_expression": "0",
+      "max_statements": 8,
+      "interface_mode": "sequence"
+    },
+    "interface_scope": "ecm",
+    "groups": [
+      {
+        "index": 0,
+        "context": "hs_context_0",
+        "key": "4997f85b4e6085166ca01e2405f2773e2b9a0f7fca598a080cef29c11d3a88e1",
+        "descriptor": {
+          "scope": "ecm",
+          "interface_mode": "sequence",
+          "methods": [
+            "move_to"
+          ],
+          "roles": {
+            "move_to": [
+              "xyz",
+              "tol",
+              "step_clip",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": false,
+          "has_both": false,
+          "key": "4997f85b4e6085166ca01e2405f2773e2b9a0f7fca598a080cef29c11d3a88e1"
+        },
+        "source_statement_paths": [
+          [
+            0,
+            2,
+            "body",
+            0
+          ]
+        ],
+        "source_ast_sha256": "8575bfe44c4692c85218cadf5221c414cbe6dae235329b76a714a75146b3d5a8"
+      }
+    ],
+    "sites": [
+      {
+        "path": [
+          0,
+          2,
+          "body",
+          4,
+          10
+        ],
+        "group": 0,
+        "method": "move_to",
+        "source_ast_sha256": "e71c2f1aef28031fff67a83e0e5edb73fff23d093e9d8249d0a3354aee997056",
+        "bindings": {
+          "arg0": "list(st.desired_goal)",
+          "arg2": "0.01 * st.world_scale",
+          "arg1": "0.2 * st.success_radius",
+          "arg3": "min(40, st.steps_left)"
+        }
+      }
+    ],
+    "interfaces": {
+      "4997f85b4e6085166ca01e2405f2773e2b9a0f7fca598a080cef29c11d3a88e1": {
+        "scope": "ecm",
+        "interface_mode": "sequence",
+        "methods": [
+          "move_to"
+        ],
+        "roles": {
+          "move_to": [
+            "xyz",
+            "tol",
+            "step_clip",
+            "max_steps"
+          ]
+        },
+        "action_count": 1,
+        "statement_count": 1,
+        "has_grip": false,
+        "has_both": false,
+        "key": "4997f85b4e6085166ca01e2405f2773e2b9a0f7fca598a080cef29c11d3a88e1"
+      }
+    },
+    "signatures": {
+      "move_to": {
+        "positional": [
+          "xyz"
+        ],
+        "roles": [
+          "xyz",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol": "None",
+          "step_clip": "None",
+          "max_steps": "40"
+        }
+      },
+      "roll_to": {
+        "positional": [
+          "deg"
+        ],
+        "roles": [
+          "deg",
+          "tol_deg",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol_deg": "None",
+          "max_steps": "40"
+        }
+      },
+      "roll_by": {
+        "positional": [
+          "deg"
+        ],
+        "roles": [
+          "deg",
+          "tol_deg",
+          "max_steps"
+        ],
+        "defaults": {
+          "tol_deg": "None",
+          "max_steps": "40"
+        }
+      },
+      "cvc": {
+        "positional": [
+          "pan",
+          "tilt",
+          "dolly"
+        ],
+        "roles": [
+          "pan",
+          "tilt",
+          "dolly",
+          "steps"
+        ],
+        "defaults": {
+          "pan": "0.0",
+          "tilt": "0.0",
+          "dolly": "0.0",
+          "steps": "1"
+        }
+      },
+      "track": {
+        "positional": [],
+        "roles": [
+          "steps",
+          "tol_px",
+          "target_ndc"
+        ],
+        "defaults": {
+          "steps": "200",
+          "tol_px": "1.0",
+          "target_ndc": "None"
+        }
+      }
+    },
+    "barriers": [],
+    "static_groups": 1,
+    "static_calls": 1,
+    "unique_interfaces": 1,
+    "direct_native_actions": 1,
+    "unwrapped_native_actions": 0,
+    "adapter": {
+      "path": "repro/code_as_action/surrol_ecm_adapter.py",
+      "sha256": "0df5baf659996eff9a8f511c175b94a03ced2e22cda48e79bd1f12da18a3db37"
+    },
+    "scope": "inline straight-line groups with explicit per-entry memory; structural sequence is not dynamic execution order; opaque statements remain native",
+    "sha256": "1d382c1b11b04319c36ac18654981abb7979c5768f3eff156c6d07a549b51e26"
+  },
+  "versions": [
+    {
+      "id": "ecm_reachability_identity",
+      "parents": [],
+      "scope": "ecm",
+      "rationale": "Exercise early returns and an impossible paired-method guard without changing action arguments.",
+      "failure_boundary": "Hand-written compiler validation fixture; not a learned skill.",
+      "applicability": "group.get('scope', '') == 'ecm' and method != 'move_to_both'",
+      "body": "memory['calls'] = memory.get('calls', 0) + 1\nif features[1] >= 0:\n    if method == 'move_to':\n        memory['moves'] = memory.get('moves', 0) + 1\nif method == 'move_to':\n    print('REACH_MEMORY', memory)\n    return original(args)\nmemory['other'] = memory.get('other', 0) + 1\nprint('REACH_MEMORY', memory)\nreturn original(args)\nmemory['unreachable'] = 1\nreturn original(args)"
+    }
+  ],
+  "policy": {
+    "kind": "fixed",
+    "version": "ecm_reachability_identity"
+  },
+  "scope": "native method specialization with required suites, exit reachability, lexical binding retention and evaluated impossible guards; native validation unchanged"
+}

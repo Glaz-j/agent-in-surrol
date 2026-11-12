@@ -318,3 +318,36 @@ compiler correction still requires its own validation before another learning
 study; this evidence establishes a concrete static false positive, not a skill
 performance improvement. Other field-rejection cases require individual diagnosis
 before assigning them to model error versus analysis limitations.
+
+## Reachability-aware compiler: frozen validation protocol
+
+A separate `repro/skill_group_reachability` namespace now removes unreachable
+tails after guaranteed exits and omits version bodies behind provably false
+method guards. It retains guard evaluation, exceptions, selected-version
+short-circuiting, and Python lexical bindings. Native field validation remains
+unchanged. Fifteen focused tests passed under the native WSL Python environment,
+including local and closure binding, conditional returns, loop exits, guard
+exceptions, paired-call fallback, memory, and dispatch behavior.
+
+The [exact-response static replay](../results/skill-group-continual-v3-20261113/reachability-static-replay-001.json)
+covers both submitted candidates, six seen programs and two fixed versions each:
+the frozen suite compiler passes 12/24 combinations and the reachability compiler
+passes 24/24. This expands the earlier diagnostic's population, which covered
+only the first candidate. It uses no new model calls or physical episodes and
+does not establish candidate effectiveness.
+
+The [separate native validation protocol](../runs/skill-reachability-preflight-v1-20261113/manifest.json)
+is frozen at manifest `b0c996aea4fa8204bb3ab72660a22e6afc3a9a5e0121811e76fbf6a663cbb561`.
+It allocates 90 native executions: ten tasks, three source programs, and three
+arms (original, generic runtime, reachability-aware runtime), using scene seed
+1450 and no model requests. Both compiled arms use the same identity fixture;
+this fixture is distinct from the rejected Astra candidates. All 30 compiled
+programs exercise unreachable-tail removal; six also exercise paired-call guard
+preservation and omission of an inapplicable version body.
+
+Acceptance requires exact actions, final states, success and step counts against
+the original, plus matching queries, dispatch events and memory traces between
+the two compiled arms. Both compiled arms pay their extra group-entry queries.
+Three initial programs gate the remaining 27; any mismatch stops the study.
+Physical results and the independent reconstruction audit are pending. The five
+existing learning studies retain their frozen code and original evidence.
