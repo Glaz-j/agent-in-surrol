@@ -164,6 +164,7 @@ class Audit:
             'manifest_sha256': m['sha256'], 'results_sha256': sha(out/'results.json'),
             'auditor_sha256': sha(__file__), 'execution_auditor_sha256': sha(ROOT/'scripts/audit_skill_probe_coverage_snapshot.py'),
             'execution': self.execution, 'learning_records': self.records, 'scores': scores,
+            'learning_artifact_sha256': {p: sha(out/p) for p in sorted(self.auxiliary) if p.startswith('learning/')},
             'scope': 'paid native execution, version-specific acquisition, paired prefixes, complete continuation, competence refit and cost reconstruction; exposed development only'}
 
 
