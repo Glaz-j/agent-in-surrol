@@ -114,6 +114,37 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+### Whole-program repair and retrieval controls
+
+The [frozen extension protocol](../runs/repair-transfer-controls-v2-20261112/manifest.json)
+adds direct whole-program generation, retrieved textual guidance and retrieved
+complete-code examples. Each arm receives ten target sources in four fixed
+batches (3,3,2,2), the public API and task contract. All twelve proposal calls
+finish before any new target execution; there is no evaluation-driven repair or
+selection. The maximum new cost is twelve Astra requests and 480 native episodes.
+Every arm runs the same 160-case bank as the audited diagnosis factorial; the
+prior original cases are shared physical evidence and are not counted again.
+
+Text guidance consists of prior model-generated explanations, failure boundaries
+and short structural code patterns from the common initial operator library.
+Complete-code retrieval contains the two verified historical before/after
+programs from which that library was learned. Public method overlap retrieves
+up to three relevant entries. These are declared retrieval adaptations, not
+complete ASPIRE reproductions or a pure-prose-only comparison. The memories have
+different representations and compression histories, which remain explicit.
+
+All controls may change full native Python control flow and actions. Per-target
+candidate validation preserves usable siblings when another target is rejected;
+invalid or failed generation executes and records original fallback. Four tests
+cover native full-program acceptance, individual rejection, method-based retrieval
+and model-view boundaries. Request sizes are 24,688–43,583 bytes. Equal four-call
+ceilings do not assert equal tokens or total historical acquisition cost. This is
+a post-result control extension: its evaluation bank is hidden from the learner
+but already known to the researchers. The initial prepare attempt stopped before
+any model/simulator call because archived prompt headers encode different task
+horizons; v2 extracts only the API section and supplies each native horizon in
+its own target contract. No experiment result was changed.
+
 ### Completed active-diagnosis/operator factorial
 
 The [final audit](../results/diagnosis-operator-factorial-v1-20261112/final-audit.json)
