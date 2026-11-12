@@ -126,6 +126,12 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
+The [sequential skill study](skill-group-continual-progress-v1.md) now has a frozen
+executable protocol: three task-batch orders, learned/fixed boundaries and
+single-version replacement controls, fresh old-task update screens, and 27 saved
+checkpoints evaluated on 160 cases each. All checkpoints freeze before evaluation.
+Its execution and final audit remain required; this is not a completion claim.
+
 The [150-execution group preflight](../results/skill-groups-preflight-v1-20261113/final-audit.json)
 has now passed, including exact physical parity for all thirty programs. The
 [new factorial protocol](skill-group-factorial-progress-v1.md) adds real Astra
