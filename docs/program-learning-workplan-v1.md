@@ -725,6 +725,20 @@ executions and 12,282 tokens; each learned allocation arm uses 24 calibration
 executions. Historical seed-pair creation is linked separately and is not free.
 These totals are not silently amortized over hypothetical future deployments.
 
+The [discrete cost-frontier report](../results/monitor-factorial-v1-20261112/deployment-cost-frontier-002.md)
+and [deployment comparison figure](../results/monitor-factorial-v1-20261112/deployment-cost-frontier-002.png)
+recompute all nine evaluation arms from terminal-ledger-bound results and retain
+failed attempts in every denominator. Across success, steps, queries, model
+calls and tokens, B, stack, joint and threshold have identical aggregate points.
+Original also remains nondominated because it uses fewer queries at lower
+completion. Under strong disturbances threshold saves one query relative to
+B/stack/joint; under clean conditions those learned arms save one query relative
+to threshold. Neither one-query difference establishes a robust advantage.
+The report retains development/calibration groups and historical initialization
+separately. This is a descriptive frontier over observed methods, not a measured
+budget sweep, a policy selected on evaluation data, or evidence of equal
+end-to-end learning cost. No additional physics or model calls were made.
+
 This completes the registered fixed-distribution factorial. It does not close
 the full three-study objective: adaptive physically realizable counterexample
 search, learned checkpoint placement inside joint optimization and broader
