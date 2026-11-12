@@ -1,0 +1,110 @@
+{
+  "raw_submission": {
+    "programs": {
+      "p3": {
+        "rationale": "Keep the direct empty-handed reach. Derive the maximum travel cap from world scale instead of assuming a particular scale, remove diagnostic queries, and allow the native horizon for convergence. No rollout outcome is assumed.",
+        "cells": [
+          {
+            "title": "Direct scale-aware reach",
+            "code": "s = robo.state()\nif not s.terminated and not s.truncated:\n    result = robo.move_to(list(s.desired_goal), gripper=1.0, step_clip=0.01*s.world_scale, max_steps=s.steps_left)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete direct-reach replacement supplied. Native success remains determined by execution; no evaluation was performed here."
+        }
+      },
+      "p4": {
+        "rationale": "Preserve the original needle alignment, grasp, lift, and transport trajectory and speeds. Remove diagnostic state queries and guard every subsequent action against termination or truncation. If transport leaves the episode active, add a holding-checked goal correction using the measured tip-to-tracked-point offset rather than assuming the fixed lift height matches the goal.",
+        "cells": [
+          {
+            "title": "Aligned needle pickup and guarded transport",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ngoal = list(s.place_point)\nhigh = g[2] + 3.5*u\nactive = not s.terminated and not s.truncated\nif active:\n    r = robo.move_to([g[0], g[1], g[2]+2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to(g, gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.set_gripper(True, steps=4)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([g[0], g[1], high], gripper=-1, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([goal[0], goal[1], high], gripper=-1, step_clip=0.8*u, max_steps=8)\n    active = not r.terminated and not r.truncated\nif active:\n    current = robo.state()\n    if current.holding and current.steps_left > 0:\n        target = [current.tip_pos[i] + current.desired_goal[i] - current.achieved_goal[i] for i in range(3)]\n        r = robo.move_to(target, gripper=-1, step_clip=0.4*u, max_steps=min(8, current.steps_left))"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete guarded needle-pick replacement supplied, retaining the original primary trajectory and adding a conditional goal correction. Native success is unverified until execution."
+        }
+      },
+      "p5": {
+        "rationale": "Retain the original gauze pickup and delivery trajectory, including its final descent to the placement point. Remove intermediate diagnostic state queries and use action-result episode flags to avoid any motion after either success or horizon exhaustion. This preserves the effective action sequence without speculative speed or grasp changes.",
+        "cells": [
+          {
+            "title": "Guarded gauze retrieval",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ndest = list(s.place_point)\nhigh = g[2] + 3.5*u\nactive = not s.terminated and not s.truncated\nif active:\n    r = robo.move_to([g[0], g[1], g[2]+2.5*u], gripper=1, step_clip=0.8*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to(g, gripper=1, step_clip=0.3*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.set_gripper(True, steps=4)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([g[0], g[1], high], gripper=-1, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([dest[0], dest[1], high], gripper=-1, step_clip=0.8*u, max_steps=10)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to(dest, gripper=-1, step_clip=0.4*u, max_steps=8)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete gauze-retrieval replacement supplied with the original action trajectory, fewer state queries, and episode-end guards. Native success is unverified until execution."
+        }
+      }
+    }
+  },
+  "targets": {
+    "p3": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "NeedleReach",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+        "cells": [
+          {
+            "title": "Direct scale-aware reach",
+            "code": "s = robo.state()\nif not s.terminated and not s.truncated:\n    result = robo.move_to(list(s.desired_goal), gripper=1.0, step_clip=0.01*s.world_scale, max_steps=s.steps_left)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete direct-reach replacement supplied. Native success remains determined by execution; no evaluation was performed here."
+        },
+        "candidate_sha256": "bb357b1252408f9efefbae7957415cd7ea9057317592fed4ba29dd1480a263e9"
+      },
+      "error_type": null
+    },
+    "p4": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "NeedlePick",
+        "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+        "parent_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+        "cells": [
+          {
+            "title": "Aligned needle pickup and guarded transport",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ngoal = list(s.place_point)\nhigh = g[2] + 3.5*u\nactive = not s.terminated and not s.truncated\nif active:\n    r = robo.move_to([g[0], g[1], g[2]+2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to(g, gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.set_gripper(True, steps=4)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([g[0], g[1], high], gripper=-1, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([goal[0], goal[1], high], gripper=-1, step_clip=0.8*u, max_steps=8)\n    active = not r.terminated and not r.truncated\nif active:\n    current = robo.state()\n    if current.holding and current.steps_left > 0:\n        target = [current.tip_pos[i] + current.desired_goal[i] - current.achieved_goal[i] for i in range(3)]\n        r = robo.move_to(target, gripper=-1, step_clip=0.4*u, max_steps=min(8, current.steps_left))"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete guarded needle-pick replacement supplied, retaining the original primary trajectory and adding a conditional goal correction. Native success is unverified until execution."
+        },
+        "candidate_sha256": "b85cc6bae7abb6fa78d55cca6a22e479392cc25deae3ee166b602b85bbbd4012"
+      },
+      "error_type": null
+    },
+    "p5": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "GauzeRetrieve",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "bab47e68b56c33dfe05243f7b99e935c1a4dfa09f2844d801ade48ad50d19d40",
+        "cells": [
+          {
+            "title": "Guarded gauze retrieval",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ndest = list(s.place_point)\nhigh = g[2] + 3.5*u\nactive = not s.terminated and not s.truncated\nif active:\n    r = robo.move_to([g[0], g[1], g[2]+2.5*u], gripper=1, step_clip=0.8*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to(g, gripper=1, step_clip=0.3*u, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.set_gripper(True, steps=4)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([g[0], g[1], high], gripper=-1, max_steps=12)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to([dest[0], dest[1], high], gripper=-1, step_clip=0.8*u, max_steps=10)\n    active = not r.terminated and not r.truncated\nif active:\n    r = robo.move_to(dest, gripper=-1, step_clip=0.4*u, max_steps=8)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete gauze-retrieval replacement supplied with the original action trajectory, fewer state queries, and episode-end guards. Native success is unverified until execution."
+        },
+        "candidate_sha256": "596018415a93d99275a15d87b1105da329a28e758766543ca2c8b7ba7c66bd30"
+      },
+      "error_type": null
+    }
+  }
+}

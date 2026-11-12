@@ -1,0 +1,76 @@
+{
+  "raw_submission": {
+    "programs": {
+      "p9": {
+        "rationale": "Retain the original direct ECM reach servo and maximum documented travel cap; no evidence supports a different path. Add episode-end guards without extra state queries, and preserve the existing 40-step call budget.",
+        "cells": [
+          {
+            "title": "Direct native reach",
+            "code": "st = robo.state()\nif st.mode == 'move' and not st.terminated and not st.truncated and st.steps_left > 0:\n    result = robo.move_to(list(st.desired_goal), step_clip=0.01 * st.world_scale, tol=0.2 * st.success_radius, max_steps=min(40, st.steps_left))\n    print(result)\n"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied, retaining the original reach controller. No execution outcome is claimed."
+        }
+      },
+      "p10": {
+        "rationale": "Preserve the documented six-degree calibration followed by an interpolated absolute roll. Remove the unused post-probe state query, compute calibration directly in radians, skip further actions if the probe ends the episode, and guard a degenerate probe. Allow the correction to use the remaining native horizon rather than an arbitrary 30-step cap.",
+        "cells": [
+          {
+            "title": "Calibrate and correct view rotation",
+            "code": "st = robo.state()\nif st.mode == 'roll' and not st.terminated and not st.truncated and st.steps_left > 0:\n    probe = robo.roll_by(6.0, max_steps=min(6, st.steps_left))\n    print(probe)\n    remaining = st.steps_left - probe.steps_used\n    if not probe.terminated and not probe.truncated and remaining > 0:\n        delta_roll = probe.final_deg - probe.start_deg\n        delta_error = probe.misorientation_after - probe.misorientation_before\n        if abs(delta_roll) > 1e-6 and abs(delta_error) > 1e-9:\n            target = probe.final_deg - probe.misorientation_after * delta_roll / delta_error\n        else:\n            target = probe.final_deg + probe.misorientation_after * 180.0 / 3.141592653589793\n        target = max(-85.0, min(85.0, target))\n        result = robo.roll_to(target, max_steps=remaining)\n        print(result)\n"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete guarded calibration-and-correction program supplied. Native success must be established by execution; no rollout result is claimed."
+        }
+      }
+    }
+  },
+  "targets": {
+    "p9": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "ECMReach",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "d865be666c61e88a4d53e0564fa4167b064911471d2d3fe07005a41df5546fe1",
+        "cells": [
+          {
+            "title": "Direct native reach",
+            "code": "st = robo.state()\nif st.mode == 'move' and not st.terminated and not st.truncated and st.steps_left > 0:\n    result = robo.move_to(list(st.desired_goal), step_clip=0.01 * st.world_scale, tol=0.2 * st.success_radius, max_steps=min(40, st.steps_left))\n    print(result)\n"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied, retaining the original reach controller. No execution outcome is claimed."
+        },
+        "candidate_sha256": "5f82ea226d8d0cecffddb2b113b53f2933939ee2b1b550c89f977dace566b3a7"
+      },
+      "error_type": null
+    },
+    "p10": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "MisOrient",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "4a18a3afdcc27a98d8755ff1b2dee4f8471941b1ca5a0f77a679b5552ef1ae4a",
+        "cells": [
+          {
+            "title": "Calibrate and correct view rotation",
+            "code": "st = robo.state()\nif st.mode == 'roll' and not st.terminated and not st.truncated and st.steps_left > 0:\n    probe = robo.roll_by(6.0, max_steps=min(6, st.steps_left))\n    print(probe)\n    remaining = st.steps_left - probe.steps_used\n    if not probe.terminated and not probe.truncated and remaining > 0:\n        delta_roll = probe.final_deg - probe.start_deg\n        delta_error = probe.misorientation_after - probe.misorientation_before\n        if abs(delta_roll) > 1e-6 and abs(delta_error) > 1e-9:\n            target = probe.final_deg - probe.misorientation_after * delta_roll / delta_error\n        else:\n            target = probe.final_deg + probe.misorientation_after * 180.0 / 3.141592653589793\n        target = max(-85.0, min(85.0, target))\n        result = robo.roll_to(target, max_steps=remaining)\n        print(result)\n"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete guarded calibration-and-correction program supplied. Native success must be established by execution; no rollout result is claimed."
+        },
+        "candidate_sha256": "f1cd3863523b9587deea124a1e7cd7d9d04a0a873d5c9e9f1ba288090cced452"
+      },
+      "error_type": null
+    }
+  }
+}

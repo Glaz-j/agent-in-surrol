@@ -212,6 +212,33 @@ establishes neither learned improvement nor better resource allocation.
 
 ### Whole-program repair and retrieval controls
 
+The [completed audit](../results/repair-transfer-controls-v2-20261112/final-audit.json)
+verifies all 480 executions and twelve Astra requests, 125,020 tokens, 27,494
+simulation steps and 1,020 state queries, with no invalid execution or unknown
+token cost. All thirty generated target programs pass validation and change the
+source AST; no rejection/fallback explains the outcomes. The [full comparison](../results/repair-transfer-controls-v2-20261112/final-analysis.md)
+uses the same 160 cases as the earlier diagnosis factorial:
+
+| Method | Clean | Strong | Total | Steps | Queries | New proposal tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| Shared original | 96/100 | 42/60 | 138/160 | 9,177 | 740 | historical |
+| Earlier operator B | 100/100 | 42/60 | 142/160 | 9,167 | 880 | 43,795 |
+| Direct full-code generation | 96/100 | 42/60 | 138/160 | 9,173 | 320 | 34,220 |
+| Text guidance with code patterns | 100/100 | 42/60 | 142/160 | 9,156 | 320 | 44,916 |
+| Whole-code retrieval | 100/100 | 42/60 | 142/160 | 9,165 | 380 | 45,884 |
+
+Both retrieval controls repair the same four clean PegTransfer cases as B, with
+no original-success regressions. All seven learner-new task families remain at
+97/100 in every method. Text guidance has the same completion outcomes as B with
+560 fewer queries and eleven fewer steps; direct generation already removes 420
+queries without changing binary outcomes. These observations do not support a
+repair-operator advantage over simple retrieval on this bank. Proposal tokens
+above exclude shared historical memory acquisition and must be read alongside
+the earlier method's paid search/selection executions. The new monitor factorial
+must also be compared with these stronger frozen-program baselines before any
+efficiency superiority claim; that comparison will be a separately frozen
+extension because the expanded monitor protocol is already published.
+
 The [frozen extension protocol](../runs/repair-transfer-controls-v2-20261112/manifest.json)
 adds direct whole-program generation, retrieved textual guidance and retrieved
 complete-code examples. Each arm receives ten target sources in four fixed

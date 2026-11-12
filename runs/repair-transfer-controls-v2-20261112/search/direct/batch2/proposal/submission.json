@@ -1,0 +1,76 @@
+{
+  "raw_submission": {
+    "programs": {
+      "p9": {
+        "rationale": "Preserve the original direct goal servo and maximum documented travel cap. Remove diagnostic output and allow the servo to use the remaining native horizon instead of an arbitrary 40-step cap; guard against an already-finished episode.",
+        "cells": [
+          {
+            "title": "Servo directly to the live reach goal",
+            "code": "st = robo.state()\nif st.mode == 'move' and not st.terminated and not st.truncated and st.steps_left > 0:\n    result = robo.move_to(list(st.desired_goal), step_clip=0.01 * st.world_scale, tol=0.2 * st.success_radius, max_steps=st.steps_left)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied, retaining the original reach controller with the full remaining budget. Not executed here; native success is determined by the simulator."
+        }
+      },
+      "p10": {
+        "rationale": "Retain probe-based calibration, but probe toward zero misorientation rather than always rolling positively. Use the probe result directly to eliminate the second state query, stop if the probe ends the episode, guard degenerate calibration, and allocate the remaining horizon to the correction.",
+        "cells": [
+          {
+            "title": "Calibrate roll toward alignment and correct",
+            "code": "import math\n\nst = robo.state()\nif st.mode == 'roll' and not st.terminated and not st.truncated and st.steps_left > 0:\n    probe_deg = max(-6.0, min(6.0, math.degrees(st.misorientation)))\n    probe = robo.roll_by(probe_deg, max_steps=min(6, st.steps_left))\n    remaining = st.steps_left - probe.steps_used\n    if not probe.terminated and not probe.truncated and remaining > 0:\n        delta_roll = probe.final_deg - probe.start_deg\n        delta_error = probe.misorientation_after - probe.misorientation_before\n        if abs(delta_roll) > 1e-8 and abs(delta_error) > 1e-10:\n            slope = delta_error / delta_roll\n            target = probe.final_deg - probe.misorientation_after / slope\n        else:\n            target = probe.final_deg + math.degrees(probe.misorientation_after)\n        result = robo.roll_to(target, max_steps=remaining)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied with a goal-directed calibration probe and guarded correction. Not executed here; no native success outcome is claimed."
+        }
+      }
+    }
+  },
+  "targets": {
+    "p9": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "ECMReach",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "d865be666c61e88a4d53e0564fa4167b064911471d2d3fe07005a41df5546fe1",
+        "cells": [
+          {
+            "title": "Servo directly to the live reach goal",
+            "code": "st = robo.state()\nif st.mode == 'move' and not st.terminated and not st.truncated and st.steps_left > 0:\n    result = robo.move_to(list(st.desired_goal), step_clip=0.01 * st.world_scale, tol=0.2 * st.success_radius, max_steps=st.steps_left)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied, retaining the original reach controller with the full remaining budget. Not executed here; native success is determined by the simulator."
+        },
+        "candidate_sha256": "6fd20944edd82f4a5449c9ce5a386fbbe0d3ff805cc6843f8b4a5efc0bd8433a"
+      },
+      "error_type": null
+    },
+    "p10": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "MisOrient",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "4a18a3afdcc27a98d8755ff1b2dee4f8471941b1ca5a0f77a679b5552ef1ae4a",
+        "cells": [
+          {
+            "title": "Calibrate roll toward alignment and correct",
+            "code": "import math\n\nst = robo.state()\nif st.mode == 'roll' and not st.terminated and not st.truncated and st.steps_left > 0:\n    probe_deg = max(-6.0, min(6.0, math.degrees(st.misorientation)))\n    probe = robo.roll_by(probe_deg, max_steps=min(6, st.steps_left))\n    remaining = st.steps_left - probe.steps_used\n    if not probe.terminated and not probe.truncated and remaining > 0:\n        delta_roll = probe.final_deg - probe.start_deg\n        delta_error = probe.misorientation_after - probe.misorientation_before\n        if abs(delta_roll) > 1e-8 and abs(delta_error) > 1e-10:\n            slope = delta_error / delta_roll\n            target = probe.final_deg - probe.misorientation_after / slope\n        else:\n            target = probe.final_deg + math.degrees(probe.misorientation_after)\n        result = robo.roll_to(target, max_steps=remaining)"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied with a goal-directed calibration probe and guarded correction. Not executed here; no native success outcome is claimed."
+        },
+        "candidate_sha256": "87bf69615a067a7096518e6a6e5a4413604625a76b158144c1ab27c5cd5775d4"
+      },
+      "error_type": null
+    }
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "arm": "code_retrieval",
+  "interfaces": {
+    "psm": "# API reference (the `robo` object)\n\nclass SurrolRobot\n    A dVRK patient-side manipulator (PSM) in the SurRoL simulator.\n\n    Every arm carries ONE tool with two jaws.  ``move_to`` servos a tool TIP\n    (the point between the jaws) to a world position while holding the tool\n    orientation; ``set_gripper`` opens or closes that arm's jaws.  There is no\n    image: every geometric fact you need is a number in ``state()``.\n\n    A task has ``state().n_arms`` arms: 1 for the single-arm tasks, 2 for\n    ``NeedleRegrasp`` and ``BiPegTransfer``.  On a bimanual task every tool\n    takes ``arm=`` (0 or 1) and ``state(arm=1)`` reads the other arm;\n    ``move_to_both`` drives both arms in the same simulator steps.  The arm you\n    do not name keeps its pose and its grip, so you can work one arm at a time.\n\n    All positions are in WORLD UNITS, not metres: SurRoL scales the whole\n    scene by ``state().world_scale`` (e.g. 5).  One action step moves the tip at\n    most ``0.01 * world_scale`` world units.  The episode ends either when the\n    simulator's success predicate fires (``terminated``) or when the step\n    budget runs out (``truncated``); after that every motion call raises\n    ``EpisodeFinished``.\n\nMethods and attributes of `robo`:\n\nrobo.task -> str  (read-only attribute)\n    The task instruction given by the simulator (authoritative).\n\nrobo.done -> bool  (read-only attribute)\n    True once the benchmark's success predicate has fired (sticky).\n\nrobo.state(arm: int = 0, step: int = -1) -> State\n    Read the proprioceptive state of one arm at ``step`` (``-1`` = latest).\n\n    Cheap and always allowed, even after the episode has ended.  On a\n    single-arm task only ``arm=0`` exists; on a bimanual task ``arm=1``\n    reports the other arm's tip, jaw, grasp point and ``holding`` flag,\n    while the object and the goals are shared.\n\nrobo.world_scale -> float  (read-only attribute)\n    How many world units make one metre (SurRoL's ``SCALING``).\n\nrobo.n_arms -> int  (read-only attribute)\n    How many arms this task has: 1, or 2 for the bimanual tasks.\n\nrobo.move_to(\n    xyz: list[float],\n    gripper: float,\n    *,\n    arm: int = 0,\n    target_yaw: float | None = None,\n    target_pitch: float | None = None,\n    tol: float | None = None,\n    step_clip: float | None = None,\n    max_steps: int = 40,\n) -> Move\n    Servo one arm's tool tip to a world position, optionally turning the tool.\n\n    The tool's ROLL is fixed by the kinematics and ONE of pitch / yaw is\n    controllable, depending on the task: pass ``target_yaw=`` on the\n    yaw-mode tasks and ``target_pitch=`` on ``NeedleRegrasp``.  Passing the\n    channel the task does not have is an error, not a silent no-op.\n\n    A proportional servo: each simulator step moves the tip by at most\n    ``step_clip`` (world units) toward ``xyz`` and stops inside ``tol``.\n    It is closed-loop on the measured tip pose, so it converges even\n    though the arm lags; no need to split long moves by hand.  Position and\n    rotation are servoed together; ``reached`` reports the position and\n    ``angle_reached`` the rotation.\n\n    Args:\n        xyz: target [x, y, z] in WORLD UNITS (same frame as\n            ``state().tip_pos``).  The arm cannot leave the task\n            workspace; targets outside it stall, they do not drift.\n        gripper: REQUIRED.  -1 closes the jaws, +1 opens them; the command\n            is re-issued on every simulator step of the move.  SurRoL has\n            no \"hold\" action, so a move that must keep an object in the\n            jaws ALWAYS needs ``gripper=-1``: passing +1 releases it at\n            once.  Pass +1 for approach moves.  On a bimanual task the\n            other arm's jaw is left alone either way.\n        arm: which arm moves (0, or 1 on a bimanual task).  The other arm\n            holds its pose and its grip.\n        tol: stop when within this distance (world units).  Default\n            ``0.02 * 0.01 * world_scale`` (1 mm): the jaw clearance is only a\n            couple of millimetres, so loosening this makes grasps miss.\n        step_clip: per-step travel cap (world units), in\n            ``(0, 0.01 * world_scale]``.  The default\n            ``0.4 * 0.01 * world_scale`` is the speed the official scripted\n            expert uses: fast enough, and slow enough that a grasped object\n            does not slip.  Raise it (up to the single-step limit) only for\n            long empty-handed traversals; lower it for a fine approach.\n        target_yaw: desired tool yaw, radians (yaw-mode tasks).  Use\n            ``state().object_yaw`` to align the jaws with the object; the\n            servo takes the shortest way round (``object_yaw + pi`` is the\n            same grasp) and costs steps, so turn while you are still far\n            away rather than at the grasp point.  At some arm poses the\n            simulator cannot turn the tool at all; the move then returns\n            with ``angle_reached=False`` instead of burning steps.\n        target_pitch: same, for the tool PITCH on a pitch-mode task.\n        max_steps: simulator step budget for this call.\n    Returns:\n        Move; check ``reached`` - a stalled servo returns normally.\n\nrobo.move_to_both(\n    xyz0: list[float],\n    gripper0: float,\n    xyz1: list[float],\n    gripper1: float,\n    *,\n    target_angle0: float | None = None,\n    target_angle1: float | None = None,\n    tol: float | None = None,\n    step_clip: float | None = None,\n    max_steps: int = 40,\n) -> MovePair\n    Move BOTH arms at once (bimanual tasks only).\n\n    One simulator step drives both arms in SurRoL, so this is the only way\n    to make two long traversals cost one traversal's worth of budget - and\n    on these tasks the 50-step budget does not survive serialising two\n    arms per waypoint.  Both arms stop independently: each stops when its\n    own target is within ``tol``, and the call ends when both are there (or\n    the budget runs out).  Check ``first.reached`` and ``second.reached``.\n\n    Args:\n        xyz0 / xyz1: target [x, y, z] of arm 0 / arm 1, world units.\n        gripper0 / gripper1: -1 closes that arm, +1 opens it, for the whole\n            move (same semantics as ``move_to``).  Required: there is no\n            \"do not touch\" value.\n        target_angle0 / target_angle1: optional rotation target for each\n            arm, radians - yaw on a yaw-mode task, pitch on a pitch-mode\n            task (the same channel ``move_to`` takes).\n        tol / step_clip / max_steps: as in ``move_to``; shared by both arms.\n    Returns:\n        MovePair (``first`` = arm 0, ``second`` = arm 1).\n\nrobo.set_gripper(close: bool = True, *, arm: int = 0, steps: int = 4) -> Gripper\n    Close or open one arm's jaws, holding the command for ``steps`` steps.\n\n    Closing takes a few simulator steps: the jaws have to travel and find\n    the object.  4-5 steps is enough for a normal grasp.  A closed jaw does\n    NOT hold anything by itself: SurRoL locks the object to the tool only\n    once a closed grip has LIFTED it clear of the tray.  So the recipe is\n    close -> ``move_to(..., gripper=-1)`` upward -> ``state().holding``.\n\n    Args:\n        close: True to close, False to open.\n        arm: which arm's jaws (0, or 1 on a bimanual task).\n        steps: simulator steps to hold the command (1..20).\n    Returns:\n        Gripper; ``grasp_constraint`` is the \"this arm is holding it\" signal.\n\nrobo.home(*, arm: int = 0, max_steps: int = 40) -> Move\n    Return one arm's tool tip to the pose it had at the start of the episode.\n\n    The jaws are opened and held open.  Useful after a failed grasp.\n\nResult types (frozen dataclasses; access fields as attributes):\n\nclass State(\n    step: int,\n    steps_left: int,\n    tip_pos: tuple[float, float, float],\n    tip_euler: tuple[float, float, float],\n    jaw_opening: float,\n    object_pos: tuple[float, float, float] | None,\n    object_yaw: float | None,\n    grasp_point: tuple[float, float, float] | None,\n    achieved_goal: tuple[float, float, float],\n    desired_goal: tuple[float, float, float],\n    goal_dist: float,\n    holding: bool,\n    success: bool,\n    terminated: bool,\n    truncated: bool,\n    world_scale: float,\n    place_point: tuple[float, float, float] | None,\n    arm: int,\n    n_arms: int,\n)\n    Proprioceptive snapshot of the simulator at the latest step.\n\n    step: simulator steps consumed in this episode so far (0 = untouched scene).\n    steps_left: steps remaining before the episode is truncated.\n    tip_pos: [x, y, z] of the TIP of arm ``arm`` (the point between the jaws,\n        i.e. what grasps) in world units.  This is the point ``move_to`` servos.\n    tip_euler: [roll, pitch, yaw] of that arm's TOOL frame, radians.  Roll is\n        fixed by the kinematics.  Exactly ONE of pitch / yaw is controllable\n        per task: yaw (``tip_euler[2]``) via ``move_to(..., target_yaw=...)``,\n        or pitch (``tip_euler[1]``) via ``move_to(..., target_pitch=...)``.\n        Measured channel gains: 0.52 rad of yaw, or 0.26 rad of pitch, per\n        full-scale action unit.\n    jaw_opening: jaw angle in radians: 0.0 = fully closed, 0.698 = the standard\n        open command.  It stays near 0.698 while the jaws hold nothing and\n        freezes at whatever it closed to when they grip an object.\n    object_pos: [x, y, z] base position of the movable object, world units, or\n        None for a task without a movable object.\n    object_yaw: yaw of arm ``arm``'s GRASP LINK about the world z axis, radians.\n        Pass it as ``move_to(..., target_yaw=state.object_yaw)`` before closing\n        the jaws so the jaw axis lines up with the object.  This decides the\n        grasp on long thin objects (the needle): approach it with the jaws\n        across its axis and they close on air or slip off.  ``object_yaw +\n        pi`` is the same grasp.  A flat pad (gauze) needs no alignment.\n    grasp_point: [x, y, z] the point to drive the tip THROUGH in order to grip\n        the object, world units, or None for a task without a movable object.\n        This is the only z you should descend to; it already accounts for how\n        the task's tool has to straddle the object (on some tasks the grip is a\n        few millimetres above ``achieved_goal``).  Close the jaws there, then\n        lift straight up.\n    achieved_goal: [x, y, z] the point the task predicate tracks.  For tasks\n        with a movable object this is the object's GRASP POINT (its link 1) -\n        drive the tip to exactly this point to grasp it.  For reach tasks it is\n        the tool tip itself.\n    desired_goal: [x, y, z] where ``achieved_goal`` has to end up.\n    place_point: [x, y, z] where to put the object.  Equal to ``desired_goal``\n        on most tasks.  It differs when the goal is a fixture (a peg) rather\n        than the object's own grasp link: PegTransfer's goal is the target\n        peg, so aiming the tip there leaves the object one constant offset\n        short (measured 0.025, exactly the success tolerance).  Aim at\n        ``place_point`` and, because such a task wants the object to settle\n        onto the fixture, release it at transport height instead of\n        descending onto the goal - descending knocks it off the peg.\n        Read it from the arm that will do the placing.\n    arm: which arm this snapshot describes, 0-based.  Single-arm tasks only\n        have arm 0; bimanual tasks have 0 and 1, and ``state(arm=1)`` reports\n        the other arm's tip, jaw, grasp point and holding flag.\n    n_arms: 1 for a single-arm task, 2 for a bimanual one.  A bimanual task\n        still drives both arms with every action step: the arm you did not\n        name keeps its pose and its jaw.\n    goal_dist: ``|achieved_goal - desired_goal|``, world units.  Success fires\n        when it drops below the task's distance threshold.\n    holding: the object is rigidly attached to the tool (the simulator's grasp\n        constraint exists).  SurRoL creates that constraint only AFTER a closed\n        grip has lifted the object clear of the tray, so it is False right after\n        ``set_gripper`` even when the grasp worked; lift first, then check.\n    success: the simulator's own success predicate has fired (sticky).\n    terminated: alias of ``success`` (the episode is over when it is True).\n    truncated: the step budget is exhausted (the episode is over).\n    world_scale: how many world units make one metre (SurRoL's ``SCALING``).\n    .tip_to_goal -> tuple[float, float, float]: Vector from the tool tip to ``desired_goal`` (add it to ``tip_pos``).\n    .tip_to_achieved -> tuple[float, float, float]: Vector from the tool tip to ``achieved_goal`` (the point to grasp).\n\nclass Move(\n    target_xyz: tuple[float, float, float],\n    start_xyz: tuple[float, float, float],\n    final_xyz: tuple[float, float, float],\n    final_dist: float,\n    reached: bool,\n    steps_used: int,\n    max_steps: int,\n    terminated: bool,\n    truncated: bool,\n    final_angle: float,\n    angle_error: float,\n    angle_reached: bool,\n    rot_kind: str,\n)\n    Outcome of ``move_to``.\n\n    target_xyz: the commanded target.\n    start_xyz / final_xyz: tool-tip position before / after the servo.\n    final_dist: residual ``|target_xyz - final_xyz|``, world units.\n    reached: ``final_dist <= tol``.  False means the servo stalled (IK or\n        joint limit, workspace clip, or the step budget) - re-plan instead of\n        assuming you arrived.\n    steps_used / max_steps: simulator steps consumed / allowed.\n    final_angle: the controllable rotation after the move, radians: the tool\n        YAW (``rot_kind=\"yaw\"``) or its PITCH (``rot_kind=\"pitch\"``).\n        ``state().tip_euler`` carries both (index 2 = yaw, index 1 = pitch).\n    angle_error: residual ``target - final_angle`` wrapped to [-pi, pi]; 0.0\n        when no rotation was requested for this move.\n    angle_reached: the rotation servo converged.  False means this arm pose\n        cannot turn the tool (the inverse kinematics solves position only for\n        some workspace corners); the move still returns, it just did not turn.\n    rot_kind: which channel ``final_angle`` is: \"yaw\" or \"pitch\".\n    reached: the POSITION converged (independent of the rotation).\n    terminated / truncated: episode flags after the move.\n    .final_yaw -> float: \n    .yaw_error -> float: \n    .yaw_reached -> bool: \n\nclass MovePair(first: Move, second: Move)\n    Outcome of ``move_to_both``: one ``Move`` per arm.\n\n    first: arm 0.  second: arm 1.  Both moves share the same step budget, so\n        their ``steps_used`` are equal; check ``reached`` on each separately.\n\nclass Gripper(\n    close: bool,\n    steps_used: int,\n    jaw_opening_start: float,\n    jaw_opening_final: float,\n    jaws_blocked: bool,\n    grasp_constraint: bool,\n    terminated: bool,\n    truncated: bool,\n)\n    Outcome of ``set_gripper``.\n\n    close: the command that was held (True = close, False = open).\n    steps_used: simulator steps consumed.\n    jaw_opening_start / jaw_opening_final: jaw angle before / after, radians.\n    jaws_blocked: the jaws stopped well before fully shut, i.e. something solid\n        is between them.  A hint, not proof: it is also True when the jaws\n        close on the tray or on the object from the outside.\n    grasp_constraint: the simulator's rigid grasp constraint exists.  SurRoL\n        only creates it AFTER a closed grip has LIFTED the object clear of the\n        tray, so False here does NOT mean the grasp failed.  Close, lift with\n        ``gripper=-1``, then read ``state().holding``.\n    terminated / truncated: episode flags after the call.\n\nExceptions:\n    ToolError(RuntimeError): a call was rejected or a service failed; catch it if you have a fallback.\n    ValueError: an argument was invalid (e.g. a planar move over 0.30 m) - nothing was executed.\n    EpisodeFinished(BaseException): the episode is over (reason: terminated | truncated | timeout | cancelled); return.\n\n"
+  },
+  "targets": {
+    "p6": {
+      "task_contract": {
+        "interface": "psm",
+        "instruction": "'PegTransfer: drive the tool tip so the tracked point reaches the goal'",
+        "success": "the block is on the target peg"
+      },
+      "horizon": 50,
+      "original_cells": [
+        "s = robo.state()\nprint(s)\nu = 0.01*s.world_scale\ng = np.array(s.grasp_point)\np = np.array(s.place_point)\nhigh = g[2]+3.5*u\nprint('Plan: hover/turn ~13, descend ~9, close 4, lift ~9, transfer ~8, release 6 = ~49 steps; free travel at full speed saves margin.')\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=s.object_yaw,step_clip=u,max_steps=15))",
+        "print('Descend',robo.move_to(g.tolist(),gripper=1,target_yaw=s.object_yaw,step_clip=0.3*u,max_steps=10))\nprint('Close',robo.set_gripper(True,steps=4))\nprint('Lift',robo.move_to([g[0],g[1],high],gripper=-1,max_steps=10))\nprint(robo.state())",
+        "print('Transport',robo.move_to([p[0],p[1],high],gripper=-1,step_clip=0.8*u,max_steps=10))\nif not robo.done:\n    print('Release onto peg',robo.set_gripper(False,steps=6))\nprint(robo.state())"
+      ],
+      "original_finish": {
+        "status": "success",
+        "summary": "Transferred the block to the target peg and released it. The simulator confirmed success at step 41 of 50."
+      },
+      "retrieved": [
+        {
+          "id": "example0",
+          "score": 1.0,
+          "entry": {
+            "id": "example0",
+            "before": [
+              "s=robo.state(); print(s)\nu=0.01*s.world_scale\ng=np.array(s.grasp_point); goal=np.array(s.desired_goal)\nprint('Plan: hover and align ~8 steps, descend ~9, close 4, lift ~9, goal ~3; total ~33.')\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=s.object_yaw,step_clip=0.8*u,max_steps=12))",
+              "print(robo.move_to(g.tolist(),gripper=1,target_yaw=s.object_yaw,step_clip=0.3*u,max_steps=12))\nprint(robo.set_gripper(True,steps=4))\nprint(robo.move_to([g[0],g[1],g[2]+3.5*u],gripper=-1,max_steps=12))\nprint(robo.state())",
+              "print(robo.move_to(goal.tolist(),gripper=-1,step_clip=0.4*u,max_steps=5))\nprint(robo.state())"
+            ],
+            "after": [
+              "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    allowance = min(40, robo.state().steps_left)\n    print(robo.move_to(goal.tolist(), gripper=-1, step_clip=0.4*u, max_steps=allowance))\nprint(robo.state())"
+            ],
+            "original_native_success": false,
+            "repaired_native_success": true,
+            "methods": [
+              "move_to",
+              "set_gripper"
+            ]
+          }
+        },
+        {
+          "id": "example1",
+          "score": 1.0,
+          "entry": {
+            "id": "example1",
+            "before": [
+              "s=robo.state(); print(s)\nu=0.01*s.world_scale\ng=np.array(s.grasp_point); p=np.array(s.place_point); high=g[2]+3.5*u\nyaw=s.object_yaw+math.pi\nprint('Plan: hover and align ~10 steps; descend ~9; close 4; lift ~9; transport ~6; release 6. high=',high)\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=yaw,step_clip=0.8*u,max_steps=13))",
+              "print(robo.move_to(g.tolist(),gripper=1,target_yaw=yaw,step_clip=0.3*u,max_steps=10))\nprint(robo.set_gripper(True,steps=4))\nprint(robo.move_to([g[0],g[1],high],gripper=-1,max_steps=10))\nprint(robo.state())",
+              "p=robo.state().place_point\nprint(robo.move_to([p[0],p[1],high],gripper=-1,step_clip=0.8*u,max_steps=9))\nif not robo.done:\n    print(robo.set_gripper(False,steps=6))\nprint(robo.state())"
+            ],
+            "after": [
+              "import numpy as np\nimport math\n\ndef active():\n    q = robo.state()\n    return not q.terminated and not q.truncated and q.steps_left > 0\n\ndef run():\n    s = robo.state()\n    print('initial', s)\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point)\n    p = np.array(s.place_point)\n    high = g[2] + 3.5 * u\n    yaw = s.object_yaw + math.pi\n    if not active():\n        return\n    print('hover', robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=yaw, step_clip=0.8*u, max_steps=min(13, robo.state().steps_left)))\n    if not active():\n        return\n    print('descend', robo.move_to(g.tolist(), gripper=1, target_yaw=yaw, step_clip=0.3*u, max_steps=min(10, robo.state().steps_left)))\n    if not active():\n        return\n    print('close', robo.set_gripper(True, steps=min(4, robo.state().steps_left)))\n    if not active():\n        return\n    print('lift', robo.move_to([g[0], g[1], high], gripper=-1, max_steps=min(10, robo.state().steps_left)))\n    print('after_lift', robo.state())\n    if not active():\n        return\n    q = robo.state()\n    p = q.place_point\n    transport_steps = max(1, q.steps_left - 4)\n    print('transport', robo.move_to([p[0], p[1], high], gripper=-1, step_clip=0.8*u, max_steps=transport_steps))\n    if active():\n        print('release', robo.set_gripper(False, steps=min(6, robo.state().steps_left)))\n\nrun()\nprint('native_final', robo.state())"
+            ],
+            "original_native_success": false,
+            "repaired_native_success": true,
+            "methods": [
+              "move_to",
+              "set_gripper"
+            ]
+          }
+        }
+      ]
+    },
+    "p7": {
+      "task_contract": {
+        "interface": "psm",
+        "instruction": "'NeedleRegrasp: drive the tool tip so the tracked point reaches the goal'",
+        "success": "the needle is handed over and lies at the goal pose"
+      },
+      "horizon": 50,
+      "original_cells": [
+        "s0=robo.state(0); s1=robo.state(1)\nprint(s0)\nprint(s1)",
+        "u=0.01*s0.world_scale\np0=np.array(s0.grasp_point); p1=np.array(s1.grasp_point)\np1[2]+=0.16*u\nprint('handoff travel',p0,p1)\nprint(robo.move_to_both(p0.tolist(),-1,p1.tolist(),1,target_angle0=-math.pi/6,target_angle1=-math.pi/6,step_clip=0.5*u,max_steps=15))\nprint(robo.state(0)); print(robo.state(1))",
+        "g1=np.array(robo.state(1).grasp_point)\nhover=g1.copy(); hover[2]+=0.16*u\nprint(robo.move_to(hover.tolist(),1,arm=1,target_pitch=-math.pi/6,step_clip=0.5*u,max_steps=3))\nprint(robo.move_to(g1.tolist(),1,arm=1,target_pitch=-math.pi/6,step_clip=0.5*u,max_steps=3))\nprint(robo.set_gripper(True,arm=1,steps=4))\nprint(robo.state(1))",
+        "print(robo.set_gripper(False,arm=0,steps=2))\nr0=np.array(robo.state(0).tip_pos); r0[0]-=0.10\nprint(robo.move_to(r0.tolist(),1,arm=0,step_clip=0.5*u,max_steps=6))\nprint(robo.state(0));print(robo.state(1))",
+        "target=robo.state(1).place_point\nprint(robo.move_to(target,-1,arm=1,step_clip=0.5*u,max_steps=12))\nprint(robo.state(1))"
+      ],
+      "original_finish": {
+        "status": "success",
+        "summary": "Handed the needle from arm 0 to arm 1 and transported it to the goal. The simulator confirmed success at step 29, with 21 steps remaining."
+      },
+      "retrieved": [
+        {
+          "id": "example0",
+          "score": 0.6666666666666666,
+          "entry": {
+            "id": "example0",
+            "before": [
+              "s=robo.state(); print(s)\nu=0.01*s.world_scale\ng=np.array(s.grasp_point); goal=np.array(s.desired_goal)\nprint('Plan: hover and align ~8 steps, descend ~9, close 4, lift ~9, goal ~3; total ~33.')\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=s.object_yaw,step_clip=0.8*u,max_steps=12))",
+              "print(robo.move_to(g.tolist(),gripper=1,target_yaw=s.object_yaw,step_clip=0.3*u,max_steps=12))\nprint(robo.set_gripper(True,steps=4))\nprint(robo.move_to([g[0],g[1],g[2]+3.5*u],gripper=-1,max_steps=12))\nprint(robo.state())",
+              "print(robo.move_to(goal.tolist(),gripper=-1,step_clip=0.4*u,max_steps=5))\nprint(robo.state())"
+            ],
+            "after": [
+              "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    allowance = min(40, robo.state().steps_left)\n    print(robo.move_to(goal.tolist(), gripper=-1, step_clip=0.4*u, max_steps=allowance))\nprint(robo.state())"
+            ],
+            "original_native_success": false,
+            "repaired_native_success": true,
+            "methods": [
+              "move_to",
+              "set_gripper"
+            ]
+          }
+        },
+        {
+          "id": "example1",
+          "score": 0.6666666666666666,
+          "entry": {
+            "id": "example1",
+            "before": [
+              "s=robo.state(); print(s)\nu=0.01*s.world_scale\ng=np.array(s.grasp_point); p=np.array(s.place_point); high=g[2]+3.5*u\nyaw=s.object_yaw+math.pi\nprint('Plan: hover and align ~10 steps; descend ~9; close 4; lift ~9; transport ~6; release 6. high=',high)\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=yaw,step_clip=0.8*u,max_steps=13))",
+              "print(robo.move_to(g.tolist(),gripper=1,target_yaw=yaw,step_clip=0.3*u,max_steps=10))\nprint(robo.set_gripper(True,steps=4))\nprint(robo.move_to([g[0],g[1],high],gripper=-1,max_steps=10))\nprint(robo.state())",
+              "p=robo.state().place_point\nprint(robo.move_to([p[0],p[1],high],gripper=-1,step_clip=0.8*u,max_steps=9))\nif not robo.done:\n    print(robo.set_gripper(False,steps=6))\nprint(robo.state())"
+            ],
+            "after": [
+              "import numpy as np\nimport math\n\ndef active():\n    q = robo.state()\n    return not q.terminated and not q.truncated and q.steps_left > 0\n\ndef run():\n    s = robo.state()\n    print('initial', s)\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point)\n    p = np.array(s.place_point)\n    high = g[2] + 3.5 * u\n    yaw = s.object_yaw + math.pi\n    if not active():\n        return\n    print('hover', robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=yaw, step_clip=0.8*u, max_steps=min(13, robo.state().steps_left)))\n    if not active():\n        return\n    print('descend', robo.move_to(g.tolist(), gripper=1, target_yaw=yaw, step_clip=0.3*u, max_steps=min(10, robo.state().steps_left)))\n    if not active():\n        return\n    print('close', robo.set_gripper(True, steps=min(4, robo.state().steps_left)))\n    if not active():\n        return\n    print('lift', robo.move_to([g[0], g[1], high], gripper=-1, max_steps=min(10, robo.state().steps_left)))\n    print('after_lift', robo.state())\n    if not active():\n        return\n    q = robo.state()\n    p = q.place_point\n    transport_steps = max(1, q.steps_left - 4)\n    print('transport', robo.move_to([p[0], p[1], high], gripper=-1, step_clip=0.8*u, max_steps=transport_steps))\n    if active():\n        print('release', robo.set_gripper(False, steps=min(6, robo.state().steps_left)))\n\nrun()\nprint('native_final', robo.state())"
+            ],
+            "original_native_success": false,
+            "repaired_native_success": true,
+            "methods": [
+              "move_to",
+              "set_gripper"
+            ]
+          }
+        }
+      ]
+    },
+    "p8": {
+      "task_contract": {
+        "interface": "psm",
+        "instruction": "'BiPegTransfer: drive the tool tip so the tracked point reaches the goal'",
+        "success": "the tracked block reaches its target goal (the official XY and Z tolerances)"
+      },
+      "horizon": 50,
+      "original_cells": [
+        "s0=robo.state(0); s1=robo.state(1)\nprint(s0); print(s1)",
+        "u=.05\ng1=np.array(s1.grasp_point); high=g1[2]+3*u\nhover1=g1+np.array([0,0,.10])\nhover0=[s0.grasp_point[0], .016, 3.725]\nprint(robo.move_to_both(hover0,1,hover1,1,target_angle0=s0.object_yaw+math.pi,target_angle1=s1.object_yaw,step_clip=.05,max_steps=8))",
+        "print(robo.move_to(g1,1,arm=1,step_clip=.025,max_steps=6))\nprint(robo.set_gripper(True,arm=1,steps=3))\nprint(robo.move_to([g1[0],g1[1],high],-1,arm=1,step_clip=.035,max_steps=6))\nprint(robo.state(1))",
+        "print(robo.move_to([g1[0],-.025,high],-1,arm=1,step_clip=.035,max_steps=8))\nprint(robo.state(0)); print(robo.state(1))",
+        "handoff=np.array(robo.state(0).grasp_point)\nprint(robo.move_to([handoff[0],handoff[1],3.725],1,arm=0,target_yaw=robo.state(0).object_yaw+math.pi,step_clip=.05,max_steps=3))\nprint(robo.move_to(handoff,1,arm=0,step_clip=.02,max_steps=3))\nprint(robo.set_gripper(True,arm=0,steps=3))\nprint(robo.set_gripper(False,arm=1,steps=2))\nprint(robo.state(0))",
+        "r1=robo.state(1)\nprint(robo.move_to([r1.tip_pos[0],r1.tip_pos[1],3.725],1,arm=1,step_clip=.05,max_steps=2))\ns=robo.state(0); dest=s.place_point\nprint(robo.move_to([dest[0],dest[1],s.tip_pos[2]],-1,arm=0,step_clip=.035,max_steps=7))\nprint(robo.state(0))",
+        "print(robo.set_gripper(False,arm=0,steps=6))\nprint(robo.state(0))"
+      ],
+      "original_finish": {
+        "status": "success",
+        "summary": "Transferred the block from arm 1 to arm 0 and released it onto the target peg. The simulator confirmed success at step 39 of 50."
+      },
+      "retrieved": [
+        {
+          "id": "example0",
+          "score": 0.6666666666666666,
+          "entry": {
+            "id": "example0",
+            "before": [
+              "s=robo.state(); print(s)\nu=0.01*s.world_scale\ng=np.array(s.grasp_point); goal=np.array(s.desired_goal)\nprint('Plan: hover and align ~8 steps, descend ~9, close 4, lift ~9, goal ~3; total ~33.')\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=s.object_yaw,step_clip=0.8*u,max_steps=12))",
+              "print(robo.move_to(g.tolist(),gripper=1,target_yaw=s.object_yaw,step_clip=0.3*u,max_steps=12))\nprint(robo.set_gripper(True,steps=4))\nprint(robo.move_to([g[0],g[1],g[2]+3.5*u],gripper=-1,max_steps=12))\nprint(robo.state())",
+              "print(robo.move_to(goal.tolist(),gripper=-1,step_clip=0.4*u,max_steps=5))\nprint(robo.state())"
+            ],
+            "after": [
+              "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    allowance = min(40, robo.state().steps_left)\n    print(robo.move_to(goal.tolist(), gripper=-1, step_clip=0.4*u, max_steps=allowance))\nprint(robo.state())"
+            ],
+            "original_native_success": false,
+            "repaired_native_success": true,
+            "methods": [
+              "move_to",
+              "set_gripper"
+            ]
+          }
+        },
+        {
+          "id": "example1",
+          "score": 0.6666666666666666,
+          "entry": {
+            "id": "example1",
+            "before": [
+              "s=robo.state(); print(s)\nu=0.01*s.world_scale\ng=np.array(s.grasp_point); p=np.array(s.place_point); high=g[2]+3.5*u\nyaw=s.object_yaw+math.pi\nprint('Plan: hover and align ~10 steps; descend ~9; close 4; lift ~9; transport ~6; release 6. high=',high)\nprint(robo.move_to([g[0],g[1],g[2]+2.5*u],gripper=1,target_yaw=yaw,step_clip=0.8*u,max_steps=13))",
+              "print(robo.move_to(g.tolist(),gripper=1,target_yaw=yaw,step_clip=0.3*u,max_steps=10))\nprint(robo.set_gripper(True,steps=4))\nprint(robo.move_to([g[0],g[1],high],gripper=-1,max_steps=10))\nprint(robo.state())",
+              "p=robo.state().place_point\nprint(robo.move_to([p[0],p[1],high],gripper=-1,step_clip=0.8*u,max_steps=9))\nif not robo.done:\n    print(robo.set_gripper(False,steps=6))\nprint(robo.state())"
+            ],
+            "after": [
+              "import numpy as np\nimport math\n\ndef active():\n    q = robo.state()\n    return not q.terminated and not q.truncated and q.steps_left > 0\n\ndef run():\n    s = robo.state()\n    print('initial', s)\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point)\n    p = np.array(s.place_point)\n    high = g[2] + 3.5 * u\n    yaw = s.object_yaw + math.pi\n    if not active():\n        return\n    print('hover', robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=yaw, step_clip=0.8*u, max_steps=min(13, robo.state().steps_left)))\n    if not active():\n        return\n    print('descend', robo.move_to(g.tolist(), gripper=1, target_yaw=yaw, step_clip=0.3*u, max_steps=min(10, robo.state().steps_left)))\n    if not active():\n        return\n    print('close', robo.set_gripper(True, steps=min(4, robo.state().steps_left)))\n    if not active():\n        return\n    print('lift', robo.move_to([g[0], g[1], high], gripper=-1, max_steps=min(10, robo.state().steps_left)))\n    print('after_lift', robo.state())\n    if not active():\n        return\n    q = robo.state()\n    p = q.place_point\n    transport_steps = max(1, q.steps_left - 4)\n    print('transport', robo.move_to([p[0], p[1], high], gripper=-1, step_clip=0.8*u, max_steps=transport_steps))\n    if active():\n        print('release', robo.set_gripper(False, steps=min(6, robo.state().steps_left)))\n\nrun()\nprint('native_final', robo.state())"
+            ],
+            "original_native_success": false,
+            "repaired_native_success": true,
+            "methods": [
+              "move_to",
+              "set_gripper"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "objective": "native success without regressions, then fewer steps and public queries; generated code executes from episode start",
+  "visibility": "No target rollout, seed, perturbation label, selection score or evaluation outcome is included."
+}

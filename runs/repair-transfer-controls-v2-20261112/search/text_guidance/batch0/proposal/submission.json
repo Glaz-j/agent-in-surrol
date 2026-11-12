@@ -1,0 +1,110 @@
+{
+  "raw_submission": {
+    "programs": {
+      "p3": {
+        "rationale": "Keep the direct empty-handed reach, scale the travel cap using the documented world scale, and remove the redundant final state query. A larger ceiling allows convergence without forcing extra steps when success occurs early.",
+        "cells": [
+          {
+            "title": "Direct goal reach",
+            "code": "s = robo.state()\nif not s.terminated and not s.truncated and s.steps_left > 0:\n    result = robo.move_to(list(s.desired_goal), gripper=1.0,\n                          step_clip=0.01*s.world_scale,\n                          max_steps=min(40, s.steps_left))"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied. Retains direct goal reaching with one state query; no execution or native success is claimed."
+        }
+      },
+      "p4": {
+        "rationale": "Preserve the original grasp geometry, yaw alignment, speeds, four-step closure, and vertical lift. Use returned step counts and terminal flags instead of repeated state queries. Give transport unused allowance while reserving time for a goal-height correction if the original high transport does not finish the task. Keep the needle grasped throughout delivery.",
+        "cells": [
+          {
+            "title": "Aligned needle pickup and guarded delivery",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ngoal = list(s.place_point)\nhigh = g[2] + 3.5*u\nleft = s.steps_left\nended = s.terminated or s.truncated\nplan = [\n    ('hover', [g[0], g[1], g[2]+2.5*u], 1, 0.8*u, 12),\n    ('descend', g, 1, 0.3*u, 12),\n    ('close', g, -1, 0.4*u, 4),\n    ('lift', [g[0], g[1], high], -1, 0.4*u, 12),\n    ('transport', [goal[0], goal[1], high], -1, 0.8*u, 8),\n    ('goal', goal, -1, 0.4*u, 40)\n]\nfor phase, target, grip, speed, budget in plan:\n    if ended or left <= 0:\n        break\n    if phase == 'close':\n        result = robo.set_gripper(True, steps=min(4, left))\n    else:\n        if phase == 'transport':\n            budget = max(8, left-8)\n        elif phase == 'goal':\n            budget = left\n        yaw = s.object_yaw if phase == 'hover' or phase == 'descend' else None\n        result = robo.move_to(target, gripper=grip, target_yaw=yaw,\n                              step_clip=speed, max_steps=min(40, budget, left))\n    left = left - result.steps_used\n    ended = result.terminated or result.truncated"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied, preserving the original pickup and transport with terminal guards and a remaining-budget goal correction. Native outcome has not been evaluated."
+        }
+      },
+      "p5": {
+        "rationale": "Retain the original gauze approach, closure, lift, transport, and final goal waypoint. Eliminate diagnostic state queries, guard every action against termination and exhaustion, and allocate unused transport time while retaining an eight-step final-goal reserve. The last goal move may use all remaining steps because no release is required.",
+        "cells": [
+          {
+            "title": "Guarded gauze pickup and delivery",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ndest = list(s.place_point)\nhigh = g[2] + 3.5*u\nleft = s.steps_left\nended = s.terminated or s.truncated\nplan = [\n    ('hover', [g[0], g[1], g[2]+2.5*u], 1, 0.8*u, 12),\n    ('descend', g, 1, 0.3*u, 12),\n    ('close', g, -1, 0.4*u, 4),\n    ('lift', [g[0], g[1], high], -1, 0.4*u, 12),\n    ('transport', [dest[0], dest[1], high], -1, 0.8*u, 10),\n    ('goal', dest, -1, 0.4*u, 8)\n]\nfor phase, target, grip, speed, budget in plan:\n    if ended or left <= 0:\n        break\n    if phase == 'close':\n        result = robo.set_gripper(True, steps=min(4, left))\n    else:\n        if phase == 'transport':\n            budget = max(10, left-8)\n        elif phase == 'goal':\n            budget = left\n        result = robo.move_to(target, gripper=grip, step_clip=speed,\n                              max_steps=min(40, budget, left))\n    left = left - result.steps_used\n    ended = result.terminated or result.truncated"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied. Original waypoints and speeds are retained with one state query, terminal guards, and adaptive delivery allowances. Native outcome has not been evaluated."
+        }
+      }
+    }
+  },
+  "targets": {
+    "p3": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "NeedleReach",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+        "cells": [
+          {
+            "title": "Direct goal reach",
+            "code": "s = robo.state()\nif not s.terminated and not s.truncated and s.steps_left > 0:\n    result = robo.move_to(list(s.desired_goal), gripper=1.0,\n                          step_clip=0.01*s.world_scale,\n                          max_steps=min(40, s.steps_left))"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied. Retains direct goal reaching with one state query; no execution or native success is claimed."
+        },
+        "candidate_sha256": "dd7bfd992381b42c8a5c3a9acd79f845b723a9d8db7d5827282b8c499a190471"
+      },
+      "error_type": null
+    },
+    "p4": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "NeedlePick",
+        "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+        "parent_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+        "cells": [
+          {
+            "title": "Aligned needle pickup and guarded delivery",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ngoal = list(s.place_point)\nhigh = g[2] + 3.5*u\nleft = s.steps_left\nended = s.terminated or s.truncated\nplan = [\n    ('hover', [g[0], g[1], g[2]+2.5*u], 1, 0.8*u, 12),\n    ('descend', g, 1, 0.3*u, 12),\n    ('close', g, -1, 0.4*u, 4),\n    ('lift', [g[0], g[1], high], -1, 0.4*u, 12),\n    ('transport', [goal[0], goal[1], high], -1, 0.8*u, 8),\n    ('goal', goal, -1, 0.4*u, 40)\n]\nfor phase, target, grip, speed, budget in plan:\n    if ended or left <= 0:\n        break\n    if phase == 'close':\n        result = robo.set_gripper(True, steps=min(4, left))\n    else:\n        if phase == 'transport':\n            budget = max(8, left-8)\n        elif phase == 'goal':\n            budget = left\n        yaw = s.object_yaw if phase == 'hover' or phase == 'descend' else None\n        result = robo.move_to(target, gripper=grip, target_yaw=yaw,\n                              step_clip=speed, max_steps=min(40, budget, left))\n    left = left - result.steps_used\n    ended = result.terminated or result.truncated"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied, preserving the original pickup and transport with terminal guards and a remaining-budget goal correction. Native outcome has not been evaluated."
+        },
+        "candidate_sha256": "4d6bb01ee3235f59ba37a270ee1f4275a7a9738305a2b7ce11cde2483afbd4bd"
+      },
+      "error_type": null
+    },
+    "p5": {
+      "status": "valid_candidate",
+      "candidate": {
+        "schema": "pyrua-surrol-repair-policy-v1",
+        "task": "GauzeRetrieve",
+        "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+        "parent_policy_sha256": "bab47e68b56c33dfe05243f7b99e935c1a4dfa09f2844d801ade48ad50d19d40",
+        "cells": [
+          {
+            "title": "Guarded gauze pickup and delivery",
+            "code": "s = robo.state()\nu = 0.01*s.world_scale\ng = list(s.grasp_point)\ndest = list(s.place_point)\nhigh = g[2] + 3.5*u\nleft = s.steps_left\nended = s.terminated or s.truncated\nplan = [\n    ('hover', [g[0], g[1], g[2]+2.5*u], 1, 0.8*u, 12),\n    ('descend', g, 1, 0.3*u, 12),\n    ('close', g, -1, 0.4*u, 4),\n    ('lift', [g[0], g[1], high], -1, 0.4*u, 12),\n    ('transport', [dest[0], dest[1], high], -1, 0.8*u, 10),\n    ('goal', dest, -1, 0.4*u, 8)\n]\nfor phase, target, grip, speed, budget in plan:\n    if ended or left <= 0:\n        break\n    if phase == 'close':\n        result = robo.set_gripper(True, steps=min(4, left))\n    else:\n        if phase == 'transport':\n            budget = max(10, left-8)\n        elif phase == 'goal':\n            budget = left\n        result = robo.move_to(target, gripper=grip, step_clip=speed,\n                              max_steps=min(40, budget, left))\n    left = left - result.steps_used\n    ended = result.terminated or result.truncated"
+          }
+        ],
+        "finish": {
+          "status": "success",
+          "summary": "Complete replacement supplied. Original waypoints and speeds are retained with one state query, terminal guards, and adaptive delivery allowances. Native outcome has not been evaluated."
+        },
+        "candidate_sha256": "d7abb9f7a3c5705556d23f341cf13b9298c90b20d0d76701a1da7627322de6f9"
+      },
+      "error_type": null
+    }
+  }
+}
