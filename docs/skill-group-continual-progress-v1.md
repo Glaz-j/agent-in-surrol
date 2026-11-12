@@ -245,3 +245,40 @@ The original V2 run, V3/V4 factorial studies and expanded monitor study remain
 unchanged. This prefix provides no evidence of reduced forgetting, cross-task
 transfer or superiority of joint learning; those require the pending complete
 comparisons and task-order evaluations.
+
+## Frozen V2: thirteen-stage reconstruction
+
+The [fourth V2 prefix audit](../results/skill-group-continual-v2-20261113/learning-prefix-audit-004.json)
+passes and reconstructs all nine stages of order 0, all three joint stages of
+order 1, and order 1 / fixed / stage 0. None accepts an update. These completed
+stages account for 168 native executions and 13 model requests (260,356 tokens).
+The wider execution snapshot verifies 202 native executions, zero invalid
+execution records, and 14 requests totaling 281,865 known tokens, with no unknown
+token usage. Its additional 34 native executions and one request belong to the
+unfinished order 1 / fixed / stage 1; they are paid and verified but do not have
+a reconstructed stage-selection outcome in this audit.
+
+| Outcome among the 13 reconstructed stages | Count |
+|---|---:|
+| Valid proposal and completed candidate acquisition, original retained | 3 |
+| Invalid public result-field access | 4 |
+| Fixed-boundary control changed its required structure | 3 |
+| Historical candidate identifier reused | 2 |
+| Empty-suite compiler defect | 1 |
+
+The three valid stages are order 0 / joint / stage 0, order 0 / single / stage 0,
+and order 1 / joint / stage 0. For the latter, the original and both learned
+candidate plans complete 3/4 development cases. Runtime resource costs are
+0.905, 1.065 and 1.145, respectively, so retaining the original is consistent
+with the frozen objective. Each candidate also has a fixed version that
+regresses one original success; those failures remain in acquisition evidence.
+No accepted update means this prefix cannot demonstrate continual improvement
+or reduced forgetting. Nor is preserving the original a learned retention gain.
+
+The fixed branch has no valid completed acquisition stage in this prefix,
+although its next proposal is valid and has begun physical evaluation. Therefore
+these counts do not establish joint-versus-fixed superiority. The compiler and
+proposal-interface defects, the model's public-API mistakes, and valid but
+unhelpful candidates are reported separately. The original frozen study and its
+full costs remain preserved; the corrective V3's first-stage validity is not a
+matched statistical estimate of an improved proposal success rate.

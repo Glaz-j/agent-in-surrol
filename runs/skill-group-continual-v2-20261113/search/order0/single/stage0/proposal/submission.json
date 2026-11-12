@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "grasp_transaction_v1",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or release or next_release or length >= 6",
+        "max_statements": 6,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "transaction_native_control_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Conservative executable control. Both supplied development executions already achieved native success in six steps; there is no verified failed episode requiring intervention. This version preserves those calls, their results, and their cost.",
+          "failure_boundary": "Does not repair grasp geometry, premature holding checks, or stale-height calculations. Its role is to retain an unchanged alternative while the conditional repair is validated.",
+          "applicability": "True",
+          "body": "result = original(args)\nreturn result"
+        },
+        {
+          "id": "transaction_pregrasp_lift_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The documented grasp failure is temporally coupled: closure is not yet attachment, and re-reading a raised grasp point can produce an excessive lift target. Preserve a pre-closure anchor through the first closed move. This is a preventive proposal grounded in the supplied API evidence, not a claimed improvement on the two successful reach executions.",
+          "failure_boundary": "Only repairs the first nearly vertical, closed-gripper lift following closure in the same group. Does not retry missed grasps, change orientation channels, alter lateral transport, or propagate anchors across cells, barriers, branches, or helper invocations. A later unrelated upward target must not be treated as the initial lift.",
+          "applicability": "group.get('has_grip', False) and (method == 'set_gripper' or method == 'move_to')",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nanchor_key = ('preclose_anchor', arm)\npending_key = ('initial_lift_pending', arm)\nif method == 'set_gripper':\n    memory[pending_key] = False\n    if args['close']:\n        s = robo.state(arm=arm)\n        if s.grasp_point is not None and not s.holding:\n            u = 0.01 * s.world_scale\n            if np.linalg.norm(np.array(s.tip_pos) - np.array(s.grasp_point)) <= 0.25 * u:\n                memory[anchor_key] = tuple(s.grasp_point)\n                memory[pending_key] = True\n    result = original(values)\n    if result.terminated or result.truncated:\n        memory[pending_key] = False\nelse:\n    if memory.get(pending_key, False):\n        memory[pending_key] = False\n        if args['gripper'] < 0:\n            s = robo.state(arm=arm)\n            anchor = memory[anchor_key]\n            u = 0.01 * s.world_scale\n            target = list(args['xyz'])\n            target_xy = np.linalg.norm(np.array(target[:2]) - np.array(anchor[:2]))\n            tip_xy = np.linalg.norm(np.array(s.tip_pos[:2]) - np.array(anchor[:2]))\n            if not s.holding and target_xy <= 0.25 * u and tip_xy <= 0.25 * u and target[2] > anchor[2] + u:\n                target[2] = min(target[2], anchor[2] + 3.5 * u)\n                values['xyz'] = target\n                clip = args.get('step_clip')\n                if clip is not None:\n                    values['step_clip'] = min(clip, 0.4 * u)\n    result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Keep descent, closure, the intervening height assignment, and initial lift eligible for one group, but isolate releases and observation boundaries. The dependency is the documented two-phase grasp and stale moving grasp-point height, not task identity. The source already freezes its grasp point correctly, so retaining an unchanged control is important. Opaque statements and source-cell boundaries still limit actual grouping."
+    },
+    {
+      "id": "local_motion_roles_v1",
+      "parents": [],
+      "structure": {
+        "cut_expression": "1",
+        "max_statements": 1,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "local_precise_grasp_descent_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Localize the documented repair for descending below the grasp point or using coarse final approach settings. Restrict it to open-jaw calls already declaring a yaw channel, and check live geometry before changing anything. The supplied reach calls do not declare a yaw target and therefore run unchanged without an added query.",
+          "failure_boundary": "Does not infer a rotation channel, change pitch-mode actions, create a hover, retry a grasp, or repair a large lateral error. Only a target already close to the live grasp point qualifies. Supplied evidence does not yet establish a success-rate gain for this version.",
+          "applicability": "method == 'move_to' and args['gripper'] >= 0 and args.get('target_yaw') != None",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif not s.holding and s.grasp_point is not None:\n    u = 0.01 * s.world_scale\n    target = list(args['xyz'])\n    g = s.grasp_point\n    xy_error = np.linalg.norm(np.array(target[:2]) - np.array(g[:2]))\n    if xy_error <= 0.25 * u and abs(target[2] - g[2]) <= 0.2 * u:\n        target[2] = max(target[2], g[2])\n        values['xyz'] = target\n        clip = args.get('step_clip')\n        values['step_clip'] = 0.3 * u if clip is None else min(clip, 0.3 * u)\n        tol = args.get('tol')\n        values['tol'] = 0.02 * u if tol is None else min(tol, 0.02 * u)\n        if s.object_yaw is not None:\n            values['target_yaw'] = s.object_yaw\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "local_empty_traverse_speed_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Separate empty free-space speed selection from precision descent and loaded transport. The API supports a full unit for empty reach motion and 0.8 unit for empty traversals above a movable object. The two verified reach executions already use the full-unit setting, so their commanded motion is preserved; the additional public query is an explicit validation cost, not a claimed saving.",
+          "failure_boundary": "Never accelerates closed-jaw moves or an arm currently holding an object. With a movable object, both endpoints must be above its live grasp point and the move must be long. This endpoint check is not a general collision planner. No budget, horizon, target, orientation, or tolerance is changed.",
+          "applicability": "method == 'move_to' and args['gripper'] >= 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif not s.holding:\n    u = 0.01 * s.world_scale\n    requested = args.get('step_clip')\n    current_clip = 0.4 * u if requested is None else requested\n    if s.grasp_point is None:\n        values['step_clip'] = min(u, max(current_clip, u))\n    else:\n        target = args['xyz']\n        distance = np.linalg.norm(np.array(target) - np.array(s.tip_pos))\n        clearance = s.grasp_point[2] + u\n        if s.tip_pos[2] >= clearance and target[2] >= clearance and distance >= 2.0 * u:\n            values['step_clip'] = min(u, max(current_clip, 0.8 * u))\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "An atomic structural alternative isolates incompatible motion repairs: a final grasp descent needs exact height and slow motion, whereas an empty traverse can safely use a larger step cap under explicit geometric conditions. Neither repair needs later arguments or group memory. This tests repair locality and query cost against transaction grouping without claiming unobserved development outcomes or overriding the successful native reach behavior."
+    }
+  ]
+}
