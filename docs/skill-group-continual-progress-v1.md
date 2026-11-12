@@ -101,3 +101,44 @@ learning benefit. Later stages and the independent checkpoint evaluation are
 outside this published snapshot. The [prefix auditor](../scripts/audit_skill_group_continual_prefix.py)
 reconstructs completed learning stages without representing a live prefix as a
 finished evaluation.
+
+The later [six-checkpoint prefix audit](../results/skill-group-continual-v2-20261113/learning-prefix-audit-003.json)
+reconstructs all three joint stages and all three fixed-boundary stages in the
+first arrival order: **64 valid native executions and six model requests /
+122,007 tokens**, with no accepted update. Five requests were rejected: one
+reused candidate ID, one invalid public return field, two changes to the fixed
+structure, and the empty-suite compiler defect described below. These are
+proposal/compilation outcomes, not five failed physical trials. The fixed branch
+has not acquired valid candidate execution evidence in this prefix, so this
+snapshot cannot establish a fair joint-versus-fixed learning comparison.
+
+Audit attempt 002 is retained as a failed audit invocation: it ran under Windows
+Python rather than the frozen native WSL environment and stopped at the
+implementation/environment identity check. Attempt 003 ran in the required WSL
+environment and passed without changing frozen sources or experiment artifacts.
+
+## Compiler rejection diagnosis
+
+Order 0 / fixed stage 1 exposes a compiler defect: specializing a method removes
+the only nested statement from a still-live `if` body. The original generated
+version parses correctly, but the emitted prelude contains an empty required
+suite. This rejection is infrastructure failure, not physical skill failure.
+
+The [static replay](../results/skill-group-continual-v2-20261113/empty-suite-diagnostic-001.json)
+uses the exact rejected response, two candidates, four parent programs and two
+fixed-version choices per candidate: the frozen compiler passes 10/16 native
+validation combinations; a separate
+[suite-preserving compiler](../repro/skill_group_suites/compiler.py) passes 16/16.
+It inserts `pass` only into emptied required bodies and preserves the enclosing
+condition or iterator, including its side effects and exceptions. Seven new
+differential tests and the existing specialization/constant-folding tests pass
+in the native WSL environment. The full-dispatch test compares the generic and
+revised generated runtimes, including state-query counts, skill memory, public
+return values, execution logs and partial progress through a native exception.
+No new model request or physical episode was used.
+
+The revised compiler is not substituted into any frozen study. The original
+rejection and model costs remain intact; passing compilation alone does not
+establish execution correctness, learning benefit or transfer. Before use in a
+new physical study, the compiler revision needs its own frozen implementation
+and native execution validation.
