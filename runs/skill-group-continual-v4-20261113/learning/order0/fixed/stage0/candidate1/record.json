@@ -1,0 +1,1749 @@
+{
+  "status": "valid_candidate",
+  "candidate": {
+    "id": "o0_fixed_s0_fast_offset_completion",
+    "parents": [],
+    "structure": {
+      "cut_expression": "0",
+      "max_statements": 4,
+      "interface_mode": "sequence"
+    },
+    "versions": [
+      {
+        "id": "efficient_grasp_chain_v1",
+        "parents": [],
+        "scope": "psm",
+        "rationale": "Use the same observed approach/closure/lift phases but test a different cost tradeoff: full-speed empty hover, 0.4-unit precise final approach, and 0.5-unit vertical lift. Pre-grasp geometry stored during closure distinguishes a vertical lift from lateral transport. Four-step closure is retained because the constraint appears only after lifting.",
+        "failure_boundary": "Faster motion is a hypothesis supported by the supplied speed guidance, not verified by the two reach traces. It may lose grasp reliability relative to the precise version. It applies only to single-arm movable-object states and does not accelerate lateral held transport, reduce closure below four steps, or retry failed grasps.",
+        "applicability": "(method == 'set_gripper' and args.get('close', True)) or (method == 'move_to' and (args.get('target_yaw') != None or group.get('has_grip', False)))",
+        "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\nif s.n_arms == 1 and s.grasp_point is not None:\n    if method == 'set_gripper':\n        values['steps'] = max(4, args.get('steps', 4))\n        memory['close_point'] = tuple(s.grasp_point)\n        memory['close_arm'] = arm\n        memory['lift_pending'] = True\n    elif method == 'move_to':\n        p = np.array(args['xyz'], dtype=float)\n        g = np.array(s.grasp_point, dtype=float)\n        if args['gripper'] > 0 and not s.holding and np.linalg.norm(p[:2] - g[:2]) <= 0.2 * u:\n            if abs(p[2] - g[2]) <= 0.2 * u:\n                values['step_clip'] = 0.4 * u\n                tol = args.get('tol')\n                values['tol'] = min(tol if tol is not None else 0.02 * u, 0.02 * u)\n            elif p[2] > g[2] + u:\n                values['step_clip'] = u\n        if args['gripper'] < 0 and memory.get('lift_pending', False) and memory.get('close_arm') == arm:\n            base = np.array(memory['close_point'], dtype=float)\n            if np.linalg.norm(p[:2] - base[:2]) <= 0.2 * u and p[2] > base[2] + u:\n                values['step_clip'] = 0.5 * u\n                memory['lift_pending'] = False\nresult = original(values)\nreturn result"
+      },
+      {
+        "id": "live_offset_goal_completion_v1",
+        "parents": [],
+        "scope": "psm",
+        "rationale": "Unlike the precision candidate's uncorrected vertical descent, use measured tip-minus-achieved-goal displacement to compensate a held object's offset during horizontal transport, then recompute the residual after transport before one final delivery leg. This uses the public success geometry rather than assuming the object follows the tip exactly.",
+        "failure_boundary": "Only ordinary single-arm held-object delivery is changed; fixture geometry and non-holding states fall through. Rigid offset compensation can be inaccurate if the grip slips during motion. The extra state reads and final motion are paid, no rollback or repeated correction is used, and no result after episode termination is followed by motion. This remains an unvalidated repair proposal.",
+        "applicability": "method == 'move_to' and args.get('gripper', 1) < 0 and not group.get('has_grip', False)",
+        "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\ncomplete = False\nif s.n_arms == 1 and s.holding and s.place_point is not None:\n    goal = np.array(s.desired_goal, dtype=float)\n    place = np.array(s.place_point, dtype=float)\n    target = np.array(args['xyz'], dtype=float)\n    if np.linalg.norm(place - goal) <= 0.02 * u and np.linalg.norm(target[:2] - place[:2]) <= 0.2 * u and target[2] > goal[2] + 0.2 * u:\n        offset = np.array(s.tip_pos, dtype=float) - np.array(s.achieved_goal, dtype=float)\n        target[0] = target[0] + offset[0]\n        target[1] = target[1] + offset[1]\n        values['xyz'] = target.tolist()\n        complete = True\nresult = original(values)\nif result.terminated or result.truncated or not result.reached:\n    return result\nif complete:\n    after = robo.state(arm=arm)\n    if after.holding and not after.terminated and not after.truncated and after.steps_left >= 2 and after.goal_dist > 0.02 * u:\n        residual = np.array(after.desired_goal, dtype=float) - np.array(after.achieved_goal, dtype=float)\n        destination = np.array(after.tip_pos, dtype=float) + residual\n        result = robo.move_to(destination.tolist(), gripper=-1, arm=arm, target_yaw=args.get('target_yaw'), target_pitch=args.get('target_pitch'), tol=0.02*u, step_clip=0.4*u, max_steps=min(12, after.steps_left))\nreturn result"
+      }
+    ],
+    "rationale": "A behaviorally distinct throughput-and-offset candidate under exactly the same fixed structure. It changes approach and vertical-lift speeds and replaces uncorrected delivery with live held-object offset compensation. Direct object-free reaches still run unchanged. Its additional physical interventions are bounded, paid proposals for the supplied manipulation prefix, not claims of new evaluation results."
+  },
+  "ref": {
+    "study_manifest_sha256": "b3a2bd96b95b08e98f99b0771b60900811f0e949ccf20a1f69fe946d168be9e9",
+    "path": "search/order0/fixed/stage0/proposal/submission.json",
+    "sha256": "43923d30125e2827be5faee3f49f847ca7d56987dff47c698ba86009b21b476a"
+  },
+  "label": "order0/fixed/stage0/candidate1",
+  "observed": {
+    "development-p3-s1370-clean": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/observed/development-p3-s1370-clean",
+        "task": "NeedleReach",
+        "source": 0,
+        "seed": 1370,
+        "condition": "adaptive-44a1d2ed3d347705",
+        "program_sha256": "5bf08c2e595e3d78115963e3ac537736c92e0eef26be8011f5dbf6e27d44c799",
+        "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "dc2187e0a395d29ac5f6620b4e401085e9778a85a23432fb04f5c938cafb9f4a",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "c36f34e4219934d0458c08c7b1c6c55cce0633d020c6f6695b74eebeac3114ab",
+        "initial_observation_sha256": "7995aec4a4b96d6089c24f5085dbeb2e7581ad7df27bd91a3b27c42822899940",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "e825ef069906891c4867b3408b1ec23519ead335cbeb531b3c432c8c3db41af8",
+        "startup_s": 2.986934144006227,
+        "finish": {
+          "status": "success",
+          "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+          "environment_terminated": true
+        },
+        "execution_s": 0.27533330500591546,
+        "responses_consumed": 2,
+        "responses_available": 2,
+        "env_steps": 6,
+        "path_world_per_arm": [
+          0.41886253072229096
+        ],
+        "path_m_per_arm": [
+          0.08377250614445819
+        ],
+        "path_m_total": 0.08377250614445819,
+        "action_count": 6,
+        "primitive_count": 4,
+        "public_state_queries": 3,
+        "total_wall_s": 3.324313703997177,
+        "evidence_sha256": {
+          "actions.json": "ec0f1832566c4d8256d2aacae58b58643e9d8486fcca0caa291e1942f2d88f35",
+          "attempt.json": "30975cd17ec681fbc50bf11c81ed79a0bdca5a3b3e6513ccf4958686e21aec71",
+          "calls.jsonl": "59d07618a18202bfecd7a7b2135c4da5e963fa8ca77ff5895935fa8ae8882a75",
+          "card.json": "b95ab81db9f9417c58010a0a6045bc46c54a27f2ed26708033f0bb1386657584",
+          "dispatch.jsonl": "c0cfd80e13aa003cafb3b54edc1812e683e13b5a5fb896ed126614fd084f20e7",
+          "final_state.json": "cac0f9fa54bea83576d4d5b1ae01d775138cb627a9831dd912c49b4b2ede0a4c",
+          "generation.json": "bb99b4223813d1cb6b37105746f490bafe27f562ff260a20114393788bc62266",
+          "host_diagnostics/observation.json": "8eecf77471571e9d47276d22b7da601302c8ae02d24f165b25ca77c195c0a83b",
+          "host_diagnostics/scene.json": "ad905ad6c050039323c81ebcdbc6669d595c186230fc66fbd2f844b9e3792ba1",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "284458e4d8858fbcf96b0a331c51f54da7061db6087da22005539c90b117947e",
+          "native_runtime/openai_events.jsonl": "c6968189d17a60650801d34c895c1074ba37169f04236745ab890b547cfb6bdd",
+          "program.json": "342ab7e3937bb70ea024b7c5aa50eba188fea1c5b2c7bda80d1689e23418679d",
+          "prompt.txt": "dc40916b011c382a7256b60c4ec99ff742400e53a804b6815c344810cdd629ed",
+          "public_trace.json": "3f7263ca12829187054f505f3d62e0d4ab5235fd556271aea9b20e11e29b6934",
+          "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+          "tool_turns.json": "ffc4e59adc968b968649d806343f5692d7a5c9fb27ee4ba14981d2549233f6ad",
+          "workspace/cell_001.py": "9df65f36a9426b74173c112ec0a7903fc37ddc900d7966b7871da326705f6ddb"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "91ea9cf1e46b9105c88a2677068a05bbfcd10d6de29c4e179811bec3ea281f5c",
+        "process_sha256": "8dce6f6b9e28387c222e0ee6a9ff78130fd2ce3aeec7e5f59cfe2d7fa861ebbc",
+        "result_sha256": "bde2e8b76b0c2276e29c09cc6e28b88791cf7b1f3e06bacd7eaeff7ca65e21a8",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/observed/development-p3-s1370-clean/result.json"
+    },
+    "development-p3-s1371-strong": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/observed/development-p3-s1371-strong",
+        "task": "NeedleReach",
+        "source": 0,
+        "seed": 1371,
+        "condition": "adaptive-0bd6cbce5f9b55b5",
+        "program_sha256": "5bf08c2e595e3d78115963e3ac537736c92e0eef26be8011f5dbf6e27d44c799",
+        "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "dc2187e0a395d29ac5f6620b4e401085e9778a85a23432fb04f5c938cafb9f4a",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "57c8cc96186dc224aa290a6d6b2279cc8fc91d9b3c1770ef5ad263455a71c4e2",
+        "initial_observation_sha256": "47649144cfc5cef41cb8bba1b7575626bf833e3e434e3d0b08da77afca7d1a50",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "4f01f0b97a83c62e0754f492dc76885bca848a4c531cfe3801f0a0c92140730f",
+        "startup_s": 2.8981693429959705,
+        "finish": {
+          "status": "success",
+          "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+          "environment_terminated": true
+        },
+        "execution_s": 0.3188172349910019,
+        "responses_consumed": 2,
+        "responses_available": 2,
+        "env_steps": 6,
+        "path_world_per_arm": [
+          0.39977129573678505
+        ],
+        "path_m_per_arm": [
+          0.07995425914735702
+        ],
+        "path_m_total": 0.07995425914735702,
+        "action_count": 6,
+        "primitive_count": 4,
+        "public_state_queries": 3,
+        "total_wall_s": 3.300546957005281,
+        "evidence_sha256": {
+          "actions.json": "d13cbc3c43a0a05fe8f09359f5f18917f19ec5eef60a7065406466968d679aa0",
+          "attempt.json": "2f24922a340de71d17eb7f82d9e3ad792948f6757cb9929b6dce0a697f657491",
+          "calls.jsonl": "eadf06d02923069223c25203e5e4b6d77b050168f4f508f3afa754e2d126e6e0",
+          "card.json": "ca4e1406ff9575cb9ccdb8f88d4d8eb70131bb88ae4f4667294f62507f4a4f4f",
+          "dispatch.jsonl": "c0cfd80e13aa003cafb3b54edc1812e683e13b5a5fb896ed126614fd084f20e7",
+          "final_state.json": "8a680b8b9b59a1a75049ff609620095667661e42f5d1b5a3069ff41a54f2e16d",
+          "generation.json": "2e5fc0a7b9c69519a040178eb750c30ff7e04355e4cfcfca6773e25d6af75da9",
+          "host_diagnostics/observation.json": "2deb679652d1721fe91f993b3a34de8d8258a955853a4a24c4a018af67290b07",
+          "host_diagnostics/scene.json": "a9c8072e2de2f26a2adcb829916da351a059a19c4e0f3d7b41bd0e34b3945a82",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "1f8c2bcac8e84ea76372a14d9219625c3d6daf2e25208ab57a00888685a4c76a",
+          "native_runtime/openai_events.jsonl": "bfa0f5b9f1860c06a7aa1132db222d555e36bc54ed01e9d8e15197c5dcdd1631",
+          "program.json": "342ab7e3937bb70ea024b7c5aa50eba188fea1c5b2c7bda80d1689e23418679d",
+          "prompt.txt": "a687918256b2f0bee171facad9de50842878fa0c25a7060ec964e7423f16a04e",
+          "public_trace.json": "5312e9d8901430bed332c89b6a025f5619fd1f9760fbbbe9d63d0d5790a40dc0",
+          "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+          "tool_turns.json": "5c81e64271d8ff8f77299dde1a448c63f5ac6bdaa48bb5c8bcdb1a5320d7495f",
+          "workspace/cell_001.py": "9df65f36a9426b74173c112ec0a7903fc37ddc900d7966b7871da326705f6ddb"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "1e244d5857d3fe06d20acf90b8e0712bb580175e635467720524e4c6c0b73027",
+        "process_sha256": "9dc20d1a6a222eb11c677ffcf4575afb7e04ae959bef23ccbb22f30e74e13882",
+        "result_sha256": "a58748dac3383a33e2566a6778ef4cc774debc0cecf6d8dd82405cc5cb2d77dd",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/observed/development-p3-s1371-strong/result.json"
+    },
+    "development-p4-s1370-clean": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/observed/development-p4-s1370-clean",
+        "task": "NeedlePick",
+        "source": 2,
+        "seed": 1370,
+        "condition": "adaptive-44a1d2ed3d347705",
+        "program_sha256": "827bfdc53bbc7e4e97c613197d51059e9382c6e851036ae92030e67a1d916460",
+        "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "f593490009f1c761523430ba4c23f3b2d527c5ab3ab57a9b3c63e3aba0257f76",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "3d195ba91365bcd54024c389bf54eaa3ecb6069ee76a32f1814dda293bd9ffc2",
+        "initial_observation_sha256": "345edffc8c362deec140a1a7577a2d71d4196ec02828a9f11fc095f7566ccf55",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "e78ad2e7567e63dfbfb52164fb1bad3ee5e704eb7e6eea535c4b3611b1143ed9",
+        "startup_s": 2.583596206997754,
+        "finish": {
+          "status": "success",
+          "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+          "environment_terminated": true
+        },
+        "execution_s": 0.9559738609968917,
+        "responses_consumed": 4,
+        "responses_available": 4,
+        "env_steps": 31,
+        "path_world_per_arm": [
+          0.6949986181876209
+        ],
+        "path_m_per_arm": [
+          0.13899972363752416
+        ],
+        "path_m_total": 0.13899972363752416,
+        "action_count": 31,
+        "primitive_count": 11,
+        "public_state_queries": 6,
+        "total_wall_s": 3.615924439000082,
+        "evidence_sha256": {
+          "actions.json": "a9bc545dda73ec0dc905c7b52b89ab6bc85ce968dae15579bb7050960eaadd69",
+          "attempt.json": "79478d80607c7ecaa6f13f5c500a7d54014595dde55df64684bc38421cbc32bb",
+          "calls.jsonl": "e9a82d30bfccc889533b91709c63a62e9260f2cc402e6cd6b3fe4c88013eecc1",
+          "card.json": "f89da4362d3e4c5926710da2ddf48afce08c40059d7672f9b795abc306c19d24",
+          "dispatch.jsonl": "f047481cc5df7b4000b4c599a97559d890333554c759c2f3747ac2b111ccb9f2",
+          "final_state.json": "6d3f5ffc691ab93e145f2aed293104592b8fc5dd0eea5d82923f55ee51201d8c",
+          "generation.json": "f7d7713dae595e8a2c47449d683d6be3d834b5b72c5b2b1d419a9b0293e81cd8",
+          "host_diagnostics/observation.json": "16210f3c860124541243988bb6ce2f7220f923001810d2c9344cacbcd3fff9b8",
+          "host_diagnostics/scene.json": "b804191daba364de604dbc8cc11b1be1367104c0a79294af6a1929c657e4399b",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "b0c8ffdb72e2a7f08e3f5643872d7c0d7550ad3b1a8a7f8eb524ce755d26a78f",
+          "native_runtime/openai_events.jsonl": "f4ecb155d66fbb7a1061abbaabf0621d77e936384b6aef82c265ed9166bd26af",
+          "program.json": "753d302fe52bbd592ec9fef87c05445249105380ce60ff68b25a41f629d27b7d",
+          "prompt.txt": "5e350ed9afbbfafcfb7709fc634aaea7652b50c7a03e4acd15c7ed79975a44ae",
+          "public_trace.json": "d3628e3654bb6019e4929b67b44b5aeb7268d11eb77b594e5d8cafdfdad16fa0",
+          "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+          "tool_turns.json": "988c4bdcc6df3fc7b3b36a0370183a76551a188d249eefe6bd93a4dcd906bcb2",
+          "workspace/cell_001.py": "aa00948b7c4d58e3df4b65fc6618d11724212e00fef6c82b4349c99256ac8581",
+          "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+          "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "17450a7b590dab518651c96b6bc9c9c76774e796b7eaf846403aca56fa0f518f",
+        "process_sha256": "7af717b494bfa50c165e10f12d9e8564a29f1b6e93d4d115bf17b321d1197aaf",
+        "result_sha256": "4fed26e7471d0bbb388a52f86c7b521234089ea2b4adff10f9a28e14db93a371",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/observed/development-p4-s1370-clean/result.json"
+    },
+    "development-p4-s1371-strong": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/observed/development-p4-s1371-strong",
+        "task": "NeedlePick",
+        "source": 2,
+        "seed": 1371,
+        "condition": "adaptive-0bd6cbce5f9b55b5",
+        "program_sha256": "827bfdc53bbc7e4e97c613197d51059e9382c6e851036ae92030e67a1d916460",
+        "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "f593490009f1c761523430ba4c23f3b2d527c5ab3ab57a9b3c63e3aba0257f76",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "e34869098a9558e2bca0e2485023b0b6cd70dd7677f53fcc783c6771e9b7dc15",
+        "initial_observation_sha256": "e8be7bf265f6f13f28fd8b83438216c51230ed894a793d504ab05141c47556b1",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "fc6fac449d52bbde0ba89a39a1972b20e613996c0625a3a0753563f66f753da3",
+        "startup_s": 2.571682162990328,
+        "finish": {
+          "status": "success",
+          "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+          "environment_terminated": true
+        },
+        "execution_s": 1.0494430359976832,
+        "responses_consumed": 4,
+        "responses_available": 4,
+        "env_steps": 38,
+        "path_world_per_arm": [
+          0.7352555116777646
+        ],
+        "path_m_per_arm": [
+          0.1470511023355529
+        ],
+        "path_m_total": 0.1470511023355529,
+        "action_count": 38,
+        "primitive_count": 11,
+        "public_state_queries": 6,
+        "total_wall_s": 3.6893896729889093,
+        "evidence_sha256": {
+          "actions.json": "3b12ec33d752eb02fb7acd8cf12493250ef9c6c4ef477bd4d0f188c5673e07fd",
+          "attempt.json": "3179fcb030297f960ab4624059e4659cf0705dd2a2a7d03fd1f14305033f2c6f",
+          "calls.jsonl": "7236c2571f24e4db7bf2bb2df6af0b864263ee8c9921e9b40b43d2032562cedc",
+          "card.json": "d81f4fe271fa5318b3e0f0c0d9585d4301ece9bcf015bf48175b7dd248d11990",
+          "dispatch.jsonl": "f047481cc5df7b4000b4c599a97559d890333554c759c2f3747ac2b111ccb9f2",
+          "final_state.json": "e339d0308ff0b974531e253613827a1a4d34b3c2eae1f68043ee9b6184b9aac4",
+          "generation.json": "907f0932e66ccb2d74769133c69e52148a84590e4152b3ee47588f08643d220c",
+          "host_diagnostics/observation.json": "13d25b2a7fb430b0854cc91d6147e9d2c425cac3581a6c93f0f283ae3bb152bf",
+          "host_diagnostics/scene.json": "2d6001977c703e2cdeb7f08384d8e6527ef7ff4d5de1a66c6f3b6ef80e3c3dfa",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "ac7c8e53b42149c4ad8158cf59a440fafc21af74f5a1c094044453cbfbf7756b",
+          "native_runtime/openai_events.jsonl": "7def329c0afe6d3d837eda2ad55af5af04dfa5d85e9e94e304b631b1f0055b07",
+          "program.json": "753d302fe52bbd592ec9fef87c05445249105380ce60ff68b25a41f629d27b7d",
+          "prompt.txt": "2a38efee7a5143ed75c603cee05ce5a9cce038619bcd6fd7b525b0be8bab038a",
+          "public_trace.json": "e8ca1c5c4589b857f4e11d313df4c07bebc61b6b040cd342cf76fbf5050b57c5",
+          "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+          "tool_turns.json": "cf34ca24cabb2c043799c6a3c1b416719f06946cb5b8c1bc464c2b5156bcd338",
+          "workspace/cell_001.py": "aa00948b7c4d58e3df4b65fc6618d11724212e00fef6c82b4349c99256ac8581",
+          "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+          "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "7b0a661bbf62a39f4f2e3d99facb91a14c8ccad4e8bad99c5d271f20cf2c72f1",
+        "process_sha256": "c2c190c8f9fb6beeb61bf81a779a8d0b51110d1fe998f572c845cdc8d0b3ec2c",
+        "result_sha256": "4b30adda0992872de662362b78ef6f2a3ea54d571f3e6fa388e0f03e6b39882a",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/observed/development-p4-s1371-strong/result.json"
+    }
+  },
+  "fixed": {
+    "efficient_grasp_chain_v1": {
+      "development-p3-s1370-clean": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p3-s1370-clean",
+          "task": "NeedleReach",
+          "source": 0,
+          "seed": 1370,
+          "condition": "adaptive-44a1d2ed3d347705",
+          "program_sha256": "fef32b81e9c33d323c53224f58f1f2f953419c44d7a611fade3632b670668b62",
+          "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "db362ccd489d1bf8e6824f1fe8973cbf1fbb9d5d670061c7e214bd557888541a",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "c36f34e4219934d0458c08c7b1c6c55cce0633d020c6f6695b74eebeac3114ab",
+          "initial_observation_sha256": "7995aec4a4b96d6089c24f5085dbeb2e7581ad7df27bd91a3b27c42822899940",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "e825ef069906891c4867b3408b1ec23519ead335cbeb531b3c432c8c3db41af8",
+          "startup_s": 2.8602100759890163,
+          "finish": {
+            "status": "success",
+            "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+            "environment_terminated": true
+          },
+          "execution_s": 0.2298823079909198,
+          "responses_consumed": 2,
+          "responses_available": 2,
+          "env_steps": 6,
+          "path_world_per_arm": [
+            0.41886253072229096
+          ],
+          "path_m_per_arm": [
+            0.08377250614445819
+          ],
+          "path_m_total": 0.08377250614445819,
+          "action_count": 6,
+          "primitive_count": 4,
+          "public_state_queries": 3,
+          "total_wall_s": 3.133143431987264,
+          "evidence_sha256": {
+            "actions.json": "ec0f1832566c4d8256d2aacae58b58643e9d8486fcca0caa291e1942f2d88f35",
+            "attempt.json": "4f631540c5cde102f011544ccc88e6c19ded9c0aa402a7c63b47f7c4a04a9d2d",
+            "calls.jsonl": "f07e1485c647bfa932d93090ba80436456217daeabea30c6e069a632038cd0a4",
+            "card.json": "b95ab81db9f9417c58010a0a6045bc46c54a27f2ed26708033f0bb1386657584",
+            "dispatch.jsonl": "a844e7626c0f541ac42eb5b003a58cfaaf062d110812721186bfca9fb2e681ca",
+            "final_state.json": "cac0f9fa54bea83576d4d5b1ae01d775138cb627a9831dd912c49b4b2ede0a4c",
+            "generation.json": "95053ea3a2a7270868b6ef4dd770bd62552074b77a52f7e25db3e9a454da8b54",
+            "host_diagnostics/observation.json": "8eecf77471571e9d47276d22b7da601302c8ae02d24f165b25ca77c195c0a83b",
+            "host_diagnostics/scene.json": "ad905ad6c050039323c81ebcdbc6669d595c186230fc66fbd2f844b9e3792ba1",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "8441cfea7549d94f1ff60e1679c78a2939af9bcaf7c401a50793a9880edf9d53",
+            "native_runtime/openai_events.jsonl": "56c39ed7b20344325183f3c38abfb8b2dada1224a3e9d8165c33ec27fd8e1817",
+            "program.json": "7a8913270977d356c10346d8255e065deb966969244f5dd6fd295f76005a7692",
+            "prompt.txt": "dc40916b011c382a7256b60c4ec99ff742400e53a804b6815c344810cdd629ed",
+            "public_trace.json": "f230f1e3fabe2166c9c90876d48520541432246acaa15a6910fa9765d98b0b12",
+            "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+            "tool_turns.json": "8d63456db7bb816ee6f5eafad0c50daa194205e96d3ea9db945cbf789d1dbc43",
+            "workspace/cell_001.py": "abf239e1caa624c09332ad9f1ad78de913d76ec01a5eb8a21db62dcae68098af"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "62e237177bec2e0f62a834cea0bb497843292acbf915c40681664d9876612062",
+          "process_sha256": "00ed3380b835ebabc1d592365944732585087123805cbeb9d2e99298e3c851a5",
+          "result_sha256": "856ec69881f1e9fa48aabd59208cb70f6cd7893ef1f9359bfd30ec56fde98026",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p3-s1370-clean/result.json"
+      },
+      "development-p3-s1371-strong": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p3-s1371-strong",
+          "task": "NeedleReach",
+          "source": 0,
+          "seed": 1371,
+          "condition": "adaptive-0bd6cbce5f9b55b5",
+          "program_sha256": "fef32b81e9c33d323c53224f58f1f2f953419c44d7a611fade3632b670668b62",
+          "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "db362ccd489d1bf8e6824f1fe8973cbf1fbb9d5d670061c7e214bd557888541a",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "57c8cc96186dc224aa290a6d6b2279cc8fc91d9b3c1770ef5ad263455a71c4e2",
+          "initial_observation_sha256": "47649144cfc5cef41cb8bba1b7575626bf833e3e434e3d0b08da77afca7d1a50",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "4f01f0b97a83c62e0754f492dc76885bca848a4c531cfe3801f0a0c92140730f",
+          "startup_s": 2.8364464650076116,
+          "finish": {
+            "status": "success",
+            "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+            "environment_terminated": true
+          },
+          "execution_s": 0.21196397099993192,
+          "responses_consumed": 2,
+          "responses_available": 2,
+          "env_steps": 6,
+          "path_world_per_arm": [
+            0.39977129573678505
+          ],
+          "path_m_per_arm": [
+            0.07995425914735702
+          ],
+          "path_m_total": 0.07995425914735702,
+          "action_count": 6,
+          "primitive_count": 4,
+          "public_state_queries": 3,
+          "total_wall_s": 3.1097657320060534,
+          "evidence_sha256": {
+            "actions.json": "d13cbc3c43a0a05fe8f09359f5f18917f19ec5eef60a7065406466968d679aa0",
+            "attempt.json": "14cb6fb2b3c9952114088009877fd5d0cd467885d20c15494c019576ff8e2885",
+            "calls.jsonl": "690c0433a865aaf6a6c4e4ed6d64d8e85afa0c11e7b1cb64cd15254abf5ea458",
+            "card.json": "ca4e1406ff9575cb9ccdb8f88d4d8eb70131bb88ae4f4667294f62507f4a4f4f",
+            "dispatch.jsonl": "a844e7626c0f541ac42eb5b003a58cfaaf062d110812721186bfca9fb2e681ca",
+            "final_state.json": "8a680b8b9b59a1a75049ff609620095667661e42f5d1b5a3069ff41a54f2e16d",
+            "generation.json": "075daf7c40e98a49336a9a52ccf463cb7246a91078dc88657fab3800ded0a96d",
+            "host_diagnostics/observation.json": "2deb679652d1721fe91f993b3a34de8d8258a955853a4a24c4a018af67290b07",
+            "host_diagnostics/scene.json": "a9c8072e2de2f26a2adcb829916da351a059a19c4e0f3d7b41bd0e34b3945a82",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "ac6276f67403b746135f27304ead4c45e102dc241ba5eb7a3f48b48f2e2f44a2",
+            "native_runtime/openai_events.jsonl": "62cac602491e7d7c2e74a61b4ce8b35e3ed20340bbff6a5bda69bdb67ff2225e",
+            "program.json": "7a8913270977d356c10346d8255e065deb966969244f5dd6fd295f76005a7692",
+            "prompt.txt": "a687918256b2f0bee171facad9de50842878fa0c25a7060ec964e7423f16a04e",
+            "public_trace.json": "c964bc61b1bf249bc2c3b35bed575a21f9f1a9825704045b680d0d046d9e40d3",
+            "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+            "tool_turns.json": "56407f5993ac2a2f0258bc63e094334ddd28c23ed0dbe1a5997cf3c11d129f39",
+            "workspace/cell_001.py": "abf239e1caa624c09332ad9f1ad78de913d76ec01a5eb8a21db62dcae68098af"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "6e70a3c316bb743005ef88664c7bbcf1f7c261b156c591654da31cbb8a5cf4be",
+          "process_sha256": "31ecc9b17cb5eeb9a33205c2a3c132040071c11f9a1f5062128725e5b5fedff8",
+          "result_sha256": "98ee364384f3c5f74aca0e8cc3ab11f86f8cf3cca50487faaef0711089ea3638",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p3-s1371-strong/result.json"
+      },
+      "development-p4-s1370-clean": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p4-s1370-clean",
+          "task": "NeedlePick",
+          "source": 2,
+          "seed": 1370,
+          "condition": "adaptive-44a1d2ed3d347705",
+          "program_sha256": "9e63a7f7bba2738136aacc6e5c38316c7af658cd824421584f68e138c830a2a5",
+          "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "b473989c043b53a34febc241660d9bc6d0cfa802e29c656d64f8113175f62012",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "3d195ba91365bcd54024c389bf54eaa3ecb6069ee76a32f1814dda293bd9ffc2",
+          "initial_observation_sha256": "345edffc8c362deec140a1a7577a2d71d4196ec02828a9f11fc095f7566ccf55",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "e78ad2e7567e63dfbfb52164fb1bad3ee5e704eb7e6eea535c4b3611b1143ed9",
+          "startup_s": 3.1152561720082304,
+          "finish": {
+            "status": "success",
+            "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+            "environment_terminated": true
+          },
+          "execution_s": 0.7580982509971363,
+          "responses_consumed": 4,
+          "responses_available": 4,
+          "env_steps": 28,
+          "path_world_per_arm": [
+            0.691193812303267
+          ],
+          "path_m_per_arm": [
+            0.13823876246065342
+          ],
+          "path_m_total": 0.13823876246065342,
+          "action_count": 28,
+          "primitive_count": 15,
+          "public_state_queries": 10,
+          "total_wall_s": 3.9359520639991388,
+          "evidence_sha256": {
+            "actions.json": "f7c4b86bc8b3aea18c501ae8e6a191386fea3c71d8801fe40d51ba1a165cf853",
+            "attempt.json": "9bd4bae927402bb2d17d99232b4e1f317e828620739fd446ec7a64f73e9c6696",
+            "calls.jsonl": "4e9980654a21110ab7e829c3de505ecdb44e2be2d7b0f788a1f2bbfff8c3fbc2",
+            "card.json": "f89da4362d3e4c5926710da2ddf48afce08c40059d7672f9b795abc306c19d24",
+            "dispatch.jsonl": "d179279d2fde3428f41a47975fab973f8412ea864ef054830ce3fc43265a868d",
+            "final_state.json": "b4ed220c7eef15ed980c607517f392d8b3f33191a962d5a822069f94c6ed5cc8",
+            "generation.json": "768e19d06a0fc576ebf6cef52d092d8a57255ac539df921f5745641332877428",
+            "host_diagnostics/observation.json": "16210f3c860124541243988bb6ce2f7220f923001810d2c9344cacbcd3fff9b8",
+            "host_diagnostics/scene.json": "b804191daba364de604dbc8cc11b1be1367104c0a79294af6a1929c657e4399b",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "8714d5bbea5628e8af7bbb3fe6699fac2e110a78f029b5dc9cb0b84fb3b863f1",
+            "native_runtime/openai_events.jsonl": "1aee086c09aab20601a14e42c4b20c620cdc00df9937e312d6adac19e47fd4ed",
+            "program.json": "44e2a53786ad9b075e75ec083f85eb315e180e1f339ea84a6af6058b0dce41ed",
+            "prompt.txt": "5e350ed9afbbfafcfb7709fc634aaea7652b50c7a03e4acd15c7ed79975a44ae",
+            "public_trace.json": "678a286f3bf0971895dd3d703f2fa6e475cc9872b54aa42890250fbca5181edf",
+            "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+            "tool_turns.json": "c7505dedb36cb01e97142d1b5312c15c416029adfcf054e074f856cecffd0b55",
+            "workspace/cell_001.py": "714d0bfc705666774e2011c1703ca92af4ab46d90fe65d0cea7961138eec641b",
+            "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+            "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "3f5ab260f76deb9496606b41cab3e9bbd75e34c48cf88538db722c3952341379",
+          "process_sha256": "1b153453bd897bbf62944dacf55298d5ab3dd97b2e207eef75277aa41fe03322",
+          "result_sha256": "10ae83e36b7469855684458c7c4a09eea1f9bd6802cffd8c3218f3a33f325612",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p4-s1370-clean/result.json"
+      },
+      "development-p4-s1371-strong": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p4-s1371-strong",
+          "task": "NeedlePick",
+          "source": 2,
+          "seed": 1371,
+          "condition": "adaptive-0bd6cbce5f9b55b5",
+          "program_sha256": "9e63a7f7bba2738136aacc6e5c38316c7af658cd824421584f68e138c830a2a5",
+          "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "b473989c043b53a34febc241660d9bc6d0cfa802e29c656d64f8113175f62012",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "e34869098a9558e2bca0e2485023b0b6cd70dd7677f53fcc783c6771e9b7dc15",
+          "initial_observation_sha256": "e8be7bf265f6f13f28fd8b83438216c51230ed894a793d504ab05141c47556b1",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "fc6fac449d52bbde0ba89a39a1972b20e613996c0625a3a0753563f66f753da3",
+          "startup_s": 2.884069116000319,
+          "finish": {
+            "status": "success",
+            "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+            "environment_terminated": true
+          },
+          "execution_s": 0.8308769480063347,
+          "responses_consumed": 4,
+          "responses_available": 4,
+          "env_steps": 35,
+          "path_world_per_arm": [
+            0.7358660153356934
+          ],
+          "path_m_per_arm": [
+            0.14717320306713869
+          ],
+          "path_m_total": 0.14717320306713869,
+          "action_count": 35,
+          "primitive_count": 15,
+          "public_state_queries": 10,
+          "total_wall_s": 3.7715655310021248,
+          "evidence_sha256": {
+            "actions.json": "d287f5a692379eeddddcd0fdf0ce25a41aee725a0d4531e0936699bab089ea9c",
+            "attempt.json": "4188440d65f9e55af6165c7fdc8c4799b7b097c4694b5615825908b99219c5b2",
+            "calls.jsonl": "b6259eb0f519336472494afa448fa8355c102fb40bf494005476e53947c6ac6d",
+            "card.json": "d81f4fe271fa5318b3e0f0c0d9585d4301ece9bcf015bf48175b7dd248d11990",
+            "dispatch.jsonl": "d179279d2fde3428f41a47975fab973f8412ea864ef054830ce3fc43265a868d",
+            "final_state.json": "9f0145f6108fb5ce57e1fe9060419819701731c62aa954529dc5ab76b56f0a84",
+            "generation.json": "33aa76eb6e7382dfa1ce0276719fb1ad81237258ea2d24a7a579d1e64d2d651e",
+            "host_diagnostics/observation.json": "13d25b2a7fb430b0854cc91d6147e9d2c425cac3581a6c93f0f283ae3bb152bf",
+            "host_diagnostics/scene.json": "2d6001977c703e2cdeb7f08384d8e6527ef7ff4d5de1a66c6f3b6ef80e3c3dfa",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "60bd1bd3e59b9d578c013a8f954568593b886374f85f5b66cc930a1da0840128",
+            "native_runtime/openai_events.jsonl": "ec54886f6448638ada0d220d13884b9c43180d2a5913920c5d1bb61b159bb848",
+            "program.json": "44e2a53786ad9b075e75ec083f85eb315e180e1f339ea84a6af6058b0dce41ed",
+            "prompt.txt": "2a38efee7a5143ed75c603cee05ce5a9cce038619bcd6fd7b525b0be8bab038a",
+            "public_trace.json": "bba2460d63c056970d94f1f6d0c177254390818c8b04191a789c8a9d8ed83496",
+            "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+            "tool_turns.json": "0e552f2c3309e6d90aaf79a6fd8509598fefab60234fb6c610141bf988a592df",
+            "workspace/cell_001.py": "714d0bfc705666774e2011c1703ca92af4ab46d90fe65d0cea7961138eec641b",
+            "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+            "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "a65e997abe647683a0208c477cefbc1623101788382fc794e67222b030463069",
+          "process_sha256": "657c3871a9c6a5ba1f0d9fce3f227a05483d396f232eaa3c2efd6712394983b6",
+          "result_sha256": "2178f41bc90f562f1e56965004adf2089020e3efb8af622e24056da6109ebc49",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-efficient_grasp_chain_v1/development-p4-s1371-strong/result.json"
+      }
+    },
+    "live_offset_goal_completion_v1": {
+      "development-p3-s1370-clean": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p3-s1370-clean",
+          "task": "NeedleReach",
+          "source": 0,
+          "seed": 1370,
+          "condition": "adaptive-44a1d2ed3d347705",
+          "program_sha256": "c917a8c38009eeba93886b59d177f7238e74c0af9ee349d44954730136e7086a",
+          "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "35c6fc2d79fd0d7fdef7f13a789aff07d908be7ef74108b43e08c2ac3bf4983c",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "c36f34e4219934d0458c08c7b1c6c55cce0633d020c6f6695b74eebeac3114ab",
+          "initial_observation_sha256": "7995aec4a4b96d6089c24f5085dbeb2e7581ad7df27bd91a3b27c42822899940",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "e825ef069906891c4867b3408b1ec23519ead335cbeb531b3c432c8c3db41af8",
+          "startup_s": 3.542315876999055,
+          "finish": {
+            "status": "success",
+            "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+            "environment_terminated": true
+          },
+          "execution_s": 0.33209504099795595,
+          "responses_consumed": 2,
+          "responses_available": 2,
+          "env_steps": 6,
+          "path_world_per_arm": [
+            0.41886253072229096
+          ],
+          "path_m_per_arm": [
+            0.08377250614445819
+          ],
+          "path_m_total": 0.08377250614445819,
+          "action_count": 6,
+          "primitive_count": 4,
+          "public_state_queries": 3,
+          "total_wall_s": 4.0201264819916105,
+          "evidence_sha256": {
+            "actions.json": "ec0f1832566c4d8256d2aacae58b58643e9d8486fcca0caa291e1942f2d88f35",
+            "attempt.json": "27b8fe08fc7db02eb987d9889ff73c365b6cfe4d139aa71944c61b1db3153e48",
+            "calls.jsonl": "a5dcbb074de51261da9f37ffbf60669c9b7bb60490c9139f1e117b4a0289b6e9",
+            "card.json": "b95ab81db9f9417c58010a0a6045bc46c54a27f2ed26708033f0bb1386657584",
+            "dispatch.jsonl": "3971bffc9ccb8c6317c228b5558eb86bea19832fd6fdb4f1dc065c7afd4bcca9",
+            "final_state.json": "cac0f9fa54bea83576d4d5b1ae01d775138cb627a9831dd912c49b4b2ede0a4c",
+            "generation.json": "df20e4831a7e7259b258977fdc99541ff6b3125eadb0709f4a2c40261df059d6",
+            "host_diagnostics/observation.json": "8eecf77471571e9d47276d22b7da601302c8ae02d24f165b25ca77c195c0a83b",
+            "host_diagnostics/scene.json": "ad905ad6c050039323c81ebcdbc6669d595c186230fc66fbd2f844b9e3792ba1",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "ae58d115c7228c66b9a360f89950b942744d298dadd4b900a189e44456aeeb80",
+            "native_runtime/openai_events.jsonl": "56a868cad68b1a0a93a2aef241076bbf7d7f035f3f3ede19205bee05b0d3338e",
+            "program.json": "afe1d97a9e0a6cb05cadbfdc4563eb983c4bd14bb180b6dd8039ad7856856fb2",
+            "prompt.txt": "dc40916b011c382a7256b60c4ec99ff742400e53a804b6815c344810cdd629ed",
+            "public_trace.json": "ee2ab81da91116e72dbdfa189a73709f0c97bac64b66ff79be7f3e8a64146c10",
+            "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+            "tool_turns.json": "5820562731404ae54058dd5a400daa340c1c90d54222c18f8421767a7920d156",
+            "workspace/cell_001.py": "1619bd0b0022d369f369738343be874cf80f83619876d0415d699cd3a46f65be"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "59baf3acc939847671af5f2541cfb88bdaba6dc62126cfc8257b387d8e33d49d",
+          "process_sha256": "2068c56fb35d437d24ed9257711c5851420a58982beabfcddd48d2a3789b4f98",
+          "result_sha256": "63ad732e3519bf431419c5f7a0fe3e14a19ef615648500caa707cba6e02aeb29",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p3-s1370-clean/result.json"
+      },
+      "development-p3-s1371-strong": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p3-s1371-strong",
+          "task": "NeedleReach",
+          "source": 0,
+          "seed": 1371,
+          "condition": "adaptive-0bd6cbce5f9b55b5",
+          "program_sha256": "c917a8c38009eeba93886b59d177f7238e74c0af9ee349d44954730136e7086a",
+          "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "35c6fc2d79fd0d7fdef7f13a789aff07d908be7ef74108b43e08c2ac3bf4983c",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "57c8cc96186dc224aa290a6d6b2279cc8fc91d9b3c1770ef5ad263455a71c4e2",
+          "initial_observation_sha256": "47649144cfc5cef41cb8bba1b7575626bf833e3e434e3d0b08da77afca7d1a50",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "4f01f0b97a83c62e0754f492dc76885bca848a4c531cfe3801f0a0c92140730f",
+          "startup_s": 3.593408143002307,
+          "finish": {
+            "status": "success",
+            "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+            "environment_terminated": true
+          },
+          "execution_s": 0.46669740400102455,
+          "responses_consumed": 2,
+          "responses_available": 2,
+          "env_steps": 6,
+          "path_world_per_arm": [
+            0.39977129573678505
+          ],
+          "path_m_per_arm": [
+            0.07995425914735702
+          ],
+          "path_m_total": 0.07995425914735702,
+          "action_count": 6,
+          "primitive_count": 4,
+          "public_state_queries": 3,
+          "total_wall_s": 4.131216909998329,
+          "evidence_sha256": {
+            "actions.json": "d13cbc3c43a0a05fe8f09359f5f18917f19ec5eef60a7065406466968d679aa0",
+            "attempt.json": "4edff5c0f6c4d55a05d53bdf96cb36db4072973eb7e30fb3269b8efaeed96e76",
+            "calls.jsonl": "efb4a00e4c4baf9ec5eda2996725eee4b56ce0f43e762190b7be54e86a905026",
+            "card.json": "ca4e1406ff9575cb9ccdb8f88d4d8eb70131bb88ae4f4667294f62507f4a4f4f",
+            "dispatch.jsonl": "3971bffc9ccb8c6317c228b5558eb86bea19832fd6fdb4f1dc065c7afd4bcca9",
+            "final_state.json": "8a680b8b9b59a1a75049ff609620095667661e42f5d1b5a3069ff41a54f2e16d",
+            "generation.json": "3a2f6b0cd446a852ae4908593bd8f6d24ebc590090155498dec31b4bb06b7d89",
+            "host_diagnostics/observation.json": "2deb679652d1721fe91f993b3a34de8d8258a955853a4a24c4a018af67290b07",
+            "host_diagnostics/scene.json": "a9c8072e2de2f26a2adcb829916da351a059a19c4e0f3d7b41bd0e34b3945a82",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "5d57ac4d8034e8f187acfd717e2fbca5301c01ea3ffa6a3ac4979e4a4b99cbb3",
+            "native_runtime/openai_events.jsonl": "28bb2390b3cf006661b5f487db4a0d59169df367365122ec64f4100d29a5d845",
+            "program.json": "afe1d97a9e0a6cb05cadbfdc4563eb983c4bd14bb180b6dd8039ad7856856fb2",
+            "prompt.txt": "a687918256b2f0bee171facad9de50842878fa0c25a7060ec964e7423f16a04e",
+            "public_trace.json": "08a1e2a150dd0a7c5d20c61e8d7275c60bf05ca1ca2b125be28704e113bcf186",
+            "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+            "tool_turns.json": "b2d7b9404798dbd0b6c68656b2bcbac96814474028ddef5ccefe78b1adcf8fce",
+            "workspace/cell_001.py": "1619bd0b0022d369f369738343be874cf80f83619876d0415d699cd3a46f65be"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "c944cbe2c4d4fddd39db481618e14d7e5c94ff9ec6f492179976cbb3b940133f",
+          "process_sha256": "9dc116caf82bb5f8a011f2bf8d56dda85a573f887f2829fdd11d2f4c530c1293",
+          "result_sha256": "8ce806554447b0ae332bd43d8a75f1122c8e977160966647234acd799dda400a",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p3-s1371-strong/result.json"
+      },
+      "development-p4-s1370-clean": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p4-s1370-clean",
+          "task": "NeedlePick",
+          "source": 2,
+          "seed": 1370,
+          "condition": "adaptive-44a1d2ed3d347705",
+          "program_sha256": "bd353a96673fa97b9ab3593b0d3aaf8244a1c0af830aafe7c2b30fd7264a433f",
+          "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "f9ad873bac99482d8dc21cb605b6feda70e33502f51e10f9c95fc976e09397e5",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "3d195ba91365bcd54024c389bf54eaa3ecb6069ee76a32f1814dda293bd9ffc2",
+          "initial_observation_sha256": "345edffc8c362deec140a1a7577a2d71d4196ec02828a9f11fc095f7566ccf55",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "e78ad2e7567e63dfbfb52164fb1bad3ee5e704eb7e6eea535c4b3611b1143ed9",
+          "startup_s": 4.521228213998256,
+          "finish": {
+            "status": "success",
+            "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+            "environment_terminated": true
+          },
+          "execution_s": 1.7513478019973263,
+          "responses_consumed": 4,
+          "responses_available": 4,
+          "env_steps": 31,
+          "path_world_per_arm": [
+            0.6949986181876209
+          ],
+          "path_m_per_arm": [
+            0.13899972363752416
+          ],
+          "path_m_total": 0.13899972363752416,
+          "action_count": 31,
+          "primitive_count": 12,
+          "public_state_queries": 7,
+          "total_wall_s": 6.363472559998627,
+          "evidence_sha256": {
+            "actions.json": "a9bc545dda73ec0dc905c7b52b89ab6bc85ce968dae15579bb7050960eaadd69",
+            "attempt.json": "7fabeaeca435c1d472379dea07ea01e67014f3a9193d1bef5f9a31afd4d58e26",
+            "calls.jsonl": "2dc6cf21a1541120e25ffbe45a7d174d22d89962a8d442ad0bcda8adb6a19bdb",
+            "card.json": "f89da4362d3e4c5926710da2ddf48afce08c40059d7672f9b795abc306c19d24",
+            "dispatch.jsonl": "69f480d25f657bf430b680094e3c04896cfde96eb1f449e30a95d9a32ef7e1b2",
+            "final_state.json": "6d3f5ffc691ab93e145f2aed293104592b8fc5dd0eea5d82923f55ee51201d8c",
+            "generation.json": "baa6baf3d1bb8d6580630120c35d77d603944a6c6d914b40348746290c6b5565",
+            "host_diagnostics/observation.json": "16210f3c860124541243988bb6ce2f7220f923001810d2c9344cacbcd3fff9b8",
+            "host_diagnostics/scene.json": "b804191daba364de604dbc8cc11b1be1367104c0a79294af6a1929c657e4399b",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "c58a47455e23b3ec723ec493c38a83a2a33981c9231d756c8c1281bb5a3710a0",
+            "native_runtime/openai_events.jsonl": "2caf96a8e116c1437015274a5257f1b879f21c4cb8f497cc14895e3ac7e43a34",
+            "program.json": "b125e4c43aaeb8ce9e3d98d0d8182f011ded27c476929ac94ded3327aa765514",
+            "prompt.txt": "5e350ed9afbbfafcfb7709fc634aaea7652b50c7a03e4acd15c7ed79975a44ae",
+            "public_trace.json": "ac59b1ff32025404f8f2a68714725f2320ab72a11168e2f82f43bfc539dbad07",
+            "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+            "tool_turns.json": "afad4b012fe88645a9e6f78d9237fa0c43f9dc93ed45ffd1bb58bb7b432108a2",
+            "workspace/cell_001.py": "ec924499d45faecd1fccb820e72ee4d478e1ae47d394a7dc4b62edccfc459c54",
+            "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+            "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "e5fa8831b20fb1625987ca10b823b73b7346219fade7d378d7f444a30ac09496",
+          "process_sha256": "2dce3491b14974bd259fd048c9bf9e255a91a8b6f4e24cb20f8bbcea1c1c98fe",
+          "result_sha256": "fc12796ac76b3db63222d76a8a98323bd87b529f72148456beef5ed6ec8b4608",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p4-s1370-clean/result.json"
+      },
+      "development-p4-s1371-strong": {
+        "result": {
+          "schema": "joint-adaptive-monitor-episode-v1",
+          "id": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p4-s1371-strong",
+          "task": "NeedlePick",
+          "source": 2,
+          "seed": 1371,
+          "condition": "adaptive-0bd6cbce5f9b55b5",
+          "program_sha256": "bd353a96673fa97b9ab3593b0d3aaf8244a1c0af830aafe7c2b30fd7264a433f",
+          "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+          "max_episode_steps": 50,
+          "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+          "response_sequence_sha256": "f9ad873bac99482d8dc21cb605b6feda70e33502f51e10f9c95fc976e09397e5",
+          "status": "completed",
+          "error": null,
+          "success": true,
+          "model_calls": 0,
+          "model_tokens": 0,
+          "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+          "execution_kind": "native_python_reexecution",
+          "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+          "geometry": {
+            "moved_bodies": [],
+            "delta_world": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "initial_scene_sha256": "e34869098a9558e2bca0e2485023b0b6cd70dd7677f53fcc783c6771e9b7dc15",
+          "initial_observation_sha256": "e8be7bf265f6f13f28fd8b83438216c51230ed894a793d504ab05141c47556b1",
+          "initial_images": [],
+          "trajectory_seed": null,
+          "trajectory_sha256": null,
+          "common_context_sha256": "fc6fac449d52bbde0ba89a39a1972b20e613996c0625a3a0753563f66f753da3",
+          "startup_s": 4.542016372011858,
+          "finish": {
+            "status": "success",
+            "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+            "environment_terminated": true
+          },
+          "execution_s": 1.7209324709983775,
+          "responses_consumed": 4,
+          "responses_available": 4,
+          "env_steps": 38,
+          "path_world_per_arm": [
+            0.7352555116777646
+          ],
+          "path_m_per_arm": [
+            0.1470511023355529
+          ],
+          "path_m_total": 0.1470511023355529,
+          "action_count": 38,
+          "primitive_count": 12,
+          "public_state_queries": 7,
+          "total_wall_s": 6.383063174012932,
+          "evidence_sha256": {
+            "actions.json": "3b12ec33d752eb02fb7acd8cf12493250ef9c6c4ef477bd4d0f188c5673e07fd",
+            "attempt.json": "e4c9f1cccaa71d7a2047358c9af9408dd328f4380b0a792d6b9787dfc6d1b861",
+            "calls.jsonl": "8987aeaddeb62f135bc09ee9b9cca73a451136d27c71a083238186f7695a4960",
+            "card.json": "d81f4fe271fa5318b3e0f0c0d9585d4301ece9bcf015bf48175b7dd248d11990",
+            "dispatch.jsonl": "69f480d25f657bf430b680094e3c04896cfde96eb1f449e30a95d9a32ef7e1b2",
+            "final_state.json": "e339d0308ff0b974531e253613827a1a4d34b3c2eae1f68043ee9b6184b9aac4",
+            "generation.json": "74aa864b9798fe72139d2cdc620c87ec3df9822da416c1c678c15382c17c11c4",
+            "host_diagnostics/observation.json": "13d25b2a7fb430b0854cc91d6147e9d2c425cac3581a6c93f0f283ae3bb152bf",
+            "host_diagnostics/scene.json": "2d6001977c703e2cdeb7f08384d8e6527ef7ff4d5de1a66c6f3b6ef80e3c3dfa",
+            "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+            "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+            "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "native_runtime/messages.json": "b75377323bf03d4df90113cfe7b79730a82677877f4a0b777b297295b7877d27",
+            "native_runtime/openai_events.jsonl": "933b6cb62f136e36597efe03cec90aa9f8dba9265e25d1257889a1cca7e8414c",
+            "program.json": "b125e4c43aaeb8ce9e3d98d0d8182f011ded27c476929ac94ded3327aa765514",
+            "prompt.txt": "2a38efee7a5143ed75c603cee05ce5a9cce038619bcd6fd7b525b0be8bab038a",
+            "public_trace.json": "c275f3009321f363cf50e2373e65be6d441f2237899203f8e8bcbf42cedfbc0b",
+            "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+            "tool_turns.json": "8897b2833daa6939c678ebba260c07adfddbe74c0cd4c59f94d3cead5fc5de3e",
+            "workspace/cell_001.py": "ec924499d45faecd1fccb820e72ee4d478e1ae47d394a7dc4b62edccfc459c54",
+            "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+            "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+          }
+        },
+        "valid": true,
+        "receipt": {
+          "job_sha256": "72bec36606b1605523753a66e4cf08c4ca3000f8def05f84fbdd6f84b1349d76",
+          "process_sha256": "cb5098e510af2f390fabd55fb9685a9a7e408ea953d65fad772a418b9cc919a5",
+          "result_sha256": "f109fdf3afbf71fc2255b64221aecf97e9662107e01a662fbc94e5468368103a",
+          "valid": true,
+          "model_result_hashes": {}
+        },
+        "model_wall_s": 0,
+        "result_path": "development/order0/fixed/stage0/candidate1/fixed-live_offset_goal_completion_v1/development-p4-s1371-strong/result.json"
+      }
+    }
+  },
+  "fixed_scores": {
+    "efficient_grasp_chain_v1": {
+      "eligible": true,
+      "episodes": 4,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 3.3649999999999998,
+      "resource_cost": 0.6350000000000002,
+      "unknown_cost_cases": 0
+    },
+    "live_offset_goal_completion_v1": {
+      "eligible": true,
+      "episodes": 4,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 3.3949999999999996,
+      "resource_cost": 0.6050000000000004,
+      "unknown_cost_cases": 0
+    }
+  },
+  "best_fixed_version": "live_offset_goal_completion_v1",
+  "learned": {
+    "development-p3-s1370-clean": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/learned/development-p3-s1370-clean",
+        "task": "NeedleReach",
+        "source": 0,
+        "seed": 1370,
+        "condition": "adaptive-44a1d2ed3d347705",
+        "program_sha256": "165b31745c4cb7f79683aec661fa653d1af150fae880f19709c43a43e25b2d2f",
+        "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "d6b6327c3ebcc55286ac1a9bac294c62f68bcb670f48f0353b0a6337dbf095c1",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "c36f34e4219934d0458c08c7b1c6c55cce0633d020c6f6695b74eebeac3114ab",
+        "initial_observation_sha256": "7995aec4a4b96d6089c24f5085dbeb2e7581ad7df27bd91a3b27c42822899940",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "e825ef069906891c4867b3408b1ec23519ead335cbeb531b3c432c8c3db41af8",
+        "startup_s": 3.184741529999883,
+        "finish": {
+          "status": "success",
+          "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+          "environment_terminated": true
+        },
+        "execution_s": 0.2593028710107319,
+        "responses_consumed": 2,
+        "responses_available": 2,
+        "env_steps": 6,
+        "path_world_per_arm": [
+          0.41886253072229096
+        ],
+        "path_m_per_arm": [
+          0.08377250614445819
+        ],
+        "path_m_total": 0.08377250614445819,
+        "action_count": 6,
+        "primitive_count": 4,
+        "public_state_queries": 3,
+        "total_wall_s": 3.530866460991092,
+        "evidence_sha256": {
+          "actions.json": "ec0f1832566c4d8256d2aacae58b58643e9d8486fcca0caa291e1942f2d88f35",
+          "attempt.json": "cc6d1452e8d41d1b24465e8a811a11b1eb3ae96083b4dbb7fff4a57fb2a436f7",
+          "calls.jsonl": "01f190f1543dab4f6cfee02d3a557e968cbbae16147b9a45ccbf5232c5f043ed",
+          "card.json": "b95ab81db9f9417c58010a0a6045bc46c54a27f2ed26708033f0bb1386657584",
+          "dispatch.jsonl": "8ac0df495a3ef9ee8889a2327e2d7095b166f929b485e053e930d506d2628c12",
+          "final_state.json": "cac0f9fa54bea83576d4d5b1ae01d775138cb627a9831dd912c49b4b2ede0a4c",
+          "generation.json": "6f7327370ef29384f33f4e7f45b708b5a4e8d66633bb0918203a974b96188a68",
+          "host_diagnostics/observation.json": "8eecf77471571e9d47276d22b7da601302c8ae02d24f165b25ca77c195c0a83b",
+          "host_diagnostics/scene.json": "ad905ad6c050039323c81ebcdbc6669d595c186230fc66fbd2f844b9e3792ba1",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "87221500e3e5f5bcac766f0f7e92712f4294dbabd1034509b07e1345f6f0c05f",
+          "native_runtime/openai_events.jsonl": "914446a76ad16ab1ba4d4ca67fd6c6946a60048a15137c7fe339b25dbdd06b52",
+          "program.json": "7bf655c069e59c4e4c5b1ff6426d9f7d73266aeb9ac4571ad69d023565455280",
+          "prompt.txt": "dc40916b011c382a7256b60c4ec99ff742400e53a804b6815c344810cdd629ed",
+          "public_trace.json": "483ac5d904a494754a065d27333932dca52a964ccfe5ccbec60e34c90523e00c",
+          "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+          "tool_turns.json": "8d7b6b51aa49d35a2706bbe291e7cd3b18e955c3454cfcf43a456c0ef24011e7",
+          "workspace/cell_001.py": "12a15b148a4efb2fde15b82861d60341459cea2c629619c387cf9b080dcf24c5"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "ea510798c1da4888cddad552b5d8cdd37ea52a3626135a0704f5f203ad26e12a",
+        "process_sha256": "1ca0b5d8bb5e218482d0c7bace1434928c79ca1f98b4a3ce14f892554e5153fc",
+        "result_sha256": "bf2c0ed347c5277506d0474eb68eb380003b1ba5441d7cebb212253ecc3f776f",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/learned/development-p3-s1370-clean/result.json"
+    },
+    "development-p3-s1371-strong": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/learned/development-p3-s1371-strong",
+        "task": "NeedleReach",
+        "source": 0,
+        "seed": 1371,
+        "condition": "adaptive-0bd6cbce5f9b55b5",
+        "program_sha256": "165b31745c4cb7f79683aec661fa653d1af150fae880f19709c43a43e25b2d2f",
+        "source_policy_sha256": "4cd0e706046d836b5668ee149e4153810061ee8437558569a33f344696ae22f4",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "d6b6327c3ebcc55286ac1a9bac294c62f68bcb670f48f0353b0a6337dbf095c1",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/offline-source-20261107/fixed-cells-seed0.json#policies/NeedleReach",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "57c8cc96186dc224aa290a6d6b2279cc8fc91d9b3c1770ef5ad263455a71c4e2",
+        "initial_observation_sha256": "47649144cfc5cef41cb8bba1b7575626bf833e3e434e3d0b08da77afca7d1a50",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "4f01f0b97a83c62e0754f492dc76885bca848a4c531cfe3801f0a0c92140730f",
+        "startup_s": 2.8203332779958146,
+        "finish": {
+          "status": "success",
+          "summary": "The tool tip reached the goal in 6 simulator steps, with a final error of 0.00030 world units. The simulator confirmed success and terminated the episode.",
+          "environment_terminated": true
+        },
+        "execution_s": 0.29792243300471455,
+        "responses_consumed": 2,
+        "responses_available": 2,
+        "env_steps": 6,
+        "path_world_per_arm": [
+          0.39977129573678505
+        ],
+        "path_m_per_arm": [
+          0.07995425914735702
+        ],
+        "path_m_total": 0.07995425914735702,
+        "action_count": 6,
+        "primitive_count": 4,
+        "public_state_queries": 3,
+        "total_wall_s": 3.176641618993017,
+        "evidence_sha256": {
+          "actions.json": "d13cbc3c43a0a05fe8f09359f5f18917f19ec5eef60a7065406466968d679aa0",
+          "attempt.json": "eaa6baf7aade645c9145c493460726dad8745656fa7a2d44315d132132ad3ecf",
+          "calls.jsonl": "8d25f05f8130bced516127ccff4d1646c5272efa34431150cf11fa7084e911c9",
+          "card.json": "ca4e1406ff9575cb9ccdb8f88d4d8eb70131bb88ae4f4667294f62507f4a4f4f",
+          "dispatch.jsonl": "8ac0df495a3ef9ee8889a2327e2d7095b166f929b485e053e930d506d2628c12",
+          "final_state.json": "8a680b8b9b59a1a75049ff609620095667661e42f5d1b5a3069ff41a54f2e16d",
+          "generation.json": "cb65c3be71b5038d5a6de7c3dc3d887d9beedf3c9fcbf9a8ab14141b30d103fd",
+          "host_diagnostics/observation.json": "2deb679652d1721fe91f993b3a34de8d8258a955853a4a24c4a018af67290b07",
+          "host_diagnostics/scene.json": "a9c8072e2de2f26a2adcb829916da351a059a19c4e0f3d7b41bd0e34b3945a82",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "017ab7175ae16b72bc4d0246d5a34cf4a3f5efb81a8b07f9ef325fc9126d793f",
+          "native_runtime/openai_events.jsonl": "dffa87a2cba0ada45ad104274a514d70d917d22cebfde9d8994064d9f1630111",
+          "program.json": "7bf655c069e59c4e4c5b1ff6426d9f7d73266aeb9ac4571ad69d023565455280",
+          "prompt.txt": "a687918256b2f0bee171facad9de50842878fa0c25a7060ec964e7423f16a04e",
+          "public_trace.json": "6ff373b6b83a17e9323786ba6b77e21a2bad55e5ecfb4d63ff6975865325dec2",
+          "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+          "tool_turns.json": "c8c8b024983dfc4037bb2db036ceff4f6a3cfde2f169579f5811e3f956e1715a",
+          "workspace/cell_001.py": "12a15b148a4efb2fde15b82861d60341459cea2c629619c387cf9b080dcf24c5"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "53c5180356c54e839f84c7afca6100a64724461141bad715c604ac61407cb177",
+        "process_sha256": "eda391aa508820c1e8d1eb5c6c9e0d46cddb64f78f0cb11250ea0fb6ba38eccb",
+        "result_sha256": "bfd3d7100ba18712eb34b11336524aabe45824c69805ff2d7fed4a91c0e3cf7e",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/learned/development-p3-s1371-strong/result.json"
+    },
+    "development-p4-s1370-clean": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/learned/development-p4-s1370-clean",
+        "task": "NeedlePick",
+        "source": 2,
+        "seed": 1370,
+        "condition": "adaptive-44a1d2ed3d347705",
+        "program_sha256": "4d528b8cab83be946699e21e14cac3bed727ab231ca528c1fc39636d4bbd4d29",
+        "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "d43ecd65f5a93fa4e034b4cc8237eb6e7b0e492f679d24bd52af4686f542335d",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "32b0334c3ed9deeb5478a027f9c05945f801c6c140406245b0b296b6d45109f0",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "3d195ba91365bcd54024c389bf54eaa3ecb6069ee76a32f1814dda293bd9ffc2",
+        "initial_observation_sha256": "345edffc8c362deec140a1a7577a2d71d4196ec02828a9f11fc095f7566ccf55",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "e78ad2e7567e63dfbfb52164fb1bad3ee5e704eb7e6eea535c4b3611b1143ed9",
+        "startup_s": 3.6564090579922777,
+        "finish": {
+          "status": "success",
+          "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+          "environment_terminated": true
+        },
+        "execution_s": 1.014709783004946,
+        "responses_consumed": 4,
+        "responses_available": 4,
+        "env_steps": 31,
+        "path_world_per_arm": [
+          0.6949986181876209
+        ],
+        "path_m_per_arm": [
+          0.13899972363752416
+        ],
+        "path_m_total": 0.13899972363752416,
+        "action_count": 31,
+        "primitive_count": 11,
+        "public_state_queries": 6,
+        "total_wall_s": 4.738096294997376,
+        "evidence_sha256": {
+          "actions.json": "a9bc545dda73ec0dc905c7b52b89ab6bc85ce968dae15579bb7050960eaadd69",
+          "attempt.json": "cccfa1d86cbf53dc0ce5d51fddbe49ddde7b248781d122010fda74461c00453d",
+          "calls.jsonl": "a90d8e60297b47e5db168051181b94b4141589f87ada7efe92e12ba45a19e991",
+          "card.json": "f89da4362d3e4c5926710da2ddf48afce08c40059d7672f9b795abc306c19d24",
+          "dispatch.jsonl": "b5f940bd61a0ff890ebe6613000927c468bc78215db18416b7ffa3dfd275eb04",
+          "final_state.json": "6d3f5ffc691ab93e145f2aed293104592b8fc5dd0eea5d82923f55ee51201d8c",
+          "generation.json": "5a48c3851390884abf4592e414b47d4bec4aff8aab09370d0ffd3e4f0bafd0fd",
+          "host_diagnostics/observation.json": "16210f3c860124541243988bb6ce2f7220f923001810d2c9344cacbcd3fff9b8",
+          "host_diagnostics/scene.json": "b804191daba364de604dbc8cc11b1be1367104c0a79294af6a1929c657e4399b",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "631b28226241fad0108413e8a6ddff96a80943f9f947eb1d7cc413b8c5ab6bc9",
+          "native_runtime/openai_events.jsonl": "b2e8443f22d6cc804482b803446829a21847d026211fb10c33a980e08a3b72cf",
+          "program.json": "690e36ad74d08d25c1385a70c03d0e3a0267f3696e75229401ccf3b1b579137c",
+          "prompt.txt": "5e350ed9afbbfafcfb7709fc634aaea7652b50c7a03e4acd15c7ed79975a44ae",
+          "public_trace.json": "dbad0153efc6b11924380117c448b6a084a4c8ef00bba5d5d35064f5515e5ea7",
+          "scenario.json": "896f9a98018076e8dedc25b793dd4163102f37a6896df1438120fcbc8866d4d1",
+          "tool_turns.json": "83d61812ad0f86ea5e8fd3226a6b8cda6f131e686f0293ea100056f6287bde34",
+          "workspace/cell_001.py": "d20fb9eee01b1478f1526805e9c16b03fda2067dce0a98cdbc55feb0392fa6b2",
+          "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+          "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "e045b366a78ce570086fb14394f7643dc8eda56aa24ebed77bfd5bdbaa3f5bba",
+        "process_sha256": "c3384e70af53c8aa8575c85432bafeb671af4ee714798e729cf81131cab03e81",
+        "result_sha256": "5c14df5b9067314dd14f48f61b2ad26b4050f3ad06c899d5f1eb55de40136afd",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/learned/development-p4-s1370-clean/result.json"
+    },
+    "development-p4-s1371-strong": {
+      "result": {
+        "schema": "joint-adaptive-monitor-episode-v1",
+        "id": "development/order0/fixed/stage0/candidate1/learned/development-p4-s1371-strong",
+        "task": "NeedlePick",
+        "source": 2,
+        "seed": 1371,
+        "condition": "adaptive-0bd6cbce5f9b55b5",
+        "program_sha256": "4d528b8cab83be946699e21e14cac3bed727ab231ca528c1fc39636d4bbd4d29",
+        "source_policy_sha256": "f907cedde1fcdb5b0833992ca7727459bef1eaa0e051b2641bd4ae7d987ffba7",
+        "max_episode_steps": 50,
+        "implementation_sha256": "a63cc306ca617ab03ba1c2482ec0cdfecc411f5cc47f7a77883af334b0440098",
+        "response_sequence_sha256": "d43ecd65f5a93fa4e034b4cc8237eb6e7b0e492f679d24bd52af4686f542335d",
+        "status": "completed",
+        "error": null,
+        "success": true,
+        "model_calls": 0,
+        "model_tokens": 0,
+        "scenario_sha256": "6dac695ba085b8f687ad2f2e65e8ce6299200e95ea146dc629f947c9be31e6b1",
+        "execution_kind": "native_python_reexecution",
+        "source_generation_cost_ref": "results/efficiency-recovery-20261112/sources/native-seed2.json#policies/NeedlePick",
+        "geometry": {
+          "moved_bodies": [],
+          "delta_world": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "initial_scene_sha256": "e34869098a9558e2bca0e2485023b0b6cd70dd7677f53fcc783c6771e9b7dc15",
+        "initial_observation_sha256": "e8be7bf265f6f13f28fd8b83438216c51230ed894a793d504ab05141c47556b1",
+        "initial_images": [],
+        "trajectory_seed": null,
+        "trajectory_sha256": null,
+        "common_context_sha256": "fc6fac449d52bbde0ba89a39a1972b20e613996c0625a3a0753563f66f753da3",
+        "startup_s": 3.3769899330072803,
+        "finish": {
+          "status": "success",
+          "summary": "Grasped and lifted the needle, then carried it to the goal. The simulator confirmed success at step 32 of 50, with goal distance 0.00819 world units.",
+          "environment_terminated": true
+        },
+        "execution_s": 1.1781021039932966,
+        "responses_consumed": 4,
+        "responses_available": 4,
+        "env_steps": 38,
+        "path_world_per_arm": [
+          0.7352555116777646
+        ],
+        "path_m_per_arm": [
+          0.1470511023355529
+        ],
+        "path_m_total": 0.1470511023355529,
+        "action_count": 38,
+        "primitive_count": 11,
+        "public_state_queries": 6,
+        "total_wall_s": 4.611954164007329,
+        "evidence_sha256": {
+          "actions.json": "3b12ec33d752eb02fb7acd8cf12493250ef9c6c4ef477bd4d0f188c5673e07fd",
+          "attempt.json": "dd08c74e7696a54eb614dacb6f419ea08a22b6d028f2a3ac599c48ebd8527b98",
+          "calls.jsonl": "22d376d368a20f656e61208ce77a1a973d222aed75db4dc502c357ee97b09b6e",
+          "card.json": "d81f4fe271fa5318b3e0f0c0d9585d4301ece9bcf015bf48175b7dd248d11990",
+          "dispatch.jsonl": "b5f940bd61a0ff890ebe6613000927c468bc78215db18416b7ffa3dfd275eb04",
+          "final_state.json": "e339d0308ff0b974531e253613827a1a4d34b3c2eae1f68043ee9b6184b9aac4",
+          "generation.json": "e59075c64a33e3cc1b10ef49e48fb4c783d886b368b7aaeb7da8407b0c36b2cf",
+          "host_diagnostics/observation.json": "13d25b2a7fb430b0854cc91d6147e9d2c425cac3581a6c93f0f283ae3bb152bf",
+          "host_diagnostics/scene.json": "2d6001977c703e2cdeb7f08384d8e6527ef7ff4d5de1a66c6f3b6ef80e3c3dfa",
+          "host_diagnostics/trajectory.json": "38e0b9de817f645c4bec37c0d4a3e58baecccb040f5718dc069a72c7385a0bed",
+          "implementation.json": "d7d6b6784a727e633208be46e256a8d987ca6b26e7984be0788abcaf6acc34e2",
+          "native_runtime/last_message.md": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "native_runtime/messages.json": "5867e1ac26044cb2510fa7552e890138efe6b38b3d312c19d41e1f3d12f46b4b",
+          "native_runtime/openai_events.jsonl": "438a13951d0d700766fde879e733df7bc88ff219c8d0067bbce6d756faeeb2a0",
+          "program.json": "690e36ad74d08d25c1385a70c03d0e3a0267f3696e75229401ccf3b1b579137c",
+          "prompt.txt": "2a38efee7a5143ed75c603cee05ce5a9cce038619bcd6fd7b525b0be8bab038a",
+          "public_trace.json": "611d8a04d447fd3bf521fbc73e46d5fac956114e336e9223818bdbe00f4a821b",
+          "scenario.json": "e2d4e06c10fdecf45007d5c59fd031db27b94d2f0e3f09e07a1f25a4a7e73a72",
+          "tool_turns.json": "3da8f487a369efc6131d503820201882fbbc5f7c79190cb780da9bb4aa695a77",
+          "workspace/cell_001.py": "d20fb9eee01b1478f1526805e9c16b03fda2067dce0a98cdbc55feb0392fa6b2",
+          "workspace/cell_002.py": "e5676816a2ad580589d816404de98bbc0ca73b3956a63de399609f9a1ebcb2c8",
+          "workspace/cell_003.py": "ea52e48947c9e040a626f55c4085483a74cd40bd6a8c9368067d18322a04be9d"
+        }
+      },
+      "valid": true,
+      "receipt": {
+        "job_sha256": "91714d995ce5f54f4577d4d563bae8f5c848012a0edc92518dd13b460810467d",
+        "process_sha256": "cab6ed02424421d8318e377c22a03de33db7aacf22917bf6fe4623cfe653eb74",
+        "result_sha256": "4dc37eb7eb37ac18e9c80fa3dce37b9679e2dd12022fd6ccf46d77d101398cc0",
+        "valid": true,
+        "model_result_hashes": {}
+      },
+      "model_wall_s": 0,
+      "result_path": "development/order0/fixed/stage0/candidate1/learned/development-p4-s1371-strong/result.json"
+    }
+  },
+  "model": {
+    "schema": "argument-aware-group-competence-v1",
+    "features": [
+      "holding",
+      "remaining_fraction",
+      "goal_distance",
+      "incoming_target_distance",
+      "incoming_height_delta",
+      "incoming_closed_gripper",
+      "close_command",
+      "arm_count",
+      "move",
+      "grip",
+      "both",
+      "group_action_count",
+      "group_has_grip",
+      "group_has_both",
+      "ecm",
+      "incoming_step_budget"
+    ],
+    "models": {
+      "efficient_grasp_chain_v1": {
+        "scope": "psm",
+        "coefficients": [
+          -0.0012802880661989843,
+          0.0018527951103334789,
+          -0.0011875138774054919,
+          -0.0003490358348094006,
+          -0.0008771596523452168,
+          -0.001993551671357399,
+          0.0018527951103334786,
+          0.0,
+          -6.401440314867369e-10,
+          -1.2802880629783816e-09,
+          0.0,
+          0.0,
+          -1.600360078714571e-10,
+          0.0,
+          0.0,
+          0.0,
+          -0.00011880598422174216
+        ],
+        "lower": [
+          0.0,
+          0.34,
+          2.2853999999999997,
+          2.2668269276678354,
+          -5.788400000000005,
+          0.0,
+          0.0,
+          0.5,
+          1.0,
+          0.0,
+          0.0,
+          0.125,
+          0.0,
+          0.0,
+          0.0,
+          0.16
+        ],
+        "upper": [
+          1.0,
+          1.0,
+          7.8591999999999995,
+          7.85915726779914,
+          0.0025999999999992696,
+          1.0,
+          0.0,
+          0.5,
+          1.0,
+          0.0,
+          0.0,
+          0.125,
+          0.0,
+          0.0,
+          0.0,
+          0.3
+        ],
+        "margins": [
+          0.0,
+          0.15,
+          0.3,
+          0.3,
+          0.3,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.125,
+          0.0,
+          0.0,
+          0.0,
+          0.15
+        ],
+        "samples": 6,
+        "scene_clusters": 4
+      },
+      "live_offset_goal_completion_v1": {
+        "scope": "psm",
+        "coefficients": [
+          -0.010433772526108642,
+          -0.0016563237064428765,
+          0.0010783181060769083,
+          0.0005811360431574169,
+          0.0010217361241025007,
+          0.0004690043727149984,
+          -0.0016563237064428763,
+          0.0,
+          -5.216886264654414e-09,
+          -1.0433772529303834e-08,
+          0.0,
+          0.0,
+          -1.3042215661638335e-09,
+          0.0,
+          0.0,
+          0.0,
+          0.00012071448215023483
+        ],
+        "lower": [
+          0.0,
+          0.34,
+          2.2853999999999997,
+          2.2668269276678354,
+          -5.788400000000005,
+          0.0,
+          0.0,
+          0.5,
+          1.0,
+          0.0,
+          0.0,
+          0.125,
+          0.0,
+          0.0,
+          0.0,
+          0.16
+        ],
+        "upper": [
+          1.0,
+          1.0,
+          7.8591999999999995,
+          7.85915726779914,
+          0.0025999999999992696,
+          1.0,
+          0.0,
+          0.5,
+          1.0,
+          0.0,
+          0.0,
+          0.125,
+          0.0,
+          0.0,
+          0.0,
+          0.3
+        ],
+        "margins": [
+          0.0,
+          0.15,
+          0.3,
+          0.3,
+          0.3,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.125,
+          0.0,
+          0.0,
+          0.0,
+          0.15
+        ],
+        "samples": 6,
+        "scene_clusters": 4
+      }
+    },
+    "diagnostics": {
+      "efficient_grasp_chain_v1": {
+        "samples": 6,
+        "scene_clusters": 4,
+        "supported": true,
+        "positive_values": 0,
+        "weighted_mse": 2.5688660160077127e-06
+      },
+      "live_offset_goal_completion_v1": {
+        "samples": 6,
+        "scene_clusters": 4,
+        "supported": true,
+        "positive_values": 0,
+        "weighted_mse": 2.074335231490019e-06
+      }
+    },
+    "samples_sha256": "9943d27da426ab1a8afe9ab30789509ac1fa2848ab4c22dea12945563fb1e4ce",
+    "scope": "paired group-version utility effects with scene weighting and support abstention; global per-version models do not match task or canonical program keys",
+    "sha256": "b0a3db8205d5830d5b0d5c1b1e6ca90e7845aa8e88d88214a5d4838919ab2484"
+  },
+  "learned_score": {
+    "eligible": true,
+    "episodes": 4,
+    "successes": 4,
+    "regressions": 0,
+    "utility": 3.415,
+    "resource_cost": 0.585,
+    "unknown_cost_cases": 0
+  },
+  "samples_path": "learning/order0/fixed/stage0/candidate1/samples.json",
+  "metrics": {
+    "static_groups": 4,
+    "unique_group_interfaces": 4,
+    "repeated_group_sites": 0,
+    "interfaces_shared_across_programs": 0,
+    "compressed_native_source_bytes": 5307,
+    "paired_improved_control_episodes": 0,
+    "probed_source_action_calls": 12,
+    "probed_body_attempts": 4,
+    "probed_body_returns": 4,
+    "scope": "compressed emitted code is a description-length surrogate; repeated interfaces indicate structural reuse, not successful transfer; locality counts source calls within tested groups"
+  },
+  "native_validation_attempts": 28,
+  "validation_resource_units": 910,
+  "scope": "full paid group-version trials; original parity and single-group physical prefixes verified; shared source/model history is accounted separately"
+}

@@ -216,6 +216,16 @@ arrival orders, three branches, 27 checkpoints with 160 cases each, and a shared
 variants remain immutable and retain their costs; reused development banks are
 not fresh confirmation.
 
+The [second V4 continual prefix](../results/skill-group-continual-v4-20261113/learning-prefix-audit-002.json)
+now reconstructs four checkpoints (order 0 / joint stages 0–2 and fixed stage 0),
+412 native executions with zero invalid executions, and four model requests
+using 81,324 known tokens. Eight valid candidates preserve incumbent success
+counts but increase runtime resource cost; all four checkpoints retain the
+incumbent. One pending reservation is excluded. This supersedes the first
+snapshot's coverage without adding its overlapping costs, and does not establish
+held-out transfer or completion of the continual study. Detailed selection
+counts and structure metrics are in the [continual progress report](skill-group-continual-progress-v1.md).
+
 The [first V4 continual prefix](../results/skill-group-continual-v4-20261113/learning-prefix-audit-001.json)
 reconstructs one checkpoint, 64 native executions and one 18,620-token request.
 Both candidates complete 4/4 development cases but cost more than the original,

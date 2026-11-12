@@ -433,6 +433,39 @@ diagnostics isolate the validation change. Previous learned candidates, samples
 and calibration/evaluation outcomes do not initialize the new branches. Existing
 V2/V3 runs and factorial studies remain frozen, and their costs are retained.
 
+## V4: four reconstructed learning stages
+
+The [second prefix audit](../results/skill-group-continual-v4-20261113/learning-prefix-audit-002.json)
+reconstructs order 0 / joint stages 0–2 and order 0 / fixed stage 0. It verifies
+412 native executions, zero invalid executions, and four model requests using
+81,324 known tokens. One additional reservation was pending at snapshot start
+and is excluded from these settled counts. The evaluation plan is not yet
+verified by this prefix; these are development results, not final transfer or
+continual-learning outcomes.
+
+All four proposals passed acquisition validation. All eight candidates were
+eligible for development selection, but every checkpoint retained the incumbent:
+
+| Checkpoint | Incumbent successes | Candidate 0 | Candidate 1 | Resource cost: incumbent / candidate 0 / candidate 1 |
+|---|---:|---:|---:|---|
+| Joint stage 0 | 4/4 | 4/4 | 4/4 | 0.505 / 0.585 / 0.625 |
+| Joint stage 1 | 7/8 | 7/8 | 7/8 | 1.410 / 1.650 / 1.770 |
+| Joint stage 2 | 10/12 | 10/12 | 10/12 | 2.600 / 3.110 / 3.375 |
+| Fixed stage 0 | 4/4 | 4/4 | 4/4 | 0.505 / 0.585 / 0.585 |
+
+Resource cost is the protocol's weighted runtime objective, not currency or
+elapsed time. All candidate selections had zero regressions against the
+incumbent but greater resource cost. Stage 2 demonstrates actual alternative
+structures: candidate 0 has 24 groups and 15 distinct interfaces; candidate 1
+has 37 groups and three distinct interfaces. Their acquisition probes recorded
+60/60 and 22/22 skill-body attempts/returns respectively. Structural reuse and
+successful body execution do not establish a task-completion gain. The audit
+reconstructs the negative selection decisions rather than counting rejected
+candidates as learned capabilities.
+
+The earlier, smaller snapshot below remains available for provenance. Its counts
+overlap this second snapshot and must not be added to it.
+
 ## V4: first reconstructed learning stage
 
 The [first V4 prefix audit](../results/skill-group-continual-v4-20261113/learning-prefix-audit-001.json)
