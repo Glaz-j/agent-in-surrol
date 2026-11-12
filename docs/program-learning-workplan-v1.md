@@ -1523,3 +1523,44 @@ and total development budget. It must be described as an adapted control unless
 the original algorithm is actually reproduced. No such new comparison is
 claimed here, and no current evaluation outcomes may become its training data
 without a newly separated held-out evaluation.
+
+### Active debugging and learned repair overlap check, 2026-11-13
+
+[AutoSD, Section 3](https://link.springer.com/article/10.1007/s10664-024-10594-x)
+already uses LLM-generated hypotheses, executable debugging experiments and
+observations before producing a patch. [Getafix's authors' technical
+description](https://engineering.fb.com/2018/11/06/developer-tools/getafix-how-facebook-tools-learn-to-fix-bugs-automatically/)
+explains AST edit extraction, anti-unification, hierarchical pattern learning
+and context-sensitive ranking of repairs. Consequently, an experiment-driven
+debugging loop or a reusable AST patch pattern is not, by itself, a new
+contribution of our diagnosis study.
+
+Our implementation combines explicit noisy outcome predictions and paid paired
+physical interventions with executable repair operators. The information-gain
+calculation and Bayesian update in
+[`ActiveDiagnosis`](../repro/program_learning/active.py) are standard mechanisms;
+their presence does not establish a new acquisition principle. The specific
+research hypothesis concerns whether intervention selection and operator
+evolution help each other under a common physical experimentation budget, and
+whether the resulting repairs transfer to learner-held-out programs.
+
+That claim currently lacks positive joint-performance evidence. The published
+[learning-stage analysis](../results/diagnosis-operator-factorial-v1-20261112/learning-stage-analysis-001.md)
+shows that joint search's additional development repair did not increase final
+evaluation success, and its stopping flags saved no scheduled pairs. Neither
+posterior concentration nor a plausible explanation should be described as
+verified physical causation. The existing random and single-trace comparisons
+are limited controls, not reproductions of AutoSD or Getafix.
+
+The subsequent [pre-observation prediction analysis](../results/diagnosis-operator-factorial-v1-20261112/predictive-scores-001.md)
+reconstructs all 30 diagnosis observations and verifies 172 existing input
+files. Updated predictions have mean negative log likelihood 1.2400 versus
+1.2038 for retaining the stage's initial prior, and mean summed Brier error
+0.7562 versus 0.7187; lower is better. On each branch's six later observations,
+A and joint both score worse after updating than with the stage prior. Stack
+has no later observations because its active stages contain one pair each.
+This is an offline prediction comparison on the experiments actually chosen,
+not a new controller comparison or an independently sampled calibration set.
+It provides no evidence that posterior updating improved outcome predictions
+in this small study and does not identify a unique reason for failed transfer.
+The analysis consumes zero additional model or native execution attempts.
