@@ -110,6 +110,33 @@ repository. Do not overwrite or retroactively rename previous paper results.
 
 ## Current state
 
-Only the historical baseline is complete. New mechanisms and all three study
-comparisons remain pending. Track executable evidence in subsequent progress
-entries; this document is a workplan, not an experiment result.
+The 40-attempt native Python parity preflight is complete: all initial states,
+actions, duration-stripped public traces, final states and outcomes match the
+audited baseline, including all duplicate executions and 500-step ActiveTrack.
+The [audit](../results/program-learning-preflight-v1-20261112/final-audit.json)
+has zero errors and zero missing attempts. This is executor evidence, not a
+learning-method success rate.
+
+Dependency analysis, noisy active acquisition, immutable budgets and structural
+AST rewrite induction pass 14 mechanism tests. The Astra proposal pipeline has
+five additional tests covering ancestry, inadmissible identity features, cost
+retention after rejection, model/usage/truncation validation and credential
+redaction. These tests use synthetic proposals and do not prove empirical
+repair, transfer or probability calibration.
+
+The first diagnosis mechanism pilot freezes three historical failures
+(NeedlePick source 1, PegTransfer source 0, BiPegTransfer source 2), one Astra
+request per failure and two complete program interventions per accepted
+proposal. Active and random acquisition share the initial proposal but have
+separate execution ledgers: at most two fresh pairs per case and arm, 24 new
+episodes total, on development scenes 1001 and 1002. Each pair runs the original
+and intervention from the same initial state. Proposal predictions have an
+explicit unmodeled-cause hypothesis and remain uncalibrated. The learner sees
+only the native prompt with the scene seed removed, source code, actual tool
+outputs, dependency analysis and the independent task verdict.
+
+This bounded pilot isolates experiment selection. It is not the complete
+diagnosis study: learned operator evolution and transfer, full A/B/stack/joint
+comparisons, the monitor study and the skill study remain pending. New program
+generation and every failed/invalid attempt are charged. Existing paper results
+remain unchanged.
