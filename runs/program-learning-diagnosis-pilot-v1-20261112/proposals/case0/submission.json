@@ -1,0 +1,182 @@
+{
+  "raw_submission": {
+    "hypotheses": {
+      "h0": "The final transport is stopped by its five-step local iteration cap, not by failed grasping or an unreachable target. The trace shows a successful lift with holding=True, then approximately 0.10 world units of progress at the configured speed, reached=False, and 16 native steps still available. Continuing the same target and closed-gripper servo should usually complete delivery.",
+      "h1": "The competing explanation is a delivery-coordinate dependency error: commanding the tool tip to desired_goal does not necessarily put the tracked needle point there because the grasp introduces a tip-to-tracked-point offset. Correcting the target using the live achieved_goal-to-tip displacement could improve delivery without changing the transport allowance. This is substantially less supported than h0: the observed final tip-to-tracked-point offset is small compared with the remaining goal distance, so it cannot explain most of this particular failure.",
+      "other": "Other causes include scene-dependent grasp slip, contact obstruction, workspace limitations, or earlier approach/lift caps. These could defeat either intervention. The finish message is demonstrably inconsistent with the native success flags and is not evidence of physical completion."
+    },
+    "prior": {
+      "h0": 0.94,
+      "h1": 0.03,
+      "other": 0.03
+    },
+    "experiments": {
+      "e0": {
+        "mechanism": "Repeat the complete original approach, yaw alignment, descent, closure, lift, and direct closed-gripper delivery. Change only the final motion's iteration allowance from five steps to the remaining native budget, capped at 40 per call. Keep its target, speed, and gripper command unchanged. This tests whether additional iterations of the existing servo suffice; it does not add coordinate compensation, release, retries, or a different route. Outcome probabilities are subjective pre-execution predictions, not calibrated measurements.",
+        "changed_dependency": "Replace node 11's fixed max_steps=5 dependency with max_steps=min(40, robo.state().steps_left). Nodes 0–10 and the goal-to-target dependency remain physically unchanged. Terminal-state guards in both replacements only prevent forbidden motion after native termination or truncation. The observed successful grasp and continued transport progress favor this intervention over a grasp repair.",
+        "expected_cost": 72,
+        "likelihoods": {
+          "h0": {
+            "00": 0.04,
+            "01": 0.81,
+            "10": 0.01,
+            "11": 0.14
+          },
+          "h1": {
+            "00": 0.8,
+            "01": 0.08,
+            "10": 0.02,
+            "11": 0.1
+          },
+          "other": {
+            "00": 0.6,
+            "01": 0.25,
+            "10": 0.04,
+            "11": 0.11
+          }
+        },
+        "cells": [
+          {
+            "title": "Complete replacement: preserve transport geometry and spend remaining native steps",
+            "code": "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    allowance = min(40, robo.state().steps_left)\n    print(robo.move_to(goal.tolist(), gripper=-1, step_clip=0.4*u, max_steps=allowance))\nprint(robo.state())"
+          }
+        ],
+        "finish": {
+          "status": "stuck",
+          "summary": "Pre-outcome intervention submission; no native success is asserted. Evaluate the complete replacement with the unchanged native predicate and horizon."
+        }
+      },
+      "e1": {
+        "mechanism": "Repeat the entire original prefix and retain the final five-step allowance, transport speed, closed grip, and single direct motion. Change only the final target to compensate the measured post-lift tip-to-tracked-point displacement. This tests the coordinate explanation independently of increasing the transport budget. Because five steps remain a binding limitation in the supplied failure, a negative result cannot by itself exclude a smaller secondary coordinate error. Outcome probabilities are subjective pre-execution predictions.",
+        "changed_dependency": "Replace node 11's direct initial desired_goal-to-tip-target dependency with target = initial desired_goal + current tip_pos - current achieved_goal, measured immediately after the unchanged lift. The correction uses only live public geometry, not the trace's numerical offsets. max_steps=5 and step_clip=0.4*u are retained, so this is not a second budget intervention.",
+        "expected_cost": 68,
+        "likelihoods": {
+          "h0": {
+            "00": 0.83,
+            "01": 0.02,
+            "10": 0.02,
+            "11": 0.13
+          },
+          "h1": {
+            "00": 0.65,
+            "01": 0.23,
+            "10": 0.02,
+            "11": 0.1
+          },
+          "other": {
+            "00": 0.78,
+            "01": 0.07,
+            "10": 0.04,
+            "11": 0.11
+          }
+        },
+        "cells": [
+          {
+            "title": "Complete replacement: compensate tracked-point offset without extending delivery",
+            "code": "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    current = robo.state()\n    delivery_target = goal + np.array(current.tip_pos) - np.array(current.achieved_goal)\n    print(robo.move_to(delivery_target.tolist(), gripper=-1, step_clip=0.4*u, max_steps=5))\nprint(robo.state())"
+          }
+        ],
+        "finish": {
+          "status": "stuck",
+          "summary": "Pre-outcome intervention submission; no native success is asserted. Evaluate the complete replacement with the unchanged native predicate and horizon."
+        }
+      }
+    }
+  },
+  "prediction_model": {
+    "schema": "intervention-hypotheses-v1",
+    "prediction_provenance": {
+      "kind": "Astra_subjective_predictions_uncalibrated",
+      "submission_content_sha256": "8e5f6d4c6de9b245fd1146f85daa38cc4473f0f069d95cb4419df00ef9295a1d"
+    },
+    "prior": {
+      "h0": 0.94,
+      "h1": 0.03,
+      "other": 0.03
+    },
+    "experiments": {
+      "e0": {
+        "expected_cost": 72,
+        "likelihoods": {
+          "h0": {
+            "00": 0.04,
+            "01": 0.81,
+            "10": 0.01,
+            "11": 0.14
+          },
+          "h1": {
+            "00": 0.8,
+            "01": 0.08,
+            "10": 0.02,
+            "11": 0.1
+          },
+          "other": {
+            "00": 0.6,
+            "01": 0.25,
+            "10": 0.04,
+            "11": 0.11
+          }
+        }
+      },
+      "e1": {
+        "expected_cost": 68,
+        "likelihoods": {
+          "h0": {
+            "00": 0.83,
+            "01": 0.02,
+            "10": 0.02,
+            "11": 0.13
+          },
+          "h1": {
+            "00": 0.65,
+            "01": 0.23,
+            "10": 0.02,
+            "11": 0.1
+          },
+          "other": {
+            "00": 0.78,
+            "01": 0.07,
+            "10": 0.04,
+            "11": 0.11
+          }
+        }
+      }
+    }
+  },
+  "candidates": {
+    "e0": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "NeedlePick",
+      "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+      "parent_policy_sha256": "066fb5f48cefacedc8414b251981f31262a11077422cf9348b40ed50fd1e8559",
+      "cells": [
+        {
+          "title": "Complete replacement: preserve transport geometry and spend remaining native steps",
+          "code": "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    allowance = min(40, robo.state().steps_left)\n    print(robo.move_to(goal.tolist(), gripper=-1, step_clip=0.4*u, max_steps=allowance))\nprint(robo.state())"
+        }
+      ],
+      "finish": {
+        "status": "stuck",
+        "summary": "Pre-outcome intervention submission; no native success is asserted. Evaluate the complete replacement with the unchanged native predicate and horizon."
+      },
+      "candidate_sha256": "114d130e19251cfed22e6c357fcbeb906282a8ed2361f5e669e9ef47b7f48d59"
+    },
+    "e1": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "NeedlePick",
+      "source_bundle_sha256": "5e8a043cfaec04d3b701ba1eacdcf668c143143623ca5f293282bc928b45c664",
+      "parent_policy_sha256": "066fb5f48cefacedc8414b251981f31262a11077422cf9348b40ed50fd1e8559",
+      "cells": [
+        {
+          "title": "Complete replacement: compensate tracked-point offset without extending delivery",
+          "code": "import numpy as np\n\ndef active():\n    current = robo.state()\n    return not current.terminated and not current.truncated and current.steps_left > 0\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.desired_goal)\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8*u, max_steps=12))\nif active():\n    print(robo.move_to(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3*u, max_steps=12))\nif active():\n    print(robo.set_gripper(True, steps=4))\nif active():\n    print(robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1, max_steps=12))\nprint(robo.state())\nif active():\n    current = robo.state()\n    delivery_target = goal + np.array(current.tip_pos) - np.array(current.achieved_goal)\n    print(robo.move_to(delivery_target.tolist(), gripper=-1, step_clip=0.4*u, max_steps=5))\nprint(robo.state())"
+        }
+      ],
+      "finish": {
+        "status": "stuck",
+        "summary": "Pre-outcome intervention submission; no native success is asserted. Evaluate the complete replacement with the unchanged native predicate and horizon."
+      },
+      "candidate_sha256": "23b16e6560fbf0b7f6f0e7734507968f879154dbc06ad77e472e3ac7637836b0"
+    }
+  }
+}
