@@ -110,7 +110,7 @@ prefixes, separation of A/joint feedback, post-selection stack fitting, stable
 version identities and calibration regressions. Public feedback also verifies
 the frozen development case, paid job, result digest and original source identity.
 
-The current runner is [run_skill_group_factorial_v3.py](../scripts/run_skill_group_factorial_v3.py).
+The V3 runner is [run_skill_group_factorial_v3.py](../scripts/run_skill_group_factorial_v3.py).
 V1 source, protocol, execution and audit artifacts are retained unchanged.
 
 The [V3 execution snapshot auditor](../scripts/audit_skill_group_v3_snapshot.py) checks
@@ -126,3 +126,44 @@ Final learning-chain and execution audits are still required after execution.
 Multiple sequential task orders, single-version replacement, and old-task banks
 remain a separate required experiment. This factorial does not close scheme three
 or the overall three-scheme goal.
+
+## V5: validated compilation and consistent proposal contracts
+
+The [V5 protocol](../runs/skill-group-factorial-v5-20261113/manifest.json) is frozen
+at `75ab6f42d26839dea578842d67c19ca929d075e6bb62dc789e586600c95eeb05`.
+It retains V4's eight arms, historical seed candidate, 12 development cases,
+12 calibration cases and 220 evaluation cases per arm. All task/scene banks,
+acquisition limits, thresholds and budgets remain the same. There are 1,760
+final evaluation attempts; the enumerated full schedule is at most 4,856 native
+attempts and eight new Astra requests, under the unchanged 5,000-attempt cap.
+
+V5 adopts the reachability compiler already validated by
+[90 independently audited native executions](../results/skill-reachability-preflight-v1-20261113/report.md).
+It also adopts the consistent fixed-structure proposal contract used by continual
+V4: both candidates in a fixed or atomic control must retain the required
+structure, while differing in executable behavior. Candidate namespaces are
+bound to the search branch and round. During integration, the uppercase `A`
+branch exposed a mismatch with the lowercase candidate-ID grammar; the new
+factorial search uses `a_r0_` / `a_r1_` IDs while preserving the `A` arm and its
+feedback isolation. No paid V5 request preceded that fix.
+
+Thirteen tests pass, covering A/joint feedback separation, post-selection stack
+fitting, stable version identities, calibration regressions, the full budget,
+camera fallback, actual body coverage, every search branch/round's request,
+canonical audit paths, control structures and the compiler prerequisite. The
+preparation also validates the unchanged complete historical seed population
+through the corrected production compiler before writing the manifest.
+
+The [execution auditor](../scripts/audit_skill_group_v5_snapshot.py),
+[complete learning-chain auditor](../scripts/report_skill_group_factorial_v5.py)
+and [paired analysis](../scripts/analyze_skill_group_factorial_v5.py) use the
+matching compiler, request contracts and acquisition reconstruction. They retain
+failed executions, rejected proposals and all shared development/calibration
+costs. The model's success text cannot replace the independent environment
+verdict, and all eight deployment plans must be sealed before evaluation.
+
+This is corrective research on the same exposed development banks, not fresh
+confirmation. V4 learned candidates, competence models and calibration/evaluation
+outcomes are not imported into V5. Its new proposals also mean V4-versus-V5
+outcomes alone cannot isolate a causal compiler effect. The existing V3/V4
+factorials and three continual runs remain frozen; results are pending.
