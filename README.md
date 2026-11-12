@@ -26,6 +26,8 @@
 
 ## Full-task normal benchmark: 100 scenes per source and method
 
+方案三的[持续学习 V2 协议](docs/skill-group-continual-progress-v1.md)已冻结：三种任务到达顺序、联合／固定边界／单版本三组对照，27 个检查点各评测 160 场。采样先排除结构上明确不适用的技能位置；这一修正另有[相同预算上限的实际采样对照](docs/skill-probe-coverage-v1.md)。完整顺序审计和旧／新／未来任务配对分析工具已实现，尚无持续学习效果结论。
+
 方案三的新[技能结构／版本学习实验](docs/skill-group-factorial-progress-v1.md)已启动真实 Astra 搜索，包含原程序、共同初始化、A、B、独立组合、联合学习，以及各自搜索的原子／固定结构对照。每组最终评测为十任务 × 十正常场景，再加两种扰动各 60 场，共 220 场；学习效果尚待完成和审计。前置的 [150 场原生一致性检查](results/skill-groups-preflight-v1-20261113/final-audit.json)已全部通过。多个任务顺序和旧任务回归仍是后续必做实验。
 
 方案二的 [660 场完整程序对照](results/adaptive-monitor-controls-v1-20261112/report.md)已完成并通过最终审计：直接修复 158/220，文字经验与代码检索各 162/220，零新增模型调用。该分母包含 100 场正常、60 场强扰动和 60 场新扰动；自适应监控主实验仍在运行，暂不据此宣称联合方法优势。

@@ -155,6 +155,8 @@ class Audit(GroupAudit):
             'execution_auditor_sha256': sha(ROOT/'scripts/audit_skill_group_continual_snapshot.py'),
             'group_learning_auditor_sha256': sha(ROOT/'scripts/report_skill_group_factorial_v3.py'),
             'execution': self.execution, 'learning_records': self.records, 'stages': self.stage_records, 'scores': scores,
+            'matrix_sha256': {p.relative_to(out).as_posix(): sha(p) for p in sorted(self.matrices)},
+            'checkpoint_sha256': {p.relative_to(out).as_posix(): sha(p) for p in sorted((out/'stages').rglob('checkpoint.json'))},
             'scope': 'all task-prefix proposals, retained-version registries, native paired learning, empirical regression gates, chronological paid checkpoints and sealed held-out evaluations reconstructed'}
 
 

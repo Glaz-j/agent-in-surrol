@@ -74,7 +74,7 @@ class Audit:
         self.matrices.add(self.out/path)
         return rows, apps
 
-    def acquire(self, cases, label, candidate, ref, original, *, fit):
+    def acquire(self, cases, label, candidate, ref, original, *, fit, selector=None):
         observed, apps = self.matrix(cases, 'development/'+label+'/observed', candidate,
                                      {'kind': 'fixed', 'version': 'original'}, ref)
         parity = all(app['kind'] == 'compiled' for app in apps.values()) and control_parity(self.out, original, observed)
@@ -83,11 +83,12 @@ class Audit:
             record = {'status': 'invalid_group_parity', 'candidate': candidate, 'ref': ref, 'observed': observed}
             return self.expect('learning/'+label+'/record.json', record)
         observations = {c['id']: group_events(self.out, observed[c['id']]) for c in cases}
-        if label == 'guard_feasible':
+        selector = label if selector is None else selector
+        if selector == 'guard_feasible':
             plan = probe_plan(cases, candidate, observations, self.m['checkpoint_cap_per_case'])
             versions = {v['id']: v for v in candidate['versions']}
             jobs = [(j['case'], j['point'], versions[j['version']]) for j in plan['jobs']]
-        elif label == 'temporal':
+        elif selector == 'temporal':
             selected = {c['id']: select_points(observations[c['id']], self.m['checkpoint_cap_per_case']) for c in cases}
             jobs = [(c, p, v) for c in cases for p in selected[c['id']] for v in candidate['versions'] if v['scope'] == p['group']['scope']]
             plan = {'selected': selected, 'jobs': [{'case': c, 'point': p, 'version': v['id']} for c, p, v in jobs]}

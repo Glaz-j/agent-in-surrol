@@ -1,9 +1,17 @@
 # Sequential task batches and retained native skill versions
 
-The [frozen protocol](../runs/skill-group-continual-v1-20261113/manifest.json)
+The [V2 frozen protocol](../runs/skill-group-continual-v2-20261113/manifest.json)
 implements the remaining sequential-task portion of scheme three. It starts
 fresh libraries rather than borrowing learned factorial candidates or outcomes.
 The separate eight-arm factorial still supplies A/B/stack/joint comparisons.
+
+V1 was published but never executed. V2 changes acquisition only: each version
+first excludes groups whose public method/structure makes its guard provably
+false, then selects separated eligible sites. Unknown argument, memory and state
+conditions remain possible. This follows the exposed-development zero-application
+finding documented in the [matched-budget coverage diagnostic](skill-probe-coverage-v1.md).
+Neither its learned candidates nor its outcomes initialize the new libraries.
+Potential guard feasibility is not proof of actual body execution or benefit.
 
 Three two-task batches are rotated across three arrival positions:
 
@@ -32,7 +40,7 @@ explicit ancestry and is executed during validation; it does not keep an unseen
 library behind a nominal single-version label.
 
 Each candidate is remeasured on the complete seen development prefix. Two separated
-group interventions per scene/version cover early and late eligible groups. All
+group interventions per scene/version cover early and late structurally possible groups. All
 interventions rerun complete native episodes, compare the pre-intervention physical
 prefix and pay their full costs. Old competence samples are not silently reused
 after a boundary change. A small development bank has two scene clusters per task;
@@ -62,8 +70,12 @@ Historical source-generation and compiler/factorial research costs remain separa
 Nine focused tests cover ordering balance, future-task isolation, retained identity,
 single-version projection, old-task regressions, unknown costs, immutable five-digit
 settlement and concurrent claim allocation. The
-[runner](../scripts/run_skill_group_continual.py) and
-[execution snapshot auditor](../scripts/audit_skill_group_continual_snapshot.py)
-are available. Final sequential-learning reconstruction, paired analysis and
-publication of complete evidence are still required. No continual-learning benefit
-has yet been established.
+[V2 runner](../scripts/run_skill_group_continual_v2.py),
+[execution snapshot auditor](../scripts/audit_skill_group_continual_v2_snapshot.py),
+[complete reconstruction auditor](../scripts/report_skill_group_continual_v2.py),
+and [paired analysis](../scripts/analyze_skill_group_continual.py) are available.
+Twelve V2 mechanism/audit tests and four analysis tests pass. The analysis
+separates old/new/future tasks, measures backward changes against each task's
+post-arrival checkpoint, compares joint with fixed/single controls, and retains
+failed executions and rejected calls in costs. None of this establishes learning
+benefit before the physical study and final audits finish.
