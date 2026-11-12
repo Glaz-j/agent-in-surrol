@@ -26,6 +26,10 @@
 
 ## Full-task normal benchmark: 100 scenes per source and method
 
+方案三的新[技能结构／版本学习实验](docs/skill-group-factorial-progress-v1.md)已启动真实 Astra 搜索，包含原程序、共同初始化、A、B、独立组合、联合学习，以及各自搜索的原子／固定结构对照。每组最终评测为十任务 × 十正常场景，再加两种扰动各 60 场，共 220 场；学习效果尚待完成和审计。前置的 [150 场原生一致性检查](results/skill-groups-preflight-v1-20261113/final-audit.json)已全部通过。多个任务顺序和旧任务回归仍是后续必做实验。
+
+方案二的 [660 场完整程序对照](results/adaptive-monitor-controls-v1-20261112/report.md)已完成并通过最终审计：直接修复 158/220，文字经验与代码检索各 162/220，零新增模型调用。该分母包含 100 场正常、60 场强扰动和 60 场新扰动；自适应监控主实验仍在运行，暂不据此宣称联合方法优势。
+
 技能组合干预的[198 场执行也已审计通过](results/skill-interaction-diagnostic-v1-20261112/final-audit.json)，零新增模型调用。已暴露场景与新场景分开报告；新场景下 40 个组合比较没有正向效用交互，也没有“两个修改一起才成功”的情况。有一个组合使原本单独修复成功的 PegTransfer 场景失败，提示版本兼容性需要学习和验证。见[完整组合与反例分析](results/skill-interaction-diagnostic-v1-20261112/final-analysis-v2.md)；这些配置共享场景，不是 40 个独立统计样本。
 
 新技能表示后的[82 场真实迁移试验已通过审计](results/skill-roles-transfer-v1-20261112/final-audit.json)，一次 Astra 请求消耗 15,974 token。新技能体在六项机械臂任务、24 个场景中实际调用 140 次，解决了此前“没有匹配到技能体”的问题；但原程序和新方案仍同为 30/32，零新增修复、零回归，查询从 148 增至 366。见[覆盖、物理变化与结果分列分析](results/skill-roles-transfer-v1-20261112/final-analysis.md)。接口泛化已经扩大，当前尚无任务完成收益，不将其写成有效的持续学习算法。

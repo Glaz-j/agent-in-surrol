@@ -54,6 +54,19 @@ version identities and calibration regressions. Public feedback also verifies
 the frozen development case, paid job, result digest and original source identity.
 
 The runner is [run_skill_group_factorial.py](../scripts/run_skill_group_factorial.py).
+Execution has started. The first twelve original development executions complete
+8/12, with zero invalid runs in the first read-only snapshot. This is development
+evidence, not a result for a learned method.
+
+The [execution snapshot auditor](../scripts/audit_skill_group_snapshot.py) checks
+settled native/model attempts without rerunning physics. The separate
+[full reconstruction auditor](../scripts/report_skill_group_factorial.py) rebuilds
+model views from development evidence, paired samples, fitted competence,
+candidate selections, calibration, and the paid-budget checkpoint before final
+evaluation. Three adversarial tests check that it rejects changed feedback and
+omitted paid attempts, and retains rejected model calls. Its complete-study path
+still needs validation against the terminal real experiment.
+
 Final learning-chain and execution audits are still required after execution.
 Multiple sequential task orders, single-version replacement, and old-task banks
 remain a separate required experiment. This factorial does not close scheme three
