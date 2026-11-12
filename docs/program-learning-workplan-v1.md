@@ -174,6 +174,57 @@ fit contains only three scene clusters, not 22 independent failure examples.
 These results motivate coverage-aware intervention acquisition and better
 abstention under missing evidence; they do not establish a joint-method gain.
 
+The second Astra request returned two revisions but both identifiers exceeded
+the validator's 40-character limit (42 and 44 characters). That limit had not
+been exposed in the original tool schema or prompt. The
+[rejection record](../results/monitor-learning-pilot-v1-20261112/round1-rejection.json)
+preserves the original response, reason and **35,255 tokens**. Neither candidate
+was renamed or executed. This is an interface defect, not an experiment showing
+that the proposed revisions fail. A separate future schema in
+`repro/monitor_evolution/proposal.py` now declares the exact identifier contract;
+it is not substituted into the frozen v1 run. A fresh protocol and charged
+request are required to obtain actual second-generation co-evolution evidence.
+
+The v1 dispatcher has completed **192 episodes and two model requests**. The
+[final audit](../results/monitor-learning-pilot-v1-20261112/final-audit.json)
+verifies all attempts, raw evidence, paired states, fitted values, calibration
+and accounting, with zero errors and zero invalid executions. Evaluation
+compares six arms on the same 12
+held-out program/scene/condition cases:
+
+| Evaluation arm | Native completion | Simulation steps | Public state queries |
+|---|---:|---:|---:|
+| Original programs | 6/12 | 474 | 80 |
+| Changed policy, no checks | 10/12 | 447 | 80 |
+| Always check | 10/12 | 448 | 137 |
+| Fixed reached-status threshold | 10/12 | 447 | 89 |
+| Periodic checks | 10/12 | 447 | 112 |
+| Calibrated learned allocation | 10/12 | 447 | 80 |
+
+The allocator selected threshold zero on six independent calibration episodes
+(three scene clusters); all tested thresholds and always checking completed
+5/6 calibration cases. Deployment issued no additional checks. The observed
+completion improvement comes from the generated policy edits. Always checking
+performed one extra physical repair on an episode that also succeeded without
+it, while the two bimanual strong-attenuation failures remained unflagged.
+Learning to skip checks matches the no-check ablation here; it does not beat it.
+In both remaining failures, every queried public state reports `holding=False`,
+whereas the generated monitor requires `state.holding` before flagging. Its
+admissible failure class therefore excludes the observed unsuccessful grasp
+pathway. These are post-evaluation observations; they were not used to select
+the candidate or calibrate the allocator. Future counterexample acquisition
+must cover missing action effects as well as short transport endpoints, and
+future evaluation must use fresh held-out scenes.
+Total new cost, including the rejected second proposal and all development and
+calibration runs, is **59,154 tokens, 7,541 simulation steps and 1,539 queries**.
+
+The next monitor iteration must sample reachable later checkpoints, account
+for unsupported decision regions, expose all interface constraints, and obtain
+valid feedback-driven program/monitor revisions. These are prerequisites for
+the full independent A/B/stack/joint comparison, not substitutes for it. The
+active-diagnosis/operator study and skill-structure/version-routing study remain
+in scope, including transfer and continual-task-order evaluation.
+
 The 40-attempt native Python parity preflight is complete: all initial states,
 actions, duration-stripped public traces, final states and outcomes match the
 audited baseline, including all duplicate executions and 500-step ActiveTrack.
