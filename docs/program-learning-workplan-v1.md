@@ -306,9 +306,25 @@ model calls**. Replayed request context must match apart from the final measured
 `elapsed_s` field in native tool output. The correction must preserve initial
 state, all physical actions, final state and query count. It cannot retroactively
 change the original invalid attempt or claim three new independent Astra samples.
-The correction validation is pending. Three targeted tests cover terminated and
-truncated native feedback, rejection of genuinely missing checkpoints, and
-request-context equality that ignores timing but still rejects changed state.
+The [correction audit](../results/monitor-runtime-terminal-v1-20261112/final-audit.json)
+now verifies all three paired executions as valid, including exact physical
+equality and identical pre-intervention prefixes against the no-intervention
+controls. Native completion remains 2/3, the same as the matched control subset.
+The correction adds **124 simulation steps and 23 queries**, with zero new model
+requests or tokens. It fixes the integration error without relabeling the old
+invalid attempt. Three targeted tests cover terminated and truncated native
+feedback, rejection of genuinely missing checkpoints, and request-context
+equality that ignores timing but still rejects changed state.
+
+The NeedlePick model intervention reduces physical steps from 34 to 32 while
+adding one state query and an approximately 15-second model request. PegTransfer
+keeps its successful 43-step trajectory length, and the failed bimanual episode
+still consumes 49 steps; each also adds a query. This is evidence that actual
+online decision costs must enter B's value estimates, not evidence that more
+model reasoning improves reliability. The five PSM runtime pathways are now
+available for the full factorial learner. ECM support, learned multi-action
+values, counterexample-driven joint updates and the independent A/B/stack/joint
+comparison are still required; the other two studies also remain active.
 
 The 40-attempt native Python parity preflight is complete: all initial states,
 actions, duration-stripped public traces, final states and outcomes match the
