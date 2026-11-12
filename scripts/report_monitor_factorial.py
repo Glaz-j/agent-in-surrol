@@ -13,15 +13,15 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from repro.monitor_factorial.transport import FactorialTransport
-from repro.monitor_factorial.learning import fitness,fit_values,choose,archive
+from repro.monitor_factorial.learning import fitness,fit_values,choose,archive,calibrate,learned_policy
 from repro.monitor_evolution.transport import ONLINE_TOOL
-from repro.monitor_evolution.checkpoints import online_cell
+from repro.monitor_evolution.checkpoints import online_cell,compile_boundaries
 from repro.monitor_learning.learning import runtime_valid
 from repro.program_learning.artifacts import read,write_new,sha,digest,verify_seal,validate_program
 from repro.program_learning.budget import BudgetLedger
 from repro.program_learning.proposals import request_bytes
 from repro.repair.generation import _strict_json,_usage
-from scripts.run_monitor_factorial import implementation,feedback,sample,select_points,points,SYSTEM,TOOL,validate_population
+from scripts.run_monitor_factorial import implementation,feedback,sample,select_points,points,SYSTEM,TOOL,validate_population,NOOP,FIXED,pair_check
 
 
 def need(value,message):
@@ -71,7 +71,8 @@ def audit(out):
     entries={e['claim']['sha256']:e for e in budget['attempts'] if e['receipt'] is not None}
     jobs={read(p)['claim']['sha256']:p for folder in ('parity','development','calibration','evaluation') for p in (out/folder).rglob('*-job.json')}
     model_paths={read(p)['sha256']:p.parent for folder in ('search','development','calibration','evaluation') for p in (out/folder).rglob('claim.json')}
-    episodes=[];models=[];verified_rows={}
+    episodes=[];models=[];verified_rows={};compiled={}
+    cases_by_id={c['id']:c for c in m['cases']}
     for h,e in entries.items():
         claim=e['claim'];receipt=e['receipt']
         if claim['kind']=='model_call':
@@ -101,6 +102,32 @@ def audit(out):
             continue
         need(h in jobs,'rollout claim lacks job');jp=jobs[h];job=read(jp);dest=ROOT/job['out']
         need(job['manifest_sha256']==m['sha256'] and job['implementation']==m['implementation'],'job protocol differs')
+        c=cases_by_id[dest.name]
+        need(job['case']=={'id':dest.relative_to(out).as_posix(),'seed':c['seed'],'condition':c['condition']},'physical case differs')
+        need(job['budget_path']==(out/'budget').relative_to(ROOT).as_posix()
+            and job['budget_limits']==m['limits'] and job['budget_owner']==m['budget_owner'],'budget ownership differs')
+        label=dest.parent.relative_to(out)
+        if label.name.startswith('probe-'):label=label.parent/'none'
+        ap=out/'applications'/label/f'{c["program"]}.json'
+        if ap not in compiled:
+            app=read(ap);parent=read(out/'parents'/f'{c["program"]}.json')
+            if app['program']['kind']=='original':need(app=={'program':parent},'native application differs')
+            else:
+                refs=app['program']['proposal_refs'];need(len(refs)==1,'ambiguous proposal ancestry')
+                ref=refs[0]
+                if 'path' in ref:
+                    need(sha(ROOT/ref['path'])==ref['sha256'],'candidate proposal drift')
+                    pairs=read(ROOT/ref['path'])['pairs']
+                else:
+                    need(label.as_posix()=='parity/noop' and ref=={'label':'parity/noop'},'unproven generated candidate')
+                    pairs=[NOOP]
+                matches=[]
+                for pair in pairs:
+                    try:matches.append(compile_boundaries(parent,pair,ref)==app)
+                    except (ValueError,TypeError):matches.append(False)
+                need(any(matches),'compiled application not derived from proposal')
+            compiled[ap]=app['program']
+        need(job['program']==compiled[ap],'job program differs from compiled proposal')
         need(claim['proposal_sha256']==digest({'program':job['program']['sha256'],'case':job['case'],'policy':job['policy']}),'rollout claim inputs differ')
         validate_program(job['program']);process=read(dest/'process.json');r=read(dest/'result.json') if (dest/'result.json').exists() else None
         valid=runtime_valid(dest,r,process);rec=read(dest/'receipt.json')
@@ -180,14 +207,41 @@ def audit(out):
         result=read(out/'results.json');need(not budget['unsettled'],'terminal ledger unsettled')
         need(result['budget']==budget,'terminal cost ledger differs')
         if result['status']=='finished':
+            need(read(out/'parity.json')=={'valid':True,'episodes':24},'parity declaration differs')
+            before=read(out/'matrices/parity/original.json');after=read(out/'matrices/parity/noop.json')
+            for k,left in before.items():
+                right=after[k];need(left['valid'] and right['valid'],'parity invalid');pair_check(left['result'],right['result'])
+                for field in ('success','env_steps','public_state_queries'):
+                    need(left['result'][field]==right['result'][field],'parity cost/outcome differs')
+                for name in ('actions.json','final_state.json'):
+                    need(read((out/left['result_path']).parent/name)==read((out/right['result_path']).parent/name),'parity physics differs')
+            a_id=read(out/'search/A/selection.json')['selected'];j_id=read(out/'search/joint/selection.json')['selected']
+            a=records['seed' if a_id=='seed' else 'A/'+a_id]
+            joint=records['seed' if j_id=='seed' else 'joint/'+j_id]
+            stack=read(out/'stack-fit.json');stack_model=fit_values(read(out/a['samples_path']))
+            need(stack=={'A_selection_sha256':sha(out/'search/A/selection.json'),'model':stack_model,
+                'source_samples_sha256':sha(out/a['samples_path'])},'stack fit/selection differs')
+            chosen={'B':(records['seed'],records['seed']['model']),'stack':(a,stack_model),'joint':(joint,joint['model'])}
+            plan=read(out/'evaluation-plan.json')
+            for arm,(record,model) in chosen.items():
+                reference=read(out/'matrices/calibration'/arm/'fixed.json')
+                options={t:read(out/'matrices/calibration'/arm/f't{t}.json') for t in m['thresholds']}
+                expected=calibrate(options,reference)
+                need(expected==read(out/'calibration'/arm/'selection.json'),'calibration decision differs')
+                policy=FIXED if expected['threshold'] is None else learned_policy(model,expected['threshold'])
+                need(plan[arm]=={'pair':record['pair'],'policy':policy,'ref':record['ref']},'evaluation allocation differs')
             expected_ids={c['id'] for c in m['cases'] if c['split']=='evaluation'}
             original=read(out/'matrices/evaluation/original.json')
             need(set(result['scores'])=={'original','seed_fixed','A','B','stack','joint','threshold','periodic','direct_replan'},'evaluation arms missing')
             for arm,score in result['scores'].items():
                 rows=read(out/'matrices/evaluation'/f'{arm}.json')
                 need(set(rows)==expected_ids and score==fitness(rows,original),'held-out coverage/score differs')
+                for k,row in rows.items():
+                    if row.get('compilation_error'):continue
+                    d=out/'evaluation'/arm/k;j=read(d.parent/(d.name+'-job.json'))
+                    need(j['policy']==plan[arm]['policy'],'evaluation runtime policy differs from frozen plan')
     return {'schema':'monitor-factorial-evidence-audit-v1','snapshot_verified':True,'study_terminal':terminal,
-        'scope':'settled costs, hashed runtime evidence, decision replay, paired values, branch feedback isolation and observed selection; calibration and transfer inference require separate statistical analysis',
+        'scope':'settled costs, proposal-derived programs, hashed runtime evidence, decision replay, paired values, branch feedback isolation and observed selection; terminal audit additionally verifies calibration and coverage; population transfer inference requires separate statistical analysis',
         'manifest_sha256':m['sha256'],'auditor_sha256':sha(__file__),'physical_attempts':len(episodes),
         'invalid_executions':sum(not e['valid'] for e in episodes),'model_attempts':len(models),
         'known_tokens':sum(r['tokens']['total_tokens'] for r in models if r['tokens']),

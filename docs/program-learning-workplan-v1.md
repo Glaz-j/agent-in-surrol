@@ -163,6 +163,49 @@ initialization evidence, not a result of the new joint search. The run remains
 active beyond this snapshot. The auditor replays recorded transport decisions
 offline, including support-based fallback, without issuing any model calls.
 
+Shared-initialization learning has now produced **71 paired samples**: 28
+checks, 28 local repairs, 12 dual-arm refreshes and three actual Astra repairs.
+None has positive cost-adjusted utility. The fitted allocator completes 11/12
+development cases with 476 actions and 81 queries, versus 11/12, 476 actions
+and 109 queries for fixed checking. The same policy without checks uses 80
+queries, so there is still no extra completion benefit from allocation.
+See [the shared-seed summary](../results/monitor-factorial-v1-20261112/seed-learning.json).
+
+The three online requests consumed **12,282 tokens**. Two proposals passed
+validation; the third used the source global `handoff1`, which the frozen local
+repair contract does not allow, and its 5,591 tokens remain charged. It was
+not executed or manually rewritten. This is an interface rejection, not
+evidence that the proposed physical repair would have failed. Independent A
+search has subsequently obtained two new valid candidates in one **22,895-token**
+request. One retains the seed control edits while narrowing the monitor; the
+other proposes a live transport offset before release, since a boundary-only
+monitor cannot intervene between delivery and release in the same source cell.
+These candidate rationales are hypotheses; their physical comparisons are in
+progress. The independent and joint branches remain isolated.
+
+The [next audited checkpoint](../results/monitor-factorial-v1-20261112/seed-audit.json)
+now covers **139 physical attempts**, all valid, **four real model requests**,
+**35,177 tokens**, 5,656 simulation steps and 1,137 public state queries. It
+includes complete shared-initialization learning and the first eight physical
+trials of the first A candidate. Four more attempts were pending at snapshot
+time. The auditor verifies proposal-to-program compilation, actual continuation
+and allocation decisions, paired intervention values, the fitted seed model,
+and isolation of A's first feedback request. This is a live-study checkpoint,
+not the nine-arm held-out result.
+
+The frozen Linux run uses `aux` for auxiliary executions; that name is reserved
+by Windows. Those bytes are published in a hashed archive so an ordinary
+Windows Git checkout remains possible. Before auditing a fresh checkout,
+restore the original paths **inside WSL**, with the simulator Python:
+
+```bash
+python scripts/package_monitor_factorial.py --restore results/monitor-factorial-v1-20261112/native-aux-seed.tar.gz.json
+```
+
+The restorer checks archive/member hashes, rejects unexpected paths and links,
+and never overwrites differing evidence. Existing matching native files are
+only verified. Other raw evidence remains directly available in the run folder.
+
 ### Monitor/program learning component pilot
 
 The first monitor pilot compiles generated policy/monitor/repair pairs into
