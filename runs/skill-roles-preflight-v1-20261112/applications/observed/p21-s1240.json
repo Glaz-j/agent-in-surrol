@@ -1,0 +1,226 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 2,
+    "task": "NeedleReach",
+    "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed2.json",
+    "bundle_file_sha256": "5c42afda68878984f754ed998d54007426b90ae59aff89ebab146c4bd30c1a97",
+    "source_policy_sha256": "7ddaf7e190ebd6e2700f0fc899bc84aa8504d10cfbbbe343a792a1ceca15c302",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_49525daf8a6a3d3c_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"import json\\nsl_policy = {'kind': 'fixed', 'version': 0}\\n\\nsl_counter = [0]\\n\\ndef sl_decide(skill, arm, structural):\\n    index = sl_counter[0]\\n    sl_counter[0] += 1\\n    features = None\\n    observed_step = None\\n    selected = 0\\n    if sl_policy['kind'] == 'learned' and skill not in sl_policy['models']:\\n        selected = 0\\n    else:\\n        state = robo.state(arm=arm)\\n        scale = max(0.000001, state.world_scale)\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        grasp_distance = float(np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point))) if state.grasp_point is not None else 0.0\\n        height = (state.tip_pos[2]-state.grasp_point[2])/(0.01*scale) if state.grasp_point is not None else 0.0\\n        features = [float(state.holding), max(0.0,min(1.0,state.steps_left / 50)), min(10.0,max(0.0,goal/(0.01*scale))), min(10.0,grasp_distance/(0.01*scale)), max(-10.0,min(10.0,height)), float(state.grasp_point is not None), robo.n_arms/2.0, structural[0], structural[1], structural[2]]\\n        observed_step = state.step\\n        if sl_policy['kind'] == 'fixed':\\n            selected = sl_policy['version']\\n        elif sl_policy['kind'] == 'probe':\\n            if index == sl_policy['index']:\\n                selected = sl_policy['version']\\n        else:\\n            best = sl_policy['threshold']\\n            for version in sorted(sl_policy['models'][skill]):\\n                model = sl_policy['models'][skill][version]\\n                supported = all([model['lower'][i]-model['margin'] <= features[i] <= model['upper'][i]+model['margin'] for i in range(10)])\\n                if supported:\\n                    value = model['coefficients'][0] + sum([model['coefficients'][i+1]*features[i] for i in range(10)])\\n                    if value > best:\\n                        selected = int(version)\\n                        best = value\\n    print('SKILL_ENTRY ' + json.dumps({'index':index, 'skill':skill, 'features':features, 'version':selected, 'step':observed_step, 'arm':arm}, sort_keys=True))\\n    return selected\\n\\n\\ndef sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    return (robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=arg7),)\\n\\ndef sl_call_24c7ec86a06a8ada(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    version = sl_decide('24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6', arg2, [0.125, 0.0, 0.0])\\n    return sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\\n\\ns = robo.state()\\nprint(s)\\ng = np.array(s.desired_goal)\\nu = 0.01 * s.world_scale\\nprint(sl_call_24c7ec86a06a8ada(arg0=[g[0], g[1], g[2] + 1 * u], arg1=1, arg6=1 * u, arg7=15, arg2=0, arg3=None, arg4=None, arg5=None)[0])\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_49525daf8a6a3d3c_02",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"print(sl_call_24c7ec86a06a8ada(arg0=g.tolist(), arg1=1, arg6=0.4 * u, arg7=8, arg2=0, arg3=None, arg4=None, arg5=None)[0])\\nprint(robo.state())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_49525daf8a6a3d3c_03",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"The tool tip reached the goal tolerance and the simulator confirmed success after 7 steps, with 43 steps remaining.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "c4aabe5721bac8b1977cc716de12861cbd272ed466da3091bf029a09cb8d221f",
+    "proposal_refs": [
+      {
+        "kind": "role_interface_preflight",
+        "parent_sha256": "66cb7a425e86d860a68aa243db0dc206801593fe913f271f12406fed5455032c"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "NeedleReach",
+      "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+      "parent_policy_sha256": "7ddaf7e190ebd6e2700f0fc899bc84aa8504d10cfbbbe343a792a1ceca15c302",
+      "cells": [
+        {
+          "title": "source-0",
+          "code": "import json\nsl_policy = {'kind': 'fixed', 'version': 0}\n\nsl_counter = [0]\n\ndef sl_decide(skill, arm, structural):\n    index = sl_counter[0]\n    sl_counter[0] += 1\n    features = None\n    observed_step = None\n    selected = 0\n    if sl_policy['kind'] == 'learned' and skill not in sl_policy['models']:\n        selected = 0\n    else:\n        state = robo.state(arm=arm)\n        scale = max(0.000001, state.world_scale)\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        grasp_distance = float(np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point))) if state.grasp_point is not None else 0.0\n        height = (state.tip_pos[2]-state.grasp_point[2])/(0.01*scale) if state.grasp_point is not None else 0.0\n        features = [float(state.holding), max(0.0,min(1.0,state.steps_left / 50)), min(10.0,max(0.0,goal/(0.01*scale))), min(10.0,grasp_distance/(0.01*scale)), max(-10.0,min(10.0,height)), float(state.grasp_point is not None), robo.n_arms/2.0, structural[0], structural[1], structural[2]]\n        observed_step = state.step\n        if sl_policy['kind'] == 'fixed':\n            selected = sl_policy['version']\n        elif sl_policy['kind'] == 'probe':\n            if index == sl_policy['index']:\n                selected = sl_policy['version']\n        else:\n            best = sl_policy['threshold']\n            for version in sorted(sl_policy['models'][skill]):\n                model = sl_policy['models'][skill][version]\n                supported = all([model['lower'][i]-model['margin'] <= features[i] <= model['upper'][i]+model['margin'] for i in range(10)])\n                if supported:\n                    value = model['coefficients'][0] + sum([model['coefficients'][i+1]*features[i] for i in range(10)])\n                    if value > best:\n                        selected = int(version)\n                        best = value\n    print('SKILL_ENTRY ' + json.dumps({'index':index, 'skill':skill, 'features':features, 'version':selected, 'step':observed_step, 'arm':arm}, sort_keys=True))\n    return selected\n\n\ndef sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    return (robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=arg7),)\n\ndef sl_call_24c7ec86a06a8ada(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    version = sl_decide('24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6', arg2, [0.125, 0.0, 0.0])\n    return sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\n\ns = robo.state()\nprint(s)\ng = np.array(s.desired_goal)\nu = 0.01 * s.world_scale\nprint(sl_call_24c7ec86a06a8ada(arg0=[g[0], g[1], g[2] + 1 * u], arg1=1, arg6=1 * u, arg7=15, arg2=0, arg3=None, arg4=None, arg5=None)[0])"
+        },
+        {
+          "title": "source-1",
+          "code": "print(sl_call_24c7ec86a06a8ada(arg0=g.tolist(), arg1=1, arg6=0.4 * u, arg7=8, arg2=0, arg3=None, arg4=None, arg5=None)[0])\nprint(robo.state())"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "The tool tip reached the goal tolerance and the simulator confirmed success after 7 steps, with 43 steps remaining."
+      },
+      "candidate_sha256": "49525daf8a6a3d3cd0aa18f0c691047753b25dbfbe2eb7878a30000340142f2b"
+    },
+    "sha256": "93e20d204de27bdb7368744ec0ef6e74e9f5b32d5ff3e2de6e44b399562cc1d4"
+  },
+  "graph": {
+    "templates": {
+      "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6": {
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "function": "def skill_template(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    return (robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=arg7),)",
+        "arguments": [
+          "arg0",
+          "arg1",
+          "arg2",
+          "arg3",
+          "arg4",
+          "arg5",
+          "arg6",
+          "arg7"
+        ],
+        "output_count": 1,
+        "interface_scope": "psm",
+        "flags": {
+          "move": true,
+          "grip": false,
+          "observe": false,
+          "release": false,
+          "actuation_count": 1
+        },
+        "original_statements": 1,
+        "method": "move_to",
+        "argument_roles": [
+          "xyz",
+          "gripper",
+          "arm",
+          "target_yaw",
+          "target_pitch",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "signature": {
+          "positional": [
+            "xyz",
+            "gripper"
+          ],
+          "roles": [
+            "xyz",
+            "gripper",
+            "arm",
+            "target_yaw",
+            "target_pitch",
+            "tol",
+            "step_clip",
+            "max_steps"
+          ],
+          "defaults": {
+            "arm": "0",
+            "target_yaw": "None",
+            "target_pitch": "None",
+            "tol": "None",
+            "step_clip": "None",
+            "max_steps": "40"
+          }
+        }
+      }
+    },
+    "sites": [
+      {
+        "path": [
+          0,
+          3,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "[g[0], g[1], g[2] + 1 * u]",
+          "arg1": "1",
+          "arg6": "1 * u",
+          "arg7": "15",
+          "arg2": "0",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            0,
+            3,
+            6
+          ]
+        ],
+        "source_ast_sha256": "d71ec71509ac57bee7d6cb6d402db36f85cec66c5f3e07a2d4cdfa815b7c616b"
+      },
+      {
+        "path": [
+          1,
+          1,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "g.tolist()",
+          "arg1": "1",
+          "arg6": "0.4 * u",
+          "arg7": "8",
+          "arg2": "0",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            1,
+            1,
+            6
+          ]
+        ],
+        "source_ast_sha256": "67ba9b0690f4b0a098054e7bd1a2ff084df9a705c67f810b3ee027e89fe2c983"
+      }
+    ],
+    "barriers": [],
+    "static_calls": 2,
+    "unique_skills": 1,
+    "reused_calls": 1,
+    "structure": {
+      "kind": "atomic_public_api_roles_v1"
+    },
+    "adapter": {
+      "path": "repro/code_as_action/surrol_adapter.py",
+      "sha256": "61514ae567a7385020d13404955d3e3ee0c3ea90aab5ecad24c6830c9c67dde4"
+    },
+    "scope": "atomic API roles; structural learning remains a separate mechanism",
+    "sha256": "ad0cf7db55d14edb4e4ae2271683cf8c3fbf3b363cc37e80b0717c31f193ac45"
+  },
+  "version_applications": {
+    "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6": [
+      {
+        "version": 0,
+        "edits": []
+      }
+    ]
+  },
+  "scope": "stable native API methods; atomic role matching is not proof of version applicability or learned abstraction"
+}

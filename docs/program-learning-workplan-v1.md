@@ -143,6 +143,23 @@ compares all four cells from paired initial states. This addresses whether
 single-site value estimates miss combined effects; it does not replace the
 independent A/B/stack/joint or continual task-order studies.
 
+The next representation prototype is isolated in `repro/skill_roles`. It lifts
+whole public-API argument expressions into canonical roles, reads immutable
+defaults from the native method signatures, and preserves the source order of
+argument evaluation. Positional/keyword spelling, coordinate-expression syntax
+and whether the caller consumes the return no longer create separate interfaces.
+Six tests cover argument side effects, exceptions, return values, nested calls,
+invalid binding barriers and PSM/ECM separation. Static compilation of all thirty
+programs yields 127 invocation sites over seven interfaces. This broader matching
+is not evidence that a replacement is appropriate in every matching context.
+
+The [role-interface parity protocol](../runs/skill-roles-preflight-v1-20261112/manifest.json)
+freezes 90 executions: thirty programs at scene 1240, original/role/observed-role
+arms, zero model calls. It checks physical identity before allowing learned
+versions to use this representation. Atomic API abstraction is a foundation;
+learned split/merge hierarchy, conditional competence and continual evaluation
+remain required and are not replaced by this preflight.
+
 ### Completed program–monitor factorial
 
 The [final audit](../results/monitor-factorial-v1-20261112/final-audit.json)
