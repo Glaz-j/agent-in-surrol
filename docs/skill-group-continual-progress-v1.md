@@ -79,3 +79,25 @@ separates old/new/future tasks, measures backward changes against each task's
 post-arrival checkpoint, compares joint with fixed/single controls, and retains
 failed executions and rejected calls in costs. None of this establishes learning
 benefit before the physical study and final audits finish.
+
+## First completed prefix: no accepted update
+
+The immutable [first prefix audit](../results/skill-group-continual-v2-20261113/learning-prefix-audit-001.json)
+reconstructs order 0 / joint stages 0 and 1: **64 native executions, zero invalid
+executions, two model requests and 37,967 known tokens**. The published raw prefix
+contains the corresponding programs, traces, proposals, selection records and
+paid receipts. Its snapshot includes the third model claim as pending; this is
+the historical audit cutoff, not a statement about the current live process.
+
+At stage 0, both proposed structures execute their new skill bodies. Both retain
+4/4 development completion, but runtime utility falls from 3.495 for the original
+to 3.415 and 3.375. The selection rule therefore retains the original program.
+At stage 1, the proposal reuses a reserved candidate identifier and is rejected
+before physical acquisition. Its 20,112 tokens remain charged and the rejection
+is fed into the next stage under the frozen protocol.
+
+These two checkpoints establish neither an accepted skill update nor continual
+learning benefit. Later stages and the independent checkpoint evaluation are
+outside this published snapshot. The [prefix auditor](../scripts/audit_skill_group_continual_prefix.py)
+reconstructs completed learning stages without representing a live prefix as a
+finished evaluation.

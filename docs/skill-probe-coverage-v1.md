@@ -46,6 +46,17 @@ steps while reducing queries from 164 to 153. A fixed version already achieves
 the same completion: these results establish acquisition coverage and conditional
 reuse on this bank, not a new best task solver or held-out transfer.
 
+The unwrapped original uses 80 queries at 8/12. The new policy's completion gain
+over that baseline therefore costs 73 additional queries. The figure shows both
+references; success and count axes begin at zero, and no independent-sample
+confidence intervals are shown.
+
+![Audited development coverage, deployment cost and validation executions](../results/skill-probe-coverage-v1-20261113/figures/coverage-and-cost.png)
+
+[Editable SVG](../results/skill-probe-coverage-v1-20261113/figures/coverage-and-cost.svg)
+and [source hashes](../results/skill-probe-coverage-v1-20261113/figures/provenance.json)
+are provided for reuse.
+
 Five acquisition tests cover unknown arguments/memory, operand-valued Python
 short circuiting, scope/method exclusion and per-version budget limits. Every
 probe plan, native prefix, full continuation, competence fit, matrix and cost claim

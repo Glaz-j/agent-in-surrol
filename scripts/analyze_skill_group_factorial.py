@@ -81,6 +81,13 @@ def analyze(out, audit_path):
             'by_transfer_group': {group: paired(matrices[left], matrices[right], [cid for cid, case in cases.items()
                 if transfer_group(parents[case['program']]['task'], trained) == group]) for group in arms[left]['transfer_groups']}})
     report = read(out/'results.json')
+    need(report['evaluation_plan_sha256'] == sha(out/'evaluation-plan.json'), 'sealed deployment plan drift')
+    plans = verify_seal(read(out/'evaluation-plan.json'))['plans']
+    deployment = {arm: {'candidate_id': plan['candidate']['id'] if plan['candidate'] else None,
+        'structure': plan['candidate']['structure'] if plan['candidate'] else None,
+        'version_ids': [v['id'] for v in plan['candidate']['versions']] if plan['candidate'] else [],
+        'policy_kind': plan['policy']['kind'] if plan['policy'] else 'original',
+        'source_ref': plan['ref']} for arm, plan in plans.items()}
     model_groups = defaultdict(lambda: {'attempts': 0, 'known_tokens': 0, 'unknown_tokens': 0})
     for r in execution['model_results']:
         group = '/'.join(r['path'].split('/')[:2]); model_groups[group]['attempts'] += 1
@@ -88,6 +95,7 @@ def analyze(out, audit_path):
         model_groups[group]['unknown_tokens'] += int(r['tokens'] is None)
     return {'schema': 'skill-group-factorial-analysis-v1', 'audit_sha256': sha(audit_path), 'analysis_sha256': sha(__file__),
         'arms': arms, 'paired_comparisons': paired_rows, 'per_task_condition': task_rows,
+        'sealed_deployment_structures': deployment,
         'campaign_costs': costs(report['budget']['attempts']), 'new_model_cost_groups': dict(model_groups),
         'historical_rejected_initialization': m['historical_rejected_attempts'],
         'historical_acquisition_diagnostic': m.get('historical_acquisition_diagnostic'),
