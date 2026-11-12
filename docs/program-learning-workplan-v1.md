@@ -135,6 +135,13 @@ and full audits remain pending; sequential-task orders are still a separate
 required study. The [660 expanded whole-program controls](../results/adaptive-monitor-controls-v1-20261112/report.md)
 also completed and passed final audit; the adaptive monitor run remains active.
 
+The first group-learning bootstrap was rejected by the native return-type checker
+before any proposed skill body executed: 12 original executions and one Astra
+request / 22,722 tokens are retained and terminal-audited. The current V2 protocol
+adds public-method specialization while preserving the checker and the full
+comparison. It starts a fresh bootstrap and retains V1 costs; see the progress
+document for the reproduced compiler cause and differential checks.
+
 ### Inline skill groups with persistent local memory
 
 The new `repro/skill_groups` representation removes the exact-expression matching

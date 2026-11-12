@@ -1,8 +1,26 @@
 # Native group-structure and conditional-version learning
 
-The full [frozen factorial protocol](../runs/skill-group-factorial-v1-20261113/manifest.json)
+The current [V2 frozen factorial protocol](../runs/skill-group-factorial-v2-20261113/manifest.json)
 uses real Astra proposals and native PyRUA Python execution. It is the next
 learning experiment for scheme three, not a claim that the proposed method works.
+
+V1 terminated at its bootstrap validation gate. Its [terminal audit](../results/skill-group-factorial-v1-20261113/terminal-audit.json)
+accounts for twelve native original-program executions (8/12), one Astra request,
+and 22,722 tokens. No proposed skill body executed. The returned two candidates
+used a shared body for movement and gripper calls. The native checker explored
+the gripper branch with a movement return type and rejected `jaws_blocked` on a
+`Move`. This is a compiler compatibility failure, not a negative skill-learning
+result. The response and rejected disposition remain immutable.
+
+V2 adds method specialization: each wrapper uses the already known public API
+method to specialize the guard/body and remove unreachable method branches.
+The original native checker still validates every emitted program. The earlier
+two candidates now pass all twelve native compilation combinations (four
+versions × three parent programs). Four differential tests cover shared memory,
+native return objects, guard exclusion, operand-valued short-circuit behavior
+and helper parameter shadowing. No task name, scene seed or hidden simulator
+state is used for specialization. V2 uses a fresh paid bootstrap request and
+declares V1 costs as historical inputs; it does not relabel the rejected request.
 
 The prerequisite [150-execution audit](../results/skill-groups-preflight-v1-20261113/final-audit.json)
 passed: all ten tasks and three source programs preserve actions, final state,
@@ -53,14 +71,12 @@ prefixes, separation of A/joint feedback, post-selection stack fitting, stable
 version identities and calibration regressions. Public feedback also verifies
 the frozen development case, paid job, result digest and original source identity.
 
-The runner is [run_skill_group_factorial.py](../scripts/run_skill_group_factorial.py).
-Execution has started. The first twelve original development executions complete
-8/12, with zero invalid runs in the first read-only snapshot. This is development
-evidence, not a result for a learned method.
+The current runner is [run_skill_group_factorial_v2.py](../scripts/run_skill_group_factorial_v2.py).
+V1 source, protocol, execution and audit artifacts are retained unchanged.
 
-The [execution snapshot auditor](../scripts/audit_skill_group_snapshot.py) checks
+The [V2 execution snapshot auditor](../scripts/audit_skill_group_v2_snapshot.py) checks
 settled native/model attempts without rerunning physics. The separate
-[full reconstruction auditor](../scripts/report_skill_group_factorial.py) rebuilds
+[full reconstruction auditor](../scripts/report_skill_group_factorial_v2.py) rebuilds
 model views from development evidence, paired samples, fitted competence,
 candidate selections, calibration, and the paid-budget checkpoint before final
 evaluation. Three adversarial tests check that it rejects changed feedback and
