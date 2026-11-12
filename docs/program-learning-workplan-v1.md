@@ -219,3 +219,71 @@ evolution retains the first generation, are not independent evidence of benefit.
 The cap is **2 model calls and 52 physical episodes**, with four isolated native
 execution processes per matrix. This remains a component pilot; the complete
 diagnosis A/B/stack/joint and both other studies are still required.
+
+The pilot has now executed both generations and all **52/52** episodes. The
+[final audit](../results/operator-learning-pilot-v1-20261112/final-audit.json)
+reconstructs operator applications, model feedback, native initial-state pairs,
+budget claims and development-only selection; it reports no errors. Six
+operators were proposed and evaluated, including two mutations and one merge.
+There were no rejected applications in this batch. All seven compiler tests
+also passed in the Linux experiment environment.
+
+| Frozen transfer arm | Native success | Simulation steps | Public state queries |
+|---|---:|---:|---:|
+| Original programs | 7/8 | 279 | 40 |
+| Initial selected operator | 8/8 | 276 | 58 |
+| Evolved selected operator | 8/8 | 276 | 50 |
+
+Development success rose from 2/4 for the original programs to 4/4 for the
+selected initial and evolved operators. The initial winner was
+`distance_estimated_delivery_budget`; the evolved winner was
+`bounded_vector_and_planar_extension`. The latter was selected before transfer
+evaluation because it retained development success with fewer state queries.
+The merge candidate was actually evaluated but did not win the frozen tie-break.
+
+The sole transfer gain was **PegTransfer, source 2, scene 1011**: failure after
+48 steps became success after 45 steps. This is source-program transfer within
+a task family used for learning. The two learner-held-out task programs
+(NeedleRegrasp and GauzeRetrieve) were already successful and stayed successful;
+this batch does not establish a repair gain on a new task family. Structural
+matching covered all eight cases, but runtime guards can preserve original
+behavior; the audit separately reports equality of applied action sequences.
+
+Evolution saved eight state queries relative to the initial operator across
+the eight transfer episodes (58 to 50), with identical success and step counts.
+It still used ten more queries than the original programs. Aggregate step
+counts include an original failure and therefore do not establish a speedup on
+matched successful executions. These small development/transfer counts do not
+establish statistical superiority or pay back the search cost by themselves.
+
+This stage consumed **44,116 reported tokens in two Astra calls, 1,956
+simulation steps and 284 state queries**, including all 52 search and transfer
+episodes. Model-request wall time was approximately 180 seconds. Combined with
+the preceding diagnosis and source-failure pilot, the new learning work totals
+**85 physical episodes, five model calls, 115,812 tokens, 3,200 simulation steps
+and 666 state queries**. The 40-case parity preflight and historical program
+generation remain separately accounted shared inputs.
+
+The next implementation focus is the monitor/program study: explicit paired
+program/monitor search, paid-observation decisions, independent calibration and
+physical counterexamples. The skills study remains required. The diagnosis
+study still needs joint A/B feedback, single-trace/text-or-code-retrieval
+controls and the full A/B/stack/joint comparison; this component result does
+not close that study.
+
+### Additional overlap checks, 2026-11-12
+
+Primary sources were checked again while the operator pilot ran. These are
+related-work findings, not claims that the proposed methods are novel.
+
+| Source | Established overlap | Consequence for the remaining studies |
+|---|---|---|
+| [RSI-Anything, Sections 2 and 5](https://arxiv.org/html/2610.13912v1) | Predictive selection, feedback-driven changes, conditional predictor adaptation and policy/predictor compatibility checks already form a coupled improvement loop. | Joint updates or retained compatible versions alone are insufficient. The monitor study must measure the value of paid runtime observations and interventions as the executable policy changes. |
+| [Embodied Turing Machines / COAP, Sections 3 and Appendix A.2](https://arxiv.org/html/2610.12369v1) | Stateful robot code, a shared library, inheritance and opt-in extensions are used for cross-task reuse while preserving old execution paths. | A shared code library or adding compatible task branches is insufficient. The skills study must actually learn and revise boundaries, then evaluate observable-state version selection and old-task regressions under multiple task orders. |
+| [RoboMonitor, Section VI-C](https://arxiv.org/html/2609.30715v1) | A learned causal monitor is integrated with task progression and predefined recovery; detection, false triggers and completed tasks are evaluated separately. | Counting only task success is insufficient for the monitor study. Monitor error, intervention benefit and observation cost require separate measurements. |
+| [No Free Checker](https://arxiv.org/abs/2609.09250) | The survey distinguishes verifier availability/cost from how credible its judgments are and discusses validation of the verifier. | Preserve an independent task outcome and separate calibration data; cheap or frequent judgments are not automatically reliable ones. |
+
+The intended distinctions are research questions to test. In particular, the
+current local-expression operator pilot neither implements the proposed monitor
+co-evolution nor learns skill boundaries. The remaining experiments must not
+rename operator variants as those two studies.
