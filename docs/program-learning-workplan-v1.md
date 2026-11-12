@@ -219,6 +219,25 @@ in actual learned deployment before adding more continual-learning stages.
 It does not claim learned hierarchy or fitted competence routing. Those, the
 independent factorial and task-order studies remain part of the original goal.
 
+The [role-transfer pilot audit](../results/skill-roles-transfer-v1-20261112/final-audit.json)
+now verifies all 82 executions and the real Astra request (15,974 tokens), with
+no invalid execution or unknown cost. Both generated alternatives improve the
+six-case selection from 4/6 to 5/6; the budget/speed alternative wins the frozen
+utility tie-break. In [new evaluation](../results/skill-roles-transfer-v1-20261112/final-analysis.md),
+original and selected remain 30/32, with no repairs or regressions. Steps change
+from 1,808 to 1,807 and queries from 148 to 366. Thirty of 32 physical trajectories
+are identical. Thus this pilot does not establish a task-success benefit.
+
+Unlike the previous zero-match study, actual modified skill bodies now execute
+140 times across all 24 manipulation cases and all six manipulation tasks.
+Eighteen other observed invocations are unchanged; the camera interfaces retain
+their separate scope. This resolves a demonstrated source-shape coverage failure,
+but matching and replacement execution do not imply that a conditional repair
+branch changed behavior beneficially. The current body policies increase query
+cost without repairing the remaining evaluation failures. The next learning
+design must distinguish these contexts and validate accumulated revisions on old
+tasks; simply increasing evaluation seeds would not supply the missing mechanism.
+
 ### Completed program–monitor factorial
 
 The [final audit](../results/monitor-factorial-v1-20261112/final-audit.json)

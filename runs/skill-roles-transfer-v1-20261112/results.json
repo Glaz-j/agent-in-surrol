@@ -1,0 +1,1984 @@
+{
+  "schema": "skill-roles-transfer-results-v1",
+  "status": "finished",
+  "manifest_sha256": "34f2b978275c37f8693ac0d7cda6f794268843af9ba1c124e70a3ffe0327193a",
+  "plan": {
+    "selected": "transport_reserve_settle_speed",
+    "version": 2,
+    "versions": [
+      {
+        "kind": "skill_body",
+        "id": "transport_extend_keep_speed",
+        "parents": [],
+        "rationale": "The supplied observations show successful acquisition followed by position-incomplete carrying moves, not evidence that the approach or grasp should change. This alternative recognizes held-object moves aimed at the observed goal or elevated placement XY, extends an insufficient per-call budget without increasing carrying speed, and reserves four steps for fixture release. A narrowly gated release patch clamps the requested settling duration to the remaining budget. Native Move and Gripper results are returned unchanged; neither arrival nor a narrative success claim is treated as task completion.",
+        "failure_boundary": "Untested proposal. Four release steps may not suffice for fixture settling. Servo lag, workspace limits, loss of holding, or a destination that is not recognizable from current goal/place observations can still prevent completion. Extra observations are charged. Explicitly timed goal-directed transports may be extended; approaches, lifts away from placement XY, handoffs, rotation-requesting moves, and unheld moves retain their motion parameters. No repair is attempted after a failed grasp or for an incomplete move that does not meet the geometric gate.",
+        "patches": [
+          {
+            "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 1,
+            "body": "budget = arg7\nif arg1 < 0 and arg3 is None and arg4 is None and arg7 > 0:\n    s = robo.state(arm=arg2)\n    if s.holding and not s.terminated and not s.truncated:\n        u = 0.01 * s.world_scale\n        tolerance = 0.02 * u if arg5 is None else arg5\n        clip = 0.4 * u if arg6 is None else arg6\n        target = np.array(arg0, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n        gate = max(2.0 * tolerance, 0.04 * u)\n        fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n        direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n        placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and target[2] >= place[2] + u\n        if (direct or placing) and tolerance > 0 and 0 < clip <= u:\n            distance = float(np.linalg.norm(target - tip))\n            needed = int(math.ceil(max(0.0, distance - tolerance) / clip)) + 2\n            reserve = 4 if placing else 0\n            available = max(0, s.steps_left - reserve)\n            if needed > arg7 and available > arg7:\n                budget = min(needed, available)\nresult = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=budget)\nreturn (result,)"
+          },
+          {
+            "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2"
+            ],
+            "output_count": 1,
+            "body": "steps = arg2\nif not arg0 and 1 < arg2 <= 20:\n    s = robo.state(arm=arg1)\n    if s.holding and not s.terminated and not s.truncated and s.place_point is not None:\n        u = 0.01 * s.world_scale\n        place = np.array(s.place_point, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n        aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n        if fixture and aligned and tip[2] >= place[2] + u and 0 < s.steps_left < steps:\n            steps = s.steps_left\nresult = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\nreturn (result,)"
+          }
+        ]
+      },
+      {
+        "kind": "skill_body",
+        "id": "transport_reserve_settle_speed",
+        "parents": [],
+        "rationale": "This competing alternative retains six steps for elevated fixture release and selectively raises carrying speed only when the observed travel distance cannot fit at the original speed. It otherwise only extends a goal-directed transport's insufficient max_steps. This addresses the conflict in the supplied observations: retaining carrying speed favors grasp stability, whereas the remaining fixture-transfer budget may require faster travel to leave settling time. The original destination, grip, arm and orientation commands are preserved, and native results report the actual final outcomes.",
+        "failure_boundary": "Untested proposal. Increasing carrying speed above the expert default can slip or destabilize the object; the speed cap may still be insufficient, and distance-based estimates do not guarantee convergence. Six settling steps are reserved only for geometrically recognized fixture placement, not arbitrary releases. Extra state reads incur cost. Calls with explicit rotation, no confirmed holding, or targets unrelated to the observed goal/place retain original motion behavior. Release clamping is only a budget safeguard at an aligned elevated fixture, not proof that placement will succeed.",
+        "patches": [
+          {
+            "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 1,
+            "body": "budget = arg7\nspeed = arg6\nif arg1 < 0 and arg3 is None and arg4 is None and arg7 > 0:\n    s = robo.state(arm=arg2)\n    if s.holding and not s.terminated and not s.truncated:\n        u = 0.01 * s.world_scale\n        tolerance = 0.02 * u if arg5 is None else arg5\n        clip = 0.4 * u if arg6 is None else arg6\n        target = np.array(arg0, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n        gate = max(2.0 * tolerance, 0.04 * u)\n        fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n        direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n        placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and target[2] >= place[2] + u\n        if (direct or placing) and tolerance > 0 and 0 < clip <= u:\n            distance = max(0.0, float(np.linalg.norm(target - tip)) - tolerance)\n            needed = int(math.ceil(distance / clip)) + 2\n            reserve = 6 if placing else 0\n            available = max(0, s.steps_left - reserve)\n            if placing and needed > available and available >= 3 and distance > tolerance:\n                faster = min(u, max(clip, distance / (available - 1)))\n                if faster > clip:\n                    speed = faster\n                    clip = faster\n                    needed = int(math.ceil(distance / clip)) + 2\n            if needed > arg7 and available > arg7:\n                budget = min(needed, available)\nresult = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=speed, max_steps=budget)\nreturn (result,)"
+          },
+          {
+            "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2"
+            ],
+            "output_count": 1,
+            "body": "steps = arg2\nif not arg0 and 1 < arg2 <= 20:\n    s = robo.state(arm=arg1)\n    if s.holding and not s.terminated and not s.truncated and s.place_point is not None:\n        u = 0.01 * s.world_scale\n        place = np.array(s.place_point, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n        aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n        if fixture and aligned and tip[2] >= place[2] + u and 0 < s.steps_left < steps:\n            steps = s.steps_left\nresult = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\nreturn (result,)"
+          }
+        ]
+      }
+    ],
+    "proposal_ref": {
+      "path": "search/versions/proposal/submission.json",
+      "sha256": "b9260d8682d122c9412110ac93d211401b9d4b60137d0488313f5d4feba4513b"
+    },
+    "scores": {
+      "original": {
+        "eligible": true,
+        "episodes": 6,
+        "successes": 4,
+        "regressions": 0,
+        "utility": 2.3499999999999996,
+        "resource_cost": 1.6500000000000004,
+        "unknown_cost_cases": 0
+      },
+      "transport_extend_keep_speed": {
+        "eligible": true,
+        "episodes": 6,
+        "successes": 5,
+        "regressions": 0,
+        "utility": 2.7050000000000005,
+        "resource_cost": 2.2949999999999995,
+        "unknown_cost_cases": 0
+      },
+      "transport_reserve_settle_speed": {
+        "eligible": true,
+        "episodes": 6,
+        "successes": 5,
+        "regressions": 0,
+        "utility": 2.7100000000000004,
+        "resource_cost": 2.2899999999999996,
+        "unknown_cost_cases": 0
+      }
+    },
+    "evaluation_used_for_selection": false
+  },
+  "scores": {
+    "original": {
+      "eligible": true,
+      "episodes": 32,
+      "successes": 30,
+      "regressions": 0,
+      "utility": 19.479999999999993,
+      "resource_cost": 10.520000000000007,
+      "unknown_cost_cases": 0
+    },
+    "selected": {
+      "eligible": true,
+      "episodes": 32,
+      "successes": 30,
+      "regressions": 0,
+      "utility": 17.305,
+      "resource_cost": 12.695,
+      "unknown_cost_cases": 0
+    }
+  },
+  "budget": {
+    "owner": "skill_roles_transfer_v1",
+    "limits": {
+      "rollout": 82,
+      "model_call": 1
+    },
+    "consumed": {
+      "rollout": 82,
+      "model_call": 1
+    },
+    "unsettled": 0,
+    "attempts": [
+      {
+        "claim": {
+          "id": "model_call-0000",
+          "kind": "model_call",
+          "slot": 0,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "c4b1e9a6842fd80000bc627e72bbb456ca3c75fee32a3637ab35fb59ef97fb3c",
+          "sha256": "c3d0c2e87f57e5549171460576a8bac278f539bd06796d155606b20ce0bec2d1"
+        },
+        "receipt": {
+          "claim_sha256": "c3d0c2e87f57e5549171460576a8bac278f539bd06796d155606b20ce0bec2d1",
+          "status": "completed",
+          "evidence_sha256": "fb99914618bde6344c223f101b4b8425077982f7df6fdb0995d313f044a23f21",
+          "costs": {
+            "tokens": 15974,
+            "wall_s": 72.045620881996,
+            "http_attempts": 1
+          },
+          "sha256": "8bcec56b87ce57d81ea01715436e0364678a278361227386faed2bd03b92eb86"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0000",
+          "kind": "rollout",
+          "slot": 0,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "0350199ce822faf548ba9f5f4c166907f6c61cb698e9270050e209d72226c78b",
+          "sha256": "4dd0dabf2307348b4348ddaf64acdf8f9b024d700fb98e677c9fa3a788379b79"
+        },
+        "receipt": {
+          "claim_sha256": "4dd0dabf2307348b4348ddaf64acdf8f9b024d700fb98e677c9fa3a788379b79",
+          "status": "completed",
+          "evidence_sha256": "ff448015930c98e3a8e3f5dc1cd5f2511e29c30b7223bc07c88965775e755d86",
+          "costs": {
+            "env_steps": 36,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.740834137002821
+          },
+          "sha256": "9e210e8184effa55e9b95985a7da51ed616fe5cf801727d5129dc452219ad20d"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0001",
+          "kind": "rollout",
+          "slot": 1,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "9716bc8981348d448075ea0e86d3dcb35def6f9be09f359ffabe62c633022a77",
+          "sha256": "39ee28ac59e4da46931392c469a23454528ed326e4370b14cd9f7a671c976f4a"
+        },
+        "receipt": {
+          "claim_sha256": "39ee28ac59e4da46931392c469a23454528ed326e4370b14cd9f7a671c976f4a",
+          "status": "completed",
+          "evidence_sha256": "cd0288126652c8819d275a8676e9bd614b2279058f97082ae99cb99de682dc0a",
+          "costs": {
+            "env_steps": 38,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.831258374993922
+          },
+          "sha256": "47addb252443c8d2d9b297a28911fa9550e6feb3e8f8fa9ff7ae9b396bb91e05"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0002",
+          "kind": "rollout",
+          "slot": 2,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "bea03f0f7dc25f51d635a171e8feec650f1162cf0281654934b7bc3c0cb39d04",
+          "sha256": "64466a7345f47ff8f03dfaa7f8e90096c8003c21327f989b6c5949c769948c25"
+        },
+        "receipt": {
+          "claim_sha256": "64466a7345f47ff8f03dfaa7f8e90096c8003c21327f989b6c5949c769948c25",
+          "status": "completed",
+          "evidence_sha256": "a1245f3165d5547e9c2d8ac30114a607cf959333b21437f588a623dad2f415e3",
+          "costs": {
+            "env_steps": 37,
+            "public_state_queries": 4,
+            "episode_wall_s_including_model_wait": 3.9791940239956602
+          },
+          "sha256": "170bce4c7747b56f223ac24a59a6ffb192986541ae18b04528990283375c1d08"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0003",
+          "kind": "rollout",
+          "slot": 3,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "602bc301d8cd9da7f916dfa1360a8d90c362bcb768ea971687885b45c0ddd2a2",
+          "sha256": "76a6bf0192dd7f4cd6ad13629aad3fb88a9c2bfd1aa9167969333a2ae535007f"
+        },
+        "receipt": {
+          "claim_sha256": "76a6bf0192dd7f4cd6ad13629aad3fb88a9c2bfd1aa9167969333a2ae535007f",
+          "status": "completed",
+          "evidence_sha256": "921a9cd14f1471007b8762fba2a55415e4d780a888d0241c8fc44f353ad9850d",
+          "costs": {
+            "env_steps": 43,
+            "public_state_queries": 4,
+            "episode_wall_s_including_model_wait": 4.16438467799162
+          },
+          "sha256": "20dfa5a3d9040bbfaeb34b9d6ba0178816b69817e60e0d0c2d2e9f90c34bfe5e"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0004",
+          "kind": "rollout",
+          "slot": 4,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "e2f74f58338384e6d890db69ae3d76bb124c91be1c68ff7dac752782c95d553f",
+          "sha256": "2673649622872330415c46026427c3da71cc0b9c1201a1c92f80b2ac1649b7ce"
+        },
+        "receipt": {
+          "claim_sha256": "2673649622872330415c46026427c3da71cc0b9c1201a1c92f80b2ac1649b7ce",
+          "status": "task_failure",
+          "evidence_sha256": "4866043efd5acd5cd62afc9e86fbf5406c89efb289ecf2ddea834a68ab0175ef",
+          "costs": {
+            "env_steps": 47,
+            "public_state_queries": 13,
+            "episode_wall_s_including_model_wait": 6.4866588869917905
+          },
+          "sha256": "45f05539ef35d7e434e146b84f21c4d95a9544a4bcc82d7e5b4541e6da960870"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0005",
+          "kind": "rollout",
+          "slot": 5,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "06be37242fd713e537ec79a577e4c6375a5c486083d716ddab6a1f827b2e2c7a",
+          "sha256": "38bd85205464d411ce75e036413cb5d25ece48a3944d2d5958e0cfeda6c92b16"
+        },
+        "receipt": {
+          "claim_sha256": "38bd85205464d411ce75e036413cb5d25ece48a3944d2d5958e0cfeda6c92b16",
+          "status": "task_failure",
+          "evidence_sha256": "07a5d3bc9a41c855fb34da77d0a8a99a4044a1f3eb69eba4baccca763e8e5202",
+          "costs": {
+            "env_steps": 49,
+            "public_state_queries": 13,
+            "episode_wall_s_including_model_wait": 6.312918821000494
+          },
+          "sha256": "36b0e81d43a73bcc71033a1b334d713c2e73eef95784e5628d1cc2c17b002fbb"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0006",
+          "kind": "rollout",
+          "slot": 6,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "9eb067193b4a79f63c1daec790798b224f43565de2c5149b06ebcfaa8251fba4",
+          "sha256": "e0b940a07b0e9ce45001ede575a18979d1729a35605594232eb6c33915403822"
+        },
+        "receipt": {
+          "claim_sha256": "e0b940a07b0e9ce45001ede575a18979d1729a35605594232eb6c33915403822",
+          "status": "completed",
+          "evidence_sha256": "c7ea52c6dd11fc26b8a85fa306f357e9cc0a12546e7d47b33996b150f9870717",
+          "costs": {
+            "env_steps": 36,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.695788225988508
+          },
+          "sha256": "297c4a4df3b5a3ba8d4983316f9ad030f235913a492d431773c6c26314bc72ca"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0007",
+          "kind": "rollout",
+          "slot": 7,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f929acc1466ff805efe8eaed48662ff63f4a731585e0486910faa9672526f8d7",
+          "sha256": "d511a3f008ddcc39a338a9db11a56cef55d4f0eb3cb4fb0bf9e3b6d402a4a4dd"
+        },
+        "receipt": {
+          "claim_sha256": "d511a3f008ddcc39a338a9db11a56cef55d4f0eb3cb4fb0bf9e3b6d402a4a4dd",
+          "status": "completed",
+          "evidence_sha256": "1cd9933ed6da99bdbf3c8dc526db7c52fae0af268da61671ff7967822624a38a",
+          "costs": {
+            "env_steps": 38,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.5774120749993017
+          },
+          "sha256": "f2fc0c621a127d6f342add430f67781c6e124c2ed40d93799dd3286442272266"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0008",
+          "kind": "rollout",
+          "slot": 8,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f4b5a1f6a9ddb28e95bb45f52ae5e5a277cb8c44aafd329474acc80a90bcd250",
+          "sha256": "4e003c2f9de3163cb26106178be4079cf92cbc20d39ee2d1563fbb31cbe37826"
+        },
+        "receipt": {
+          "claim_sha256": "4e003c2f9de3163cb26106178be4079cf92cbc20d39ee2d1563fbb31cbe37826",
+          "status": "completed",
+          "evidence_sha256": "cc4ab9171ac635da259fea566b648d3ef30694c6bff2b756d26ea26bea9871e4",
+          "costs": {
+            "env_steps": 37,
+            "public_state_queries": 13,
+            "episode_wall_s_including_model_wait": 3.4069744080043165
+          },
+          "sha256": "bbd0a25ddbbff3fc17f8b291c8c75ed47316278fe228572e6efc34fe4a409de5"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0009",
+          "kind": "rollout",
+          "slot": 9,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "4460eb9461bfb1c2acd5771aab4ef2d605ed09c88ac8fa59ada0b6d1df603ade",
+          "sha256": "4ec7532c2d367965ab0a3ae9e787b7d268784b1c76e078f65b9b8ef12e6ce700"
+        },
+        "receipt": {
+          "claim_sha256": "4ec7532c2d367965ab0a3ae9e787b7d268784b1c76e078f65b9b8ef12e6ce700",
+          "status": "completed",
+          "evidence_sha256": "3e5703e72a6ed9abde92285c174863932fa6d7d1482664c0f0a0f8fca02349b5",
+          "costs": {
+            "env_steps": 43,
+            "public_state_queries": 13,
+            "episode_wall_s_including_model_wait": 3.5079036350070965
+          },
+          "sha256": "bd43505f278d289dfb03a45bafc03b61714493ea7f48548367121140b8844d1f"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0010",
+          "kind": "rollout",
+          "slot": 10,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "0dd9ddb8ee38483a5221bca16e379126dc708c8188441e0d2798ed462fefefc8",
+          "sha256": "91cdb438cd9c05b9fa09c04c5ad0cf9b884c18c5b0ecfd8281e8f4faabd7c47a"
+        },
+        "receipt": {
+          "claim_sha256": "91cdb438cd9c05b9fa09c04c5ad0cf9b884c18c5b0ecfd8281e8f4faabd7c47a",
+          "status": "completed",
+          "evidence_sha256": "b23de7601a851f2b801b19365ff4b4156549535aab2eb86881aa5423293023e5",
+          "costs": {
+            "env_steps": 44,
+            "public_state_queries": 30,
+            "episode_wall_s_including_model_wait": 5.313286963006249
+          },
+          "sha256": "e4bb5bdbd47d8215b3602d7b88aef2310887145901ff51205467ddcf464d428c"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0011",
+          "kind": "rollout",
+          "slot": 11,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "1888e2bd0096a81f2c6caecbc1fe2dc9475f49426843850a75bb08ebd46ca10e",
+          "sha256": "78a3f2108554a4c0879e75c1aa56280dcfc69bfafede7e62152cbe338b0d3485"
+        },
+        "receipt": {
+          "claim_sha256": "78a3f2108554a4c0879e75c1aa56280dcfc69bfafede7e62152cbe338b0d3485",
+          "status": "task_failure",
+          "evidence_sha256": "39aab61785e9142a05cf132d77c4812424417ec4135581135423345b3ef44f93",
+          "costs": {
+            "env_steps": 49,
+            "public_state_queries": 30,
+            "episode_wall_s_including_model_wait": 5.425208372005727
+          },
+          "sha256": "21d9bcbfda1dfdb2fbd948940f720d7d1a4e578bfc7b4d5bb5e01593fdedb003"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0012",
+          "kind": "rollout",
+          "slot": 12,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "7f2be764a076abdc66eae1138376bf064b8db4558563f65d2b7287277fe04ac0",
+          "sha256": "a4033735fbb0b57f80923b449159de77f5ce112a3bfd8e046e28ea96b489cfe2"
+        },
+        "receipt": {
+          "claim_sha256": "a4033735fbb0b57f80923b449159de77f5ce112a3bfd8e046e28ea96b489cfe2",
+          "status": "completed",
+          "evidence_sha256": "c71fd83280813a46dc847980680874925b277915fce0708edbf6f186e08cecf1",
+          "costs": {
+            "env_steps": 36,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.873525440998492
+          },
+          "sha256": "7ab735bf7374a1208075831e4fbf5fe8cfab6fceb2e6084381dab7c41f072b12"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0013",
+          "kind": "rollout",
+          "slot": 13,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "8919127306c6aebbf586d5ec202f181c4af11d8328b92d1141ef36679ce7010b",
+          "sha256": "a0830ae1906dd5c87b845d68f66773695edbda6998f14b7db46979f63f3aaf5e"
+        },
+        "receipt": {
+          "claim_sha256": "a0830ae1906dd5c87b845d68f66773695edbda6998f14b7db46979f63f3aaf5e",
+          "status": "completed",
+          "evidence_sha256": "e3775aec378bb8adb7352872d3f46cf53e3f3fad74db41ada54e314a248492cc",
+          "costs": {
+            "env_steps": 38,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.9161665529973106
+          },
+          "sha256": "6725d51d440e134b480330b76c5e0646e360f81b75e32069f3cc7d965b509e6c"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0014",
+          "kind": "rollout",
+          "slot": 14,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "285e73a03eb4c9be79a58a89717343ce8a9bf5a8e6a051abe1d7fd8c8e07d9de",
+          "sha256": "f154cd41e7d209123e9b3df4489149ffa6cf963febc03be308be2dbe841ae06d"
+        },
+        "receipt": {
+          "claim_sha256": "f154cd41e7d209123e9b3df4489149ffa6cf963febc03be308be2dbe841ae06d",
+          "status": "completed",
+          "evidence_sha256": "4ba56f00902e829b2cf3feb2d7ec7de588b0822ea4e2cbbb427861964b83f5cc",
+          "costs": {
+            "env_steps": 37,
+            "public_state_queries": 13,
+            "episode_wall_s_including_model_wait": 3.6638740119960858
+          },
+          "sha256": "a4b0611319faeee82fd6ecb1220263dcacb92c6bd0e0f0fb3e977497112262fe"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0015",
+          "kind": "rollout",
+          "slot": 15,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "4f6242b65b495700d044aab4c9ce2d5620e945acd7eade4ba1d90e5f171ea6bc",
+          "sha256": "181fa26bd914de9d8ecc21e9e080cd5b8c9fa18d8fef78a14094b1c5fe5c47eb"
+        },
+        "receipt": {
+          "claim_sha256": "181fa26bd914de9d8ecc21e9e080cd5b8c9fa18d8fef78a14094b1c5fe5c47eb",
+          "status": "completed",
+          "evidence_sha256": "8574cc90264d38f74300fb29118bb9c78ee1aa68e5d675ef9c937c3dff11c834",
+          "costs": {
+            "env_steps": 43,
+            "public_state_queries": 13,
+            "episode_wall_s_including_model_wait": 3.8072801520029316
+          },
+          "sha256": "0e35d67088a9b5a8d61a48a1bfa5dd8bfdab5a771b24026c302bb6d38ce9fb70"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0016",
+          "kind": "rollout",
+          "slot": 16,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "14e926771e6bbe746803b4f909275bcef99aa692021246ceb96cde0da28e3b16",
+          "sha256": "12f349239d49701a5fca29ff7d3278a664a006b2ae840bfc6c347a9ba90d9236"
+        },
+        "receipt": {
+          "claim_sha256": "12f349239d49701a5fca29ff7d3278a664a006b2ae840bfc6c347a9ba90d9236",
+          "status": "completed",
+          "evidence_sha256": "8f67e2b6d6aa83183e58d15c4fcd83a8663bb05ba1f87fa1a08d55c5df0634ee",
+          "costs": {
+            "env_steps": 43,
+            "public_state_queries": 30,
+            "episode_wall_s_including_model_wait": 6.483757754001999
+          },
+          "sha256": "8f363ce1aae53dd3cb219b1a9af2d81c10b2bdb4b2caaa98b6d3bb21d31b8a97"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0017",
+          "kind": "rollout",
+          "slot": 17,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "48114a040f9b2ebdeb1050b3faefbbe268c3f382a40aaf400de53fbc0530b128",
+          "sha256": "a7e9e805e5d9f3c39b049b681c7e2933f7a0810994a6f00568edde3b78b66bf9"
+        },
+        "receipt": {
+          "claim_sha256": "a7e9e805e5d9f3c39b049b681c7e2933f7a0810994a6f00568edde3b78b66bf9",
+          "status": "task_failure",
+          "evidence_sha256": "b892a10fefab84288eeebef73247a1865d63bfdcf0d4e4dcad8f09764cc8338b",
+          "costs": {
+            "env_steps": 49,
+            "public_state_queries": 30,
+            "episode_wall_s_including_model_wait": 6.503901294010575
+          },
+          "sha256": "605181ecbe3951ec4a04d26a69db2a126a2cd59d539a9931a66a31c4a5ccd397"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0018",
+          "kind": "rollout",
+          "slot": 18,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "51d7d7ea22bb6bd6b22301ad8165e9c764136740a5a24e3b828cc18601f525e1",
+          "sha256": "605ac908c92cb6a805893a243ee002895c45cd1f03469f4871084b01ef31b29e"
+        },
+        "receipt": {
+          "claim_sha256": "605ac908c92cb6a805893a243ee002895c45cd1f03469f4871084b01ef31b29e",
+          "status": "completed",
+          "evidence_sha256": "20fbc01dba1312ffd1173cd8269027e630eb256eb19f8f61f0472592ec771797",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 2.0959684700064827
+          },
+          "sha256": "d8ed932a4524bad826ab986cea4c5226456146fb7bdff5d6168d6e111854cf46"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0019",
+          "kind": "rollout",
+          "slot": 19,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "33fa81c998a2f5bd7ec275e64c1de03450fd5394b860bc2b29876e3bbf629cb6",
+          "sha256": "96ae1b58b3cb5233e81b68c23802fa1c0e1a075a4ea53031586e693ad0c2ee96"
+        },
+        "receipt": {
+          "claim_sha256": "96ae1b58b3cb5233e81b68c23802fa1c0e1a075a4ea53031586e693ad0c2ee96",
+          "status": "completed",
+          "evidence_sha256": "72c74cc0e7efe28fc103fb9d5a9240d8a62a6edf03297ed5a7bc46e0f8431181",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 2.0712614140065853
+          },
+          "sha256": "5543cab79c45357d7a7455645649b9791696c4a9b68f6d95758bbab1ab849acd"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0020",
+          "kind": "rollout",
+          "slot": 20,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "4a5b8ed6552c44108115521a168a42f7ae8ab61592b7d4eefe7bf89392752b14",
+          "sha256": "14bde375599872db56dcb8c937eb6e9b9ae454cb784a103e15594babfe82dec5"
+        },
+        "receipt": {
+          "claim_sha256": "14bde375599872db56dcb8c937eb6e9b9ae454cb784a103e15594babfe82dec5",
+          "status": "completed",
+          "evidence_sha256": "14029af3186b63dc0589fe6afc116b0fdb83ea61c1cb0c7939fe99c1adcf836c",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 2.339174993991037
+          },
+          "sha256": "efc83ff314d032ce8c7fd28925a118a71a9a7055b80ed8d0bb57b0280bc8a917"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0021",
+          "kind": "rollout",
+          "slot": 21,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "9113e0c794f1a974be5a964e41b82dce51cab85e9ec91851239978a5c305872c",
+          "sha256": "0a9ac7aea7d986e01d945d8461af5596415e2b855aa5f0f6010fa98b32bb4e9c"
+        },
+        "receipt": {
+          "claim_sha256": "0a9ac7aea7d986e01d945d8461af5596415e2b855aa5f0f6010fa98b32bb4e9c",
+          "status": "completed",
+          "evidence_sha256": "3127b9b82b9944016f1e0109e28f8b989bca8a1bbb86eb7a5f45199799e0b1b2",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 2.594254195006215
+          },
+          "sha256": "977c63a72a312667d399c5093f770d2e34ec3d31498fb7dbe194bdf0d4c8bcc7"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0022",
+          "kind": "rollout",
+          "slot": 22,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "22cd94afbc589fee5de1ee030bd480e5278314866d7e1245f6e55c621a0a59c5",
+          "sha256": "67695b73b4565796e066930bed73d84cf0b34c0f2af99cc76dcf77b0271f7a07"
+        },
+        "receipt": {
+          "claim_sha256": "67695b73b4565796e066930bed73d84cf0b34c0f2af99cc76dcf77b0271f7a07",
+          "status": "completed",
+          "evidence_sha256": "49adfeb6a475f9e0a9f2e1dd9598453f22334e1de7b7aa485957ba392b186a7b",
+          "costs": {
+            "env_steps": 31,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.289330739993602
+          },
+          "sha256": "cd7de7b112be1be744616f7096bf23893803796664b2f6189748825e68774661"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0023",
+          "kind": "rollout",
+          "slot": 23,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f78018c5d272f783f3c851a899263e3539186afdaf8836aa654a513abfedb493",
+          "sha256": "cbade652dc0398bd63c25fe23361f8b84a44dd244ae217f6e9ebeac5d5c76068"
+        },
+        "receipt": {
+          "claim_sha256": "cbade652dc0398bd63c25fe23361f8b84a44dd244ae217f6e9ebeac5d5c76068",
+          "status": "completed",
+          "evidence_sha256": "8ddf563308f9f2690fedd148a213985dbe3043f7056bcf0d4dae4f0bf980a916",
+          "costs": {
+            "env_steps": 36,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.4547660729876952
+          },
+          "sha256": "ed3c4902bc38560ed968eacade35315ba8874c21ac45f4c3783b373985afdc02"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0024",
+          "kind": "rollout",
+          "slot": 24,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "51bb82c1bf037ea84a13fc165240e5e138e36227832deb07f7e98b2bd08536db",
+          "sha256": "fd9b11729a73cab076c68ce7e669fd531aa3b5225467ef409a768a3aafe3fec3"
+        },
+        "receipt": {
+          "claim_sha256": "fd9b11729a73cab076c68ce7e669fd531aa3b5225467ef409a768a3aafe3fec3",
+          "status": "completed",
+          "evidence_sha256": "b6f9789b9147d359b061f427765d2f142ed1c0eec646976bc40ddc69024cdb20",
+          "costs": {
+            "env_steps": 32,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.402158162003616
+          },
+          "sha256": "b51ba9db4b9a85d61b90c90c2cde94f0aef962b53e46c35df9661b71dea7e887"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0025",
+          "kind": "rollout",
+          "slot": 25,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "82f68e1acadd1257a057156e9e2269b9759d0ece79cd0989aa0f9f179c8295cc",
+          "sha256": "c82caa7422c9f934df1a45222bcd00ba1165e549385d013336a4e7df185819a2"
+        },
+        "receipt": {
+          "claim_sha256": "c82caa7422c9f934df1a45222bcd00ba1165e549385d013336a4e7df185819a2",
+          "status": "completed",
+          "evidence_sha256": "74571953f5fe0e1a6a71891e9c057dfdf29765fc0f6c5ded42f54d3aace73d4f",
+          "costs": {
+            "env_steps": 35,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.4176215629995568
+          },
+          "sha256": "1cec3ea761d9987f38b8edc33222218cd19ad8fa1944a16de252e0958d732220"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0026",
+          "kind": "rollout",
+          "slot": 26,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "b6899669fcb6ad2417842f8a425f5618a01d57369fa078b887f373c0fbf55f80",
+          "sha256": "bc669b4b8c60bfe3a7a056820f9b7d39709e693cbc6b3f5bb08e7d4decf2a379"
+        },
+        "receipt": {
+          "claim_sha256": "bc669b4b8c60bfe3a7a056820f9b7d39709e693cbc6b3f5bb08e7d4decf2a379",
+          "status": "completed",
+          "evidence_sha256": "079b575d91cd20891027d1731807948885adca1e3226d6533e45d14e1ffa8b33",
+          "costs": {
+            "env_steps": 33,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.266100192995509
+          },
+          "sha256": "a6b086a07c877803dad80b56d48f8af2a9b965b617337479741dc2a7681caeb6"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0027",
+          "kind": "rollout",
+          "slot": 27,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "9a2ad186189163430727116d9c78105593c3c78d4b6caff26d5e46535e878032",
+          "sha256": "d54f4a8854ccac971b4d8ee808f93b0f83bd7c74e9023aefa6a384eddbcf8853"
+        },
+        "receipt": {
+          "claim_sha256": "d54f4a8854ccac971b4d8ee808f93b0f83bd7c74e9023aefa6a384eddbcf8853",
+          "status": "completed",
+          "evidence_sha256": "c7995457860dd8c5963cab29f67529d0e153e94f23b40d5217552a590d218da2",
+          "costs": {
+            "env_steps": 38,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.270868817999144
+          },
+          "sha256": "6b2c843808e55bb6efd4d3cda7c4bf18ea9d44e9c5b745ad84bb912c720c026f"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0028",
+          "kind": "rollout",
+          "slot": 28,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "9484f92bf200c687749228d127efa18bab8c487208e0262e4f3d551b22546992",
+          "sha256": "57d22c610d69545cad04d61fdd4a6a30568d593b1fb988945e65816650257706"
+        },
+        "receipt": {
+          "claim_sha256": "57d22c610d69545cad04d61fdd4a6a30568d593b1fb988945e65816650257706",
+          "status": "completed",
+          "evidence_sha256": "ccde5608921f0559bca4cd822848bacd08d5d4051af8bc921528b832288d5f5e",
+          "costs": {
+            "env_steps": 34,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.1792146939988015
+          },
+          "sha256": "be0839db8e23940da762d9a55da807778782fca82d78a3a120a0234a91bec5e1"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0029",
+          "kind": "rollout",
+          "slot": 29,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "ac70899da8171f22c5867f57afcb5ca82dbabc3759113e056aa1bdc53ad46a34",
+          "sha256": "7769b10ccc453cf6802a474fb2f2fcf7462ea817af2507e635251080ad96e14b"
+        },
+        "receipt": {
+          "claim_sha256": "7769b10ccc453cf6802a474fb2f2fcf7462ea817af2507e635251080ad96e14b",
+          "status": "completed",
+          "evidence_sha256": "f40e1a8f2bb9a26a4978da1285ad58ddfb38375e35337f1b914dd9adc8b8a07f",
+          "costs": {
+            "env_steps": 39,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 2.182421105011599
+          },
+          "sha256": "9514c2f7cbb87e8e0d8d1c7c6a9e603fd8ad01158d4ddfea10f976082de5fb3c"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0030",
+          "kind": "rollout",
+          "slot": 30,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "e265bd0efc410c1c499646135f579a36c7ce09cbe81f66393f8ddbfa49183294",
+          "sha256": "319e0b6bd805c29f5d0e5a775fa5a9fc61c7593a7296cf0d4ace383cf5ecbfad"
+        },
+        "receipt": {
+          "claim_sha256": "319e0b6bd805c29f5d0e5a775fa5a9fc61c7593a7296cf0d4ace383cf5ecbfad",
+          "status": "completed",
+          "evidence_sha256": "6f65fcdb2d2aa2412125c0d609d197b860ca0ccc6180d4503db3b158a8da79d9",
+          "costs": {
+            "env_steps": 41,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 3.8747685099951923
+          },
+          "sha256": "c843a5d7a58d8fa560800c23a0a245a72693fdc74ac0c22fcb6f4ca3bac1de8c"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0031",
+          "kind": "rollout",
+          "slot": 31,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "6691a7c096a323e9997b0a1acc222a095267becd4a4b1a18aa9d6f47bd63d616",
+          "sha256": "02b84992db5e54c6784ca0c42cba5446b9140127f2d6cdbca5ac1a1afa261e67"
+        },
+        "receipt": {
+          "claim_sha256": "02b84992db5e54c6784ca0c42cba5446b9140127f2d6cdbca5ac1a1afa261e67",
+          "status": "completed",
+          "evidence_sha256": "ef3ebb3beea3cc67d4ce8b10da6fced5ee16eab04083ab29d0dcccaaa589d675",
+          "costs": {
+            "env_steps": 45,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 4.028891805995954
+          },
+          "sha256": "617594388e5605b2dc9ed6b80ce371c4ddddf6dd2a40bfe1bce49e90cce87080"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0032",
+          "kind": "rollout",
+          "slot": 32,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "0763d6dd62b7f51cb5d55c97153ce86075ab544198ba3b1e42bab248a52332a8",
+          "sha256": "a05858f830f397ee4cc2a4e583c6c14b09834511caa71fe7dd5c9bbdcc27373c"
+        },
+        "receipt": {
+          "claim_sha256": "a05858f830f397ee4cc2a4e583c6c14b09834511caa71fe7dd5c9bbdcc27373c",
+          "status": "completed",
+          "evidence_sha256": "8a337233ff315365f31330294d8d888ac5c96cc1e67aaee6f6ea4a8fbfa391d0",
+          "costs": {
+            "env_steps": 40,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 3.520864887002972
+          },
+          "sha256": "273beed7f058b4c7a2453d5d49abdf929f1b3e1154bc71aa1c8a5ca50a890e34"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0033",
+          "kind": "rollout",
+          "slot": 33,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "7f590022da5fdd6824f62054a28fa07b9784876c721f77e012ff1554c4214b00",
+          "sha256": "aea5dc8036c23080e6917d871f39480e73b321b839d60c94c52082bd5d355eef"
+        },
+        "receipt": {
+          "claim_sha256": "aea5dc8036c23080e6917d871f39480e73b321b839d60c94c52082bd5d355eef",
+          "status": "completed",
+          "evidence_sha256": "df7247454e7db3171120b9bdf6e5007030e0ea77742f64db10beac0398d48860",
+          "costs": {
+            "env_steps": 45,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 3.6136768470023526
+          },
+          "sha256": "d06fd6faea4dac02df10f0f0eab4b594f0dc64206f106f25cde84ffb1f54da7a"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0034",
+          "kind": "rollout",
+          "slot": 34,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "0d663526ad86724aa7bbe5238dca94d667d8a36a650cfaa870e92591bd1627cd",
+          "sha256": "3109f4454d63a1f4765e1d5c9cb1db4186699426b57b1a4c194336012319e6e5"
+        },
+        "receipt": {
+          "claim_sha256": "3109f4454d63a1f4765e1d5c9cb1db4186699426b57b1a4c194336012319e6e5",
+          "status": "completed",
+          "evidence_sha256": "2b1d60d3ae97180ad82137cc2a6808e1a2e2e59b768c09ed35fabdb631174c02",
+          "costs": {
+            "env_steps": 27,
+            "public_state_queries": 11,
+            "episode_wall_s_including_model_wait": 2.8892209519981407
+          },
+          "sha256": "ec54b5b76fe04c9978478f702c654d6f2585d835fb836e4e46a71c8395b7dac1"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0035",
+          "kind": "rollout",
+          "slot": 35,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f8ae740704080a5717f31930ca7d62d8043d242a1dd1e051a5d266f85f050fa7",
+          "sha256": "5b2b1813828907a436cb373b1c6f50844c41b91752006fc6f9d481e336a7771c"
+        },
+        "receipt": {
+          "claim_sha256": "5b2b1813828907a436cb373b1c6f50844c41b91752006fc6f9d481e336a7771c",
+          "status": "completed",
+          "evidence_sha256": "c83fdfce3fb4ff4c8cd3467ab04c760630e9ae9deaf4f77fe91b3c52a3e7278f",
+          "costs": {
+            "env_steps": 31,
+            "public_state_queries": 11,
+            "episode_wall_s_including_model_wait": 2.9703523279895307
+          },
+          "sha256": "765c16fc8bbd9c6264d82f58cc39f07ef167de21092406e72e0d5947710469a0"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0036",
+          "kind": "rollout",
+          "slot": 36,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f6c50957e7bf1c587af94e714fe251985883333c8754fa914b60bb01936ddb53",
+          "sha256": "594f259c425b5358fe9a9237e8e67acffe5e7e2820587a7cf698b539e23f6eee"
+        },
+        "receipt": {
+          "claim_sha256": "594f259c425b5358fe9a9237e8e67acffe5e7e2820587a7cf698b539e23f6eee",
+          "status": "completed",
+          "evidence_sha256": "c5909d9d4359aad1013de6f352937a4d9fcaef08babbee8dce7710e40330bc53",
+          "costs": {
+            "env_steps": 28,
+            "public_state_queries": 11,
+            "episode_wall_s_including_model_wait": 3.0149331859865924
+          },
+          "sha256": "2c2cb6f1be5e05781f9bb58fe69ee47af5df2fd31f246e9588458038512c9ff7"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0037",
+          "kind": "rollout",
+          "slot": 37,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f6472609027c87d0694f2757cbd8fec63874f65c3bfb95179c671a040dcb6ec0",
+          "sha256": "99ec408f5d706c55231217c3278c5e408bdd1580fae7aa9f5d4b96e0bc125f45"
+        },
+        "receipt": {
+          "claim_sha256": "99ec408f5d706c55231217c3278c5e408bdd1580fae7aa9f5d4b96e0bc125f45",
+          "status": "completed",
+          "evidence_sha256": "284ff41db6b31daf593e8221c341cc2833e7f821de2b50a1c44d862a14ac87a4",
+          "costs": {
+            "env_steps": 33,
+            "public_state_queries": 11,
+            "episode_wall_s_including_model_wait": 3.271191338993958
+          },
+          "sha256": "d5447f7c304326b396211f464a2a4edfc6b8cdb593b06d842b79a86f2623af4b"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0038",
+          "kind": "rollout",
+          "slot": 38,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "972da8e7cb7b8a77cb2d441838fe4f24c2cb4a2052a213a692c20d294db5111f",
+          "sha256": "1e1f377f7dddead49ad656bf7f21071ef68b3bd854c2338c28569da15ec8f2f1"
+        },
+        "receipt": {
+          "claim_sha256": "1e1f377f7dddead49ad656bf7f21071ef68b3bd854c2338c28569da15ec8f2f1",
+          "status": "completed",
+          "evidence_sha256": "3593f1d73861867245b09a6c6ef19fa9c6f117fa34f7f55f5ea2595c5c0346f0",
+          "costs": {
+            "env_steps": 35,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 4.114053475001128
+          },
+          "sha256": "ccf121724321610ee81a72cdfe1cdb06be0b2e85d7de3f2269e4fc6c45ff7c56"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0039",
+          "kind": "rollout",
+          "slot": 39,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "694e3526905c0252c1bc26964fc676994e271114ed9913627a4b760895ea5140",
+          "sha256": "e5a7e26ec09da90952e8eb986f73f7eca09cb8655510db978d5c50d5a2317125"
+        },
+        "receipt": {
+          "claim_sha256": "e5a7e26ec09da90952e8eb986f73f7eca09cb8655510db978d5c50d5a2317125",
+          "status": "task_failure",
+          "evidence_sha256": "9fdebd07b00c51938581223d2382603698af2c61ca3a17afbb5e67918b186686",
+          "costs": {
+            "env_steps": 44,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 4.477462420007214
+          },
+          "sha256": "4dba0ab767a8f3c835b94ea2768a9ac62d3dd5a8566f0b7540937bf6830e1bb7"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0040",
+          "kind": "rollout",
+          "slot": 40,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "c3add567bdcf328d02722d7b021d249de8cca955d5a2a938c083efb6a014a2ef",
+          "sha256": "444cdb259c7101d2ce6b5d70edf5e6ed11fc3eb275847b03af02f58c839fa8c8"
+        },
+        "receipt": {
+          "claim_sha256": "444cdb259c7101d2ce6b5d70edf5e6ed11fc3eb275847b03af02f58c839fa8c8",
+          "status": "completed",
+          "evidence_sha256": "20bdde7828f03150dbf9dd150821681e392b90e935c1f57545cdcc9105e78727",
+          "costs": {
+            "env_steps": 35,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 4.797053764996235
+          },
+          "sha256": "6500529e419834d81a0b5a2413b5306a04795be2b91a29b32c9bdc92b43309fc"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0041",
+          "kind": "rollout",
+          "slot": 41,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "b5290a4ecc4aefad8d8d04fb0fcdc2840239c94c5ec17349e144699ca95dc9d1",
+          "sha256": "20d8c537373c3ee98524285b2466bc034f050c272187f27549d229d24ca6ce51"
+        },
+        "receipt": {
+          "claim_sha256": "20d8c537373c3ee98524285b2466bc034f050c272187f27549d229d24ca6ce51",
+          "status": "task_failure",
+          "evidence_sha256": "cc889716e11c8cfaf1e09222a54db433a07c1154e6b9e5acda1602ee03770e78",
+          "costs": {
+            "env_steps": 44,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 5.44430220600043
+          },
+          "sha256": "e05c9cd344e07c1028e038d7cbfccde842b912cefdd81ca05372b482b05d0931"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0042",
+          "kind": "rollout",
+          "slot": 42,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "8b2d46c7aa61f5fd42258f2969d83ca0a9d514355f97dd584c3a51a36735eb7f",
+          "sha256": "ffbff886d11953884497a420f18ba5f1d9774cb127df53df2a881569bb2987f0"
+        },
+        "receipt": {
+          "claim_sha256": "ffbff886d11953884497a420f18ba5f1d9774cb127df53df2a881569bb2987f0",
+          "status": "completed",
+          "evidence_sha256": "e22ec2d035129ac497e8bad3f83604dc50d23b82dfc496f8d634d3730b7aff7f",
+          "costs": {
+            "env_steps": 2,
+            "public_state_queries": 1,
+            "episode_wall_s_including_model_wait": 1.2860936950019095
+          },
+          "sha256": "d4a8155580b8fc09508e2c9d45c299f9824f37a3486d08710c80e0b1938d4f3d"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0043",
+          "kind": "rollout",
+          "slot": 43,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "c9619c8738ef390b5ba5392e05b55c198388d2a0c839883738398e0cff8c57c3",
+          "sha256": "9bb549ff08489393545441bb32d5fe7466d2eac37f53531a5a11ec288b61040f"
+        },
+        "receipt": {
+          "claim_sha256": "9bb549ff08489393545441bb32d5fe7466d2eac37f53531a5a11ec288b61040f",
+          "status": "completed",
+          "evidence_sha256": "aabc76d32beecdc20c2b592d19b4cac5b2c6570d3f8bd0158512ecfc2e16fe9d",
+          "costs": {
+            "env_steps": 8,
+            "public_state_queries": 1,
+            "episode_wall_s_including_model_wait": 1.4293921700009378
+          },
+          "sha256": "20bd6976baa6ed01b0316eb86fd27ce11ce32e8de8ecf8a060f890179902c34f"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0044",
+          "kind": "rollout",
+          "slot": 44,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "d1d3e23ca5e3326f37df8d038ed1aa858f1d86837750ecb57bf127ed327b2bb7",
+          "sha256": "592b193d02f3ec27f87d673c71e9196eb58cec77a2acb80edb4bfba8bc146531"
+        },
+        "receipt": {
+          "claim_sha256": "592b193d02f3ec27f87d673c71e9196eb58cec77a2acb80edb4bfba8bc146531",
+          "status": "completed",
+          "evidence_sha256": "665da67a9438dc558fa257a44b88d1108bce3da4dd215846f208389b346f918c",
+          "costs": {
+            "env_steps": 20,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 1.323754299999564
+          },
+          "sha256": "8ccf8731ce36b7c50a207f8488165aff4b9561b0d8881b337be65f4352770273"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0045",
+          "kind": "rollout",
+          "slot": 45,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "dae7e1c4eadc681a88fec9c0d791fe9426633a09f3a5bf3d158b77c944c30a81",
+          "sha256": "118ffa6a93d61d9e558866f913e4cc766a7b7e10375bf3f4f7020701616957e1"
+        },
+        "receipt": {
+          "claim_sha256": "118ffa6a93d61d9e558866f913e4cc766a7b7e10375bf3f4f7020701616957e1",
+          "status": "completed",
+          "evidence_sha256": "e367bba40527707baa35c1886e5bd7c53ee5b3489fec77f7d7fa03ad9758b89c",
+          "costs": {
+            "env_steps": 5,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 1.4537682549998863
+          },
+          "sha256": "cf7f537b76afc5d4e0181aa6e7a3c013b9c7627052b9572815023a8600cfed9f"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0046",
+          "kind": "rollout",
+          "slot": 46,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "e85831e0b36bfb28c24857e88ba9105159a124a176f901c182b981c2f64f7c7e",
+          "sha256": "e156bd0bdd92119d949621442c9d3e4e9046423488c18a28bd6ad47b27394d9b"
+        },
+        "receipt": {
+          "claim_sha256": "e156bd0bdd92119d949621442c9d3e4e9046423488c18a28bd6ad47b27394d9b",
+          "status": "completed",
+          "evidence_sha256": "023bf0d0ecfe3cc85e30dd2455ee571e051793e601f311b3ba701ff0cf4ae20e",
+          "costs": {
+            "env_steps": 8,
+            "public_state_queries": 1,
+            "episode_wall_s_including_model_wait": 1.9317470669921022
+          },
+          "sha256": "fcaa6e8ed4429bb8ff03c25884e1f6643e78660b9532d49d98fd4e3d7d21a0ad"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0047",
+          "kind": "rollout",
+          "slot": 47,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "5ebc08a639f2ccc220d110f65ef919604e78042c738b31f630062ba8bf3bc626",
+          "sha256": "5ee9ee6cd145641069402ad2045b4aa369b1365bc5ab05a6722e8155117c5691"
+        },
+        "receipt": {
+          "claim_sha256": "5ee9ee6cd145641069402ad2045b4aa369b1365bc5ab05a6722e8155117c5691",
+          "status": "completed",
+          "evidence_sha256": "8b15a0cdc867871f67e9f05c0c56f8210e1dd821bcc566a657ea68a267dc4048",
+          "costs": {
+            "env_steps": 15,
+            "public_state_queries": 1,
+            "episode_wall_s_including_model_wait": 2.2258426750049694
+          },
+          "sha256": "1de1965fab7a3d697bf06e82d19b5d5288112185ce9ee76d9d45e4ffee2d5456"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0048",
+          "kind": "rollout",
+          "slot": 48,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "dac248950ba138d610b9ae6d1897c5af33677807a55b6bc0e088be7d017da475",
+          "sha256": "05231a4018765230b5de92f3c37c4cb697ad52b3424c6fddae88f001723a7168"
+        },
+        "receipt": {
+          "claim_sha256": "05231a4018765230b5de92f3c37c4cb697ad52b3424c6fddae88f001723a7168",
+          "status": "completed",
+          "evidence_sha256": "c89b0f0b2a2239aea6137931eb4923af5809cfe71291f558549352d6a7fe136f",
+          "costs": {
+            "env_steps": 500,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 10.362166804989101
+          },
+          "sha256": "9d774c5136130208efa0e2c324b07466b706057a83cdd919e2c050cbe67268ca"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0049",
+          "kind": "rollout",
+          "slot": 49,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "671ed493035e5edabc6ba81a3a1668f5335bcb56a50abd4a9e9ede8cd476660a",
+          "sha256": "35bb9ca7d525e361782edb1900ecfb9f7f6e643059f82f08aaa24715bf6db815"
+        },
+        "receipt": {
+          "claim_sha256": "35bb9ca7d525e361782edb1900ecfb9f7f6e643059f82f08aaa24715bf6db815",
+          "status": "completed",
+          "evidence_sha256": "c2392e3d459ca437198a85fed40d594a2936336b4cb7e5a98cd671e48aeda4bf",
+          "costs": {
+            "env_steps": 500,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 11.225137900008122
+          },
+          "sha256": "6b86e729990481e1ee0e97b152ffc16e6cd1c36d7990393b77b00e4bd1ec774d"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0050",
+          "kind": "rollout",
+          "slot": 50,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "aaf8232c60767eaaa9356c4a17ea88469736dfdacca2184d4edee0843b7118b0",
+          "sha256": "2f0e79e1fe90abd2e3b5f48eb52538bdd1e299af2e339341cb888584dcb983d4"
+        },
+        "receipt": {
+          "claim_sha256": "2f0e79e1fe90abd2e3b5f48eb52538bdd1e299af2e339341cb888584dcb983d4",
+          "status": "completed",
+          "evidence_sha256": "fa4c5cb9e59d6bb89cf3ea5afcdecf25293f31b30ee6c7bccc3e982d04d6533b",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 1.8672318409953732
+          },
+          "sha256": "34042b187eb082b0621608f43a01b3dbf2cf9981ea69a1569fa7692349135de7"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0051",
+          "kind": "rollout",
+          "slot": 51,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "3702aa5d4915029c8786e512f155ad37a96a9b2d752cd70c7788da1203ee8260",
+          "sha256": "7c605c1336a119073537f047fef74a0d7aa6e2246e99878bb6299ad08c299ee1"
+        },
+        "receipt": {
+          "claim_sha256": "7c605c1336a119073537f047fef74a0d7aa6e2246e99878bb6299ad08c299ee1",
+          "status": "completed",
+          "evidence_sha256": "a4f462f844fcbf7f60eb5340992350d8907499a9abeaf9a6829b0fb93bb61656",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 1.8620195489929756
+          },
+          "sha256": "bac176289a9c4fc1932b9cc87bcc0423b7409ff3a69a4f8122db611fc9822642"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0052",
+          "kind": "rollout",
+          "slot": 52,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "30cc5f361eb758abc3c5bf43c076198e7650b319bff0cf086158029f18a9cdbd",
+          "sha256": "536b982186f98b78634c6be0b634525c6c313b89d33a99c5ad90d71a8dc1b8a5"
+        },
+        "receipt": {
+          "claim_sha256": "536b982186f98b78634c6be0b634525c6c313b89d33a99c5ad90d71a8dc1b8a5",
+          "status": "completed",
+          "evidence_sha256": "ad8a2d1d94412641cd1ff7f628f7e41870f54d3864016c84665f0e2482e0305d",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 1.7972495290014194
+          },
+          "sha256": "abcf8b0bdc89673f9ef685ee04a53642bc7fb2f356a84bc2780098f160053075"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0053",
+          "kind": "rollout",
+          "slot": 53,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "e393c13707d7e20572ec29f7f6d937997f0ce6a1d18371636cf4853e28bb4295",
+          "sha256": "74e40fe7373d9c87327b1efbdab425abf93b41a628abe92724910de11ba799d2"
+        },
+        "receipt": {
+          "claim_sha256": "74e40fe7373d9c87327b1efbdab425abf93b41a628abe92724910de11ba799d2",
+          "status": "completed",
+          "evidence_sha256": "09affc0d52ef0616133e0eae9b041c869a8271c6e9e0d11a5ed123014d2d195d",
+          "costs": {
+            "env_steps": 6,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 1.7975243409891846
+          },
+          "sha256": "b59be50c4091979ec349a41f9adbe451552cc534882f3b2f7007ed53c3046632"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0054",
+          "kind": "rollout",
+          "slot": 54,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "e866bbd90d4191ec930c79cf00d4369f58ed59c35be96deb92b81380cd5a7a50",
+          "sha256": "0a84ed4be02da694c753df60d3aa4ec89eda2a9c0fac2841682a239c49e64b35"
+        },
+        "receipt": {
+          "claim_sha256": "0a84ed4be02da694c753df60d3aa4ec89eda2a9c0fac2841682a239c49e64b35",
+          "status": "completed",
+          "evidence_sha256": "0fa2ecd582c782e01cead22ab8145de997da6f551b68019544145e945de27458",
+          "costs": {
+            "env_steps": 31,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.1524763899942627
+          },
+          "sha256": "fd7f45146e5e26be90dac4edc54f143a6190bdb039ae27d46fdcf28295369647"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0055",
+          "kind": "rollout",
+          "slot": 55,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "782e6cdb17e5e18450b5fcd74cdfdc347997fa4907715449e3be0e3cbb921332",
+          "sha256": "635207314a3246d8b9b667af23b47859e76ebbbd60f94d8154951202d815b10c"
+        },
+        "receipt": {
+          "claim_sha256": "635207314a3246d8b9b667af23b47859e76ebbbd60f94d8154951202d815b10c",
+          "status": "completed",
+          "evidence_sha256": "d35b23990bdd4cb54b0a9f711f522155b164aefbe80643e335694d381e1cee65",
+          "costs": {
+            "env_steps": 36,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.208184422997874
+          },
+          "sha256": "1a4fb610cb1e6182cae0b5e15d717e126b88a94daf88faf9f6e6eec5c7ad7065"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0056",
+          "kind": "rollout",
+          "slot": 56,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "bfa2e106adbe8eda67d1509811009692f1af7498ec01ed3c481dfb4029a41758",
+          "sha256": "c7c259d94fdac20ad47f0ada602cdc32471d182bd4fd2a71a01b099296044e9a"
+        },
+        "receipt": {
+          "claim_sha256": "c7c259d94fdac20ad47f0ada602cdc32471d182bd4fd2a71a01b099296044e9a",
+          "status": "completed",
+          "evidence_sha256": "473aaa25e1eab8e562d855e6187f4fdfa6a9e995babf4d7b17b9c61554e0247d",
+          "costs": {
+            "env_steps": 32,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.19209783700353
+          },
+          "sha256": "d13bf7e3aa73572a49f9aaeb01f7dd50b535d59ca5ea9c7397a1123c00b52450"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0057",
+          "kind": "rollout",
+          "slot": 57,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "d4ab4dc9e5b537ccb711f0261376f65f686f407b3a112e1c489d4fdd3cf3abd0",
+          "sha256": "6dc2a8d08b9af695cb60e2d2f3ea39ad914fac7b47d3c743e496f280cd8ea37a"
+        },
+        "receipt": {
+          "claim_sha256": "6dc2a8d08b9af695cb60e2d2f3ea39ad914fac7b47d3c743e496f280cd8ea37a",
+          "status": "completed",
+          "evidence_sha256": "b971c0c85ab13d42b2b38e96d686dfea9a08b1115b35c4b99c53a9ec97a56c5a",
+          "costs": {
+            "env_steps": 35,
+            "public_state_queries": 10,
+            "episode_wall_s_including_model_wait": 2.201025621005101
+          },
+          "sha256": "5129ce89366e78d4e199a8b8e597d57464bff5e695dbe062e18d2a8cb3738b4e"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0058",
+          "kind": "rollout",
+          "slot": 58,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "069574031b8ad2e89da002690b76394f9c417b67c6665538c24d3316e8d2dc98",
+          "sha256": "6ea1bce2c777bcfb418d2c54f632d2879da01b21642c0239b694cb59869d6b1a"
+        },
+        "receipt": {
+          "claim_sha256": "6ea1bce2c777bcfb418d2c54f632d2879da01b21642c0239b694cb59869d6b1a",
+          "status": "completed",
+          "evidence_sha256": "ef571a17fcdfde4d575d92c4afda8d4bbbbc0f7fac772dea0b15b5f1df4765d7",
+          "costs": {
+            "env_steps": 33,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 2.0770250390050933
+          },
+          "sha256": "0ef56b3ec4864dcbbb5129da02e240cd1410dbba4b35595d597cd2b5a9815a68"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0059",
+          "kind": "rollout",
+          "slot": 59,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "f48f4e2acf5925f75c7bb4b59dbbf6deb2207c800a6ff3d135213518aede1b7e",
+          "sha256": "57b5ac047fe0609de31787e4df011b75fb9abb432474ee003d0379dc43afe5bc"
+        },
+        "receipt": {
+          "claim_sha256": "57b5ac047fe0609de31787e4df011b75fb9abb432474ee003d0379dc43afe5bc",
+          "status": "completed",
+          "evidence_sha256": "034e3528afcc4220b60c69696207f5db47f81777c1069b51cfc3d6f84a68cf6c",
+          "costs": {
+            "env_steps": 38,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 2.1198239759978605
+          },
+          "sha256": "452172628ab88589f2451331cfe56fbf9f64673bc9a1aa7260f7a45f630e4c0a"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0060",
+          "kind": "rollout",
+          "slot": 60,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "a35836ba71c8a8832f83e3506df88b007d99b13320acfad56e08dfa9f3cc8c3e",
+          "sha256": "a8696a96000fb4b09b0ac30c4947e0347f71b7df137f041d6d0db6c065d23ac2"
+        },
+        "receipt": {
+          "claim_sha256": "a8696a96000fb4b09b0ac30c4947e0347f71b7df137f041d6d0db6c065d23ac2",
+          "status": "completed",
+          "evidence_sha256": "785869f5dec8a4cf050ec19a453e34984d0135d9ec2284761b1a545c182eb411",
+          "costs": {
+            "env_steps": 34,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 2.055917783000041
+          },
+          "sha256": "ac58a4ebb0324a1a0514398e96f8bda3c41b819ee9d07d7dbcef0ace2a30b3f3"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0061",
+          "kind": "rollout",
+          "slot": 61,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "79a073f252b55e358f9fa216c105f670d452c169d1d23cca9376c4d1b2fe6d53",
+          "sha256": "9a79ab540eccb011026f4021114b24f10c28cec8b931f8fda7d8b7b6af6cae9b"
+        },
+        "receipt": {
+          "claim_sha256": "9a79ab540eccb011026f4021114b24f10c28cec8b931f8fda7d8b7b6af6cae9b",
+          "status": "completed",
+          "evidence_sha256": "d81091fb7cf83cca33be0bc5b402b7328a1613040ff6637d96eb7ca1e292cf97",
+          "costs": {
+            "env_steps": 39,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 2.0892202200047905
+          },
+          "sha256": "f9649ddb3ae8987dfbc3a93c164e7916d60eadc69a1697b9c87b44efc32e86e0"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0062",
+          "kind": "rollout",
+          "slot": 62,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "5b019d99d2d107f2c9af776e625a199ccc16b4ed9aeaacc5f35179c868e938ba",
+          "sha256": "2e000041ddee8aa5e63c3dedc65bfa68b19a2cc10f50861c0ab9765eff411191"
+        },
+        "receipt": {
+          "claim_sha256": "2e000041ddee8aa5e63c3dedc65bfa68b19a2cc10f50861c0ab9765eff411191",
+          "status": "completed",
+          "evidence_sha256": "bdde109a7f8ed2869c6fc771fffadc46bfdd144e5fc64d3f16715ef7a43635df",
+          "costs": {
+            "env_steps": 41,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 3.148210190993268
+          },
+          "sha256": "ca6137bb5e6bc25bb750f45b4fa0517389cd9d9ff653816bc7c574969b4fcc87"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0063",
+          "kind": "rollout",
+          "slot": 63,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "976afc475bcb327e634223fff011af7f409b52b0d61898604d9f5a402a3bf172",
+          "sha256": "424ea0fe7fa3b60f7a81a27fe35db3a4e1c57b0ad256ed914d957967aceb4812"
+        },
+        "receipt": {
+          "claim_sha256": "424ea0fe7fa3b60f7a81a27fe35db3a4e1c57b0ad256ed914d957967aceb4812",
+          "status": "completed",
+          "evidence_sha256": "f7c6a759b9169df9734f7990450654bcc81349bf7e9f2a6136504b281703a6ab",
+          "costs": {
+            "env_steps": 44,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 3.2199797420034884
+          },
+          "sha256": "ba9947cdec3189c9492a55482c8d5a2a75e05771f8567c8f1f858de36cbf8767"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0064",
+          "kind": "rollout",
+          "slot": 64,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "43154fbe2727e7b69fe3f751dd416267bf8f121098df5d7224b2e9c886e6f8d1",
+          "sha256": "28534fb1d3be6d418c024b2646d8f5a9322f1d04487257ad088e3d99117a0bf3"
+        },
+        "receipt": {
+          "claim_sha256": "28534fb1d3be6d418c024b2646d8f5a9322f1d04487257ad088e3d99117a0bf3",
+          "status": "completed",
+          "evidence_sha256": "b5532ccb43686c8da2d856e775fc4809e208ebd79cbdd53b4d826fa2312e5439",
+          "costs": {
+            "env_steps": 40,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 3.087931807996938
+          },
+          "sha256": "a69be13ffb847bd508f44336e4e3a68b984e9a86a0ba3252889af6c78cfa70b0"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0065",
+          "kind": "rollout",
+          "slot": 65,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "53c9535fa5fa97566985848262472407c4b1ffb3feebc4ff7242a2034dfb9140",
+          "sha256": "c00f29bda42e5afdc847474aa245b3778c19035c61671ba8f180f3801ffa3541"
+        },
+        "receipt": {
+          "claim_sha256": "c00f29bda42e5afdc847474aa245b3778c19035c61671ba8f180f3801ffa3541",
+          "status": "completed",
+          "evidence_sha256": "7f085a9ff7c3e6d52f4387848531a13465bdc5fd7b533b6c8f9999027a10b9fe",
+          "costs": {
+            "env_steps": 45,
+            "public_state_queries": 12,
+            "episode_wall_s_including_model_wait": 3.1568174800049746
+          },
+          "sha256": "d8e554774e2c736bae67d07410881cb3a7747fd87175d0788b86fac8a3a70c6a"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0066",
+          "kind": "rollout",
+          "slot": 66,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "1b60fad8e5d787c91503b236c7c5a39fb8171f10a9c4b1245e54e20e29d81392",
+          "sha256": "5b35c6f67118cd1585600697f99bf620b7bcadeeda146ce27346437030f385e7"
+        },
+        "receipt": {
+          "claim_sha256": "5b35c6f67118cd1585600697f99bf620b7bcadeeda146ce27346437030f385e7",
+          "status": "completed",
+          "evidence_sha256": "3ebee7d794489ef4eb39d1319a48ed07517660d3fe1b501c0dc53e5fd91b06f5",
+          "costs": {
+            "env_steps": 27,
+            "public_state_queries": 20,
+            "episode_wall_s_including_model_wait": 2.7613036630064016
+          },
+          "sha256": "52ddec2cf07b1947eebd336ba24a17e089cf61f90070ff3fc717c0773643e52d"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0067",
+          "kind": "rollout",
+          "slot": 67,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "09fd9b51465a1df471b9dbde52f1f25151b35349b72d6a2db474d51cd9d601ee",
+          "sha256": "692618a79b15b0120988475e2f9abb21b1cfa2c7b34bac528f5425cc107d670b"
+        },
+        "receipt": {
+          "claim_sha256": "692618a79b15b0120988475e2f9abb21b1cfa2c7b34bac528f5425cc107d670b",
+          "status": "completed",
+          "evidence_sha256": "6e6e380f3faf8fa515a577ad5b859f7293f1952529f8f862b90c73aa6e84a707",
+          "costs": {
+            "env_steps": 31,
+            "public_state_queries": 20,
+            "episode_wall_s_including_model_wait": 2.8059498129878193
+          },
+          "sha256": "ed2ac55c0fe00339a7dc6f690556a4cc24464db6f66461ab59561c3e06f2d04d"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0068",
+          "kind": "rollout",
+          "slot": 68,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "33063ea2973998aa3ce3c6e79f9bb101ed3eecbc92eee7784a57a17de4a3d2ea",
+          "sha256": "81d6b70cc52269b7c37bae0fc25085c49f7920798cb400fe2da1481dccca03c5"
+        },
+        "receipt": {
+          "claim_sha256": "81d6b70cc52269b7c37bae0fc25085c49f7920798cb400fe2da1481dccca03c5",
+          "status": "completed",
+          "evidence_sha256": "321a92228930278e7a26a9564835c15554bb9d59c3f8eb009738cc1274014cf9",
+          "costs": {
+            "env_steps": 28,
+            "public_state_queries": 20,
+            "episode_wall_s_including_model_wait": 2.9430825890012784
+          },
+          "sha256": "b0f0ab8562104f325ed3821d8250b1cb25c9a8baac953e7fd6e526bf77c0c97b"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0069",
+          "kind": "rollout",
+          "slot": 69,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "6104b6be5039ee8a0c8dceb74901daa7744807d798abd4b902d0f811815cbde6",
+          "sha256": "e470b71f69a44f0b44b94385d041f884bbd8d42b06608dbc915a22c0cd3d4568"
+        },
+        "receipt": {
+          "claim_sha256": "e470b71f69a44f0b44b94385d041f884bbd8d42b06608dbc915a22c0cd3d4568",
+          "status": "completed",
+          "evidence_sha256": "12f4ee777c6e62efc56cac410629f293a12da0a6b0f51c3f480d06a382158c4a",
+          "costs": {
+            "env_steps": 33,
+            "public_state_queries": 20,
+            "episode_wall_s_including_model_wait": 3.0271486790006747
+          },
+          "sha256": "d025d8ab0efa667c1518600a24b6d8ef5617fe4d32827cc53d642c974902807b"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0070",
+          "kind": "rollout",
+          "slot": 70,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "a031a2009a2036fe2dd2df0a148850eae89db0f91bbfb3a0a2bc3d13b405cb12",
+          "sha256": "1ae7c7bd36214bf86d808e103e07d6c653f81e207541a2d41da060ecaaa21681"
+        },
+        "receipt": {
+          "claim_sha256": "1ae7c7bd36214bf86d808e103e07d6c653f81e207541a2d41da060ecaaa21681",
+          "status": "completed",
+          "evidence_sha256": "ca0360dfc0afce249646e6a3137c8c8b1ba3f20ed62ce8c8d26668ba640c7aea",
+          "costs": {
+            "env_steps": 35,
+            "public_state_queries": 29,
+            "episode_wall_s_including_model_wait": 4.045909225998912
+          },
+          "sha256": "d3f1f96779d3f6e6af0623b1846a9ad6294820c585ad7f4823d12c3ce6d54046"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0071",
+          "kind": "rollout",
+          "slot": 71,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "1fd6a8f2c23ac985b3a68133d37e3391cf9d219553ce6662fe8fd34a9502b49a",
+          "sha256": "cbc2558acded17581b5a138b087cc08a1ad44ca3d9ab9afea26bd6bd0fd1e4b6"
+        },
+        "receipt": {
+          "claim_sha256": "cbc2558acded17581b5a138b087cc08a1ad44ca3d9ab9afea26bd6bd0fd1e4b6",
+          "status": "task_failure",
+          "evidence_sha256": "e77f95a3cc64610a39467b30535332b45ea975b73d508b4489aea4893b948a67",
+          "costs": {
+            "env_steps": 44,
+            "public_state_queries": 29,
+            "episode_wall_s_including_model_wait": 4.277179723998415
+          },
+          "sha256": "6a95dc993cf0abe4389af9e2db57d66879c3879faefabff4e2cd2b0fc4841981"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0072",
+          "kind": "rollout",
+          "slot": 72,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "b611ed68e9ffc535f08f317762a6e10052994098fd31624865367694d10b76b7",
+          "sha256": "48675fa68103122145aac7eb5e449127842289762e2f8572307e5164b4a1f8c5"
+        },
+        "receipt": {
+          "claim_sha256": "48675fa68103122145aac7eb5e449127842289762e2f8572307e5164b4a1f8c5",
+          "status": "completed",
+          "evidence_sha256": "f2745e2e9a8330a17044d39de46401d43c4857dd4cd3e02e3f9b386ef0f58f35",
+          "costs": {
+            "env_steps": 35,
+            "public_state_queries": 29,
+            "episode_wall_s_including_model_wait": 3.790509810001822
+          },
+          "sha256": "57a1d1b479e0c0fad6d8c933e1dbd8f51a1b373346c4766115798dbc5a7ca158"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0073",
+          "kind": "rollout",
+          "slot": 73,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "088918286e633eca162e76b9ea432bf8562af3d9f73459b86185a71c102383c1",
+          "sha256": "e9b12317aaf2b4e0a98ee7a7d3e9036a4d586aef583474e5acd05059401911f0"
+        },
+        "receipt": {
+          "claim_sha256": "e9b12317aaf2b4e0a98ee7a7d3e9036a4d586aef583474e5acd05059401911f0",
+          "status": "task_failure",
+          "evidence_sha256": "9888793d00adfb129495ac0b6b422785ff8716b8965419b59244b22aca1a7300",
+          "costs": {
+            "env_steps": 44,
+            "public_state_queries": 29,
+            "episode_wall_s_including_model_wait": 4.152934817990172
+          },
+          "sha256": "260063f85a12de5147d0fd886fc9cf61e5c658320fb0e3cbaf42cc0ca1b11bc9"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0074",
+          "kind": "rollout",
+          "slot": 74,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "b1aeae77cd948dc612af8e6dfa7a7fcd6424b96d26f0c4f00296d6ba72f7aa56",
+          "sha256": "755360b9ee00bba57ec557eb4e45b87f75f65fca788613d870b17a3f9920bd89"
+        },
+        "receipt": {
+          "claim_sha256": "755360b9ee00bba57ec557eb4e45b87f75f65fca788613d870b17a3f9920bd89",
+          "status": "completed",
+          "evidence_sha256": "87a5ad2bea7e0dea37dc24158d1eae695e9de568dacec088d34597f9da5bdd94",
+          "costs": {
+            "env_steps": 2,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 1.2464899259939557
+          },
+          "sha256": "52ce1b82458d5a392e8a859aefe20c25565000f4210d80a6d41ba2abc139907b"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0075",
+          "kind": "rollout",
+          "slot": 75,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "150aa0614050f336fdeb230f2191387eb80fbea13d917f68b7a41e89a4fbca98",
+          "sha256": "5c9b54ed6c3ca96de0edbe740133614d0ce609ea9c7ee7f51926dd4649cd9812"
+        },
+        "receipt": {
+          "claim_sha256": "5c9b54ed6c3ca96de0edbe740133614d0ce609ea9c7ee7f51926dd4649cd9812",
+          "status": "completed",
+          "evidence_sha256": "5041246e1b129859a8ebe95f47a9287180290f6319e60d9c6ab075d2be503c36",
+          "costs": {
+            "env_steps": 8,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 1.462266204005573
+          },
+          "sha256": "b213bbd4a86bbb3bddb856c3fa4661bf62e8473d13af53f3ed9300d6675a7efd"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0076",
+          "kind": "rollout",
+          "slot": 76,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "3536132c5488404e5ab7eebe5c099bc849ad9e3004878ac245b7f5329f5aea91",
+          "sha256": "ea9db17390d8689172224289261765f7d1224f389f7f5944ab1a2a8a213a9cf1"
+        },
+        "receipt": {
+          "claim_sha256": "ea9db17390d8689172224289261765f7d1224f389f7f5944ab1a2a8a213a9cf1",
+          "status": "completed",
+          "evidence_sha256": "98edbed9c44730af6e09341d6f4a17100ec8d0274eb6c90f1e9a02146f2aa84a",
+          "costs": {
+            "env_steps": 20,
+            "public_state_queries": 4,
+            "episode_wall_s_including_model_wait": 1.3758231600077124
+          },
+          "sha256": "f9420a0947bb17782a606f4571a3240c4a72e3704a75538cdb650587daa9be49"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0077",
+          "kind": "rollout",
+          "slot": 77,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "2c6d9b5a8af658a7f6afd9660cccd6a7fc3274b90ff9bf4d2ad3e522e83c79c4",
+          "sha256": "ae6db764d595a34a3d4db6c343ae96e74928e7b5c9017f4ca8bd0fac10eb1bc5"
+        },
+        "receipt": {
+          "claim_sha256": "ae6db764d595a34a3d4db6c343ae96e74928e7b5c9017f4ca8bd0fac10eb1bc5",
+          "status": "completed",
+          "evidence_sha256": "e35f01d8e15c3a3b27b08675e5b5c9930c30e874a8ef2f27407babbfaa7392a1",
+          "costs": {
+            "env_steps": 5,
+            "public_state_queries": 4,
+            "episode_wall_s_including_model_wait": 1.504986401007045
+          },
+          "sha256": "a1b14b62c86a79d8dbc551d60e407e644aa544f16649349f6564630a8a132234"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0078",
+          "kind": "rollout",
+          "slot": 78,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "6194371c1352b583568eb659cd3945ee551ff32547d30cd4bb984a3aa65bda28",
+          "sha256": "6c6fd4d464fcd2abf27c728bf7d2a7dd3beb35657462498f45e738924a70bdd8"
+        },
+        "receipt": {
+          "claim_sha256": "6c6fd4d464fcd2abf27c728bf7d2a7dd3beb35657462498f45e738924a70bdd8",
+          "status": "completed",
+          "evidence_sha256": "768dc6c6f4239ba399f1e613c82bbb5ee77b22d29de8df126d07d4ce013fbf80",
+          "costs": {
+            "env_steps": 8,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 1.8018738430109806
+          },
+          "sha256": "2b320bbb541c6f475bd1e3053240562567d38083f23c77436d10d027fc8a61ec"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0079",
+          "kind": "rollout",
+          "slot": 79,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "70d79063c441246648c67e07e75f29fa544a7757c4e741777fc5e576dbbe1d6c",
+          "sha256": "8dbc4f42e00ab42f3f284b90c3904c34b8d93bf9c53d0ddf72cadd531f9a5b7d"
+        },
+        "receipt": {
+          "claim_sha256": "8dbc4f42e00ab42f3f284b90c3904c34b8d93bf9c53d0ddf72cadd531f9a5b7d",
+          "status": "completed",
+          "evidence_sha256": "31f342bc794a589afa40424b056392cad414c1a5c4de91e931d7d66a7451786e",
+          "costs": {
+            "env_steps": 15,
+            "public_state_queries": 2,
+            "episode_wall_s_including_model_wait": 1.9589257039915537
+          },
+          "sha256": "570f61c8e191c61a3002f76a532f3e6e09e18aa068ab9b8b7225a8f156bf1ec5"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0080",
+          "kind": "rollout",
+          "slot": 80,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "fd1dfc01e9f5b7d7655d6676b53eda0bf63c296d5d373870ca086884c09c9020",
+          "sha256": "23262f1341ce8978c9b269877330fba8d4031bd137cbe8905355ddb7a41facd7"
+        },
+        "receipt": {
+          "claim_sha256": "23262f1341ce8978c9b269877330fba8d4031bd137cbe8905355ddb7a41facd7",
+          "status": "completed",
+          "evidence_sha256": "5d3dcc0e30837adfa63034f6dca148546bbbca2e0befcda0eff22907d0a8907d",
+          "costs": {
+            "env_steps": 500,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 9.223935431000427
+          },
+          "sha256": "90fdf1a8379b8c0d48e28a27ffcc19b713c723163e2406f1da86723feb8dcb20"
+        }
+      },
+      {
+        "claim": {
+          "id": "rollout-0081",
+          "kind": "rollout",
+          "slot": 81,
+          "owner": "skill_roles_transfer_v1",
+          "budget_sha256": "c4a045e45d09561ff67362764cd3940241d403a5aca442d1143f5518035428f5",
+          "proposal_sha256": "8959314ffd6a327f5fee80066f4a480ba2f8d8fbcad610065034f2059d4d1b34",
+          "sha256": "235da73f72802a8a90b9fae21981b7a31767f9306f36cf3140ff8a495f1af037"
+        },
+        "receipt": {
+          "claim_sha256": "235da73f72802a8a90b9fae21981b7a31767f9306f36cf3140ff8a495f1af037",
+          "status": "completed",
+          "evidence_sha256": "93304d138abdb983da1b650fc458d5796fbc7f9906d963b591f7027a4d45e9e9",
+          "costs": {
+            "env_steps": 500,
+            "public_state_queries": 3,
+            "episode_wall_s_including_model_wait": 9.977233774989145
+          },
+          "sha256": "9c9d502f0b45e999aa619a796d843506325b5aa6a4715ff8342f419bec964753"
+        }
+      }
+    ]
+  },
+  "notes": [
+    "One real Astra request, two complete skill-body versions, generated solely from shared historical development evidence and canonical role interfaces.",
+    "Three training programs at seed 1250 in clean/strong conditions: original and two candidate variants, at most 18 selection executions.",
+    "Select by valid completion count, regressions, failure-inclusive utility and lexical tie-break. Original is always eligible.",
+    "Evaluation: ten tasks at two new clean scenes plus six manipulation tasks at two strong scenes; original and selected arms, 64 executions.",
+    "Evaluation uses different source programs for trained task families and seven learner-new task families.",
+    "Fixed variant dispatch pays one public query per invocation; actual nonidentity matching and invocation coverage must be reported.",
+    "Selected original fallback is not learned-skill transfer. Invalid generation is retained and charged, without output repair or retries.",
+    "This is a bounded representation/conditional-body pilot, not learned hierarchy, learned competence routing, independent A/B factorial or continual task orders.",
+    "Shared historical generation and completed parity have prior costs reported separately; this campaign does not make those inputs free."
+  ]
+}

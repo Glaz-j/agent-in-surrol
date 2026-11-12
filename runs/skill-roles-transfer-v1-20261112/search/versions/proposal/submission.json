@@ -1,0 +1,72 @@
+{
+  "versions": [
+    {
+      "kind": "skill_body",
+      "id": "transport_extend_keep_speed",
+      "parents": [],
+      "rationale": "The supplied observations show successful acquisition followed by position-incomplete carrying moves, not evidence that the approach or grasp should change. This alternative recognizes held-object moves aimed at the observed goal or elevated placement XY, extends an insufficient per-call budget without increasing carrying speed, and reserves four steps for fixture release. A narrowly gated release patch clamps the requested settling duration to the remaining budget. Native Move and Gripper results are returned unchanged; neither arrival nor a narrative success claim is treated as task completion.",
+      "failure_boundary": "Untested proposal. Four release steps may not suffice for fixture settling. Servo lag, workspace limits, loss of holding, or a destination that is not recognizable from current goal/place observations can still prevent completion. Extra observations are charged. Explicitly timed goal-directed transports may be extended; approaches, lifts away from placement XY, handoffs, rotation-requesting moves, and unheld moves retain their motion parameters. No repair is attempted after a failed grasp or for an incomplete move that does not meet the geometric gate.",
+      "patches": [
+        {
+          "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2",
+            "arg3",
+            "arg4",
+            "arg5",
+            "arg6",
+            "arg7"
+          ],
+          "output_count": 1,
+          "body": "budget = arg7\nif arg1 < 0 and arg3 is None and arg4 is None and arg7 > 0:\n    s = robo.state(arm=arg2)\n    if s.holding and not s.terminated and not s.truncated:\n        u = 0.01 * s.world_scale\n        tolerance = 0.02 * u if arg5 is None else arg5\n        clip = 0.4 * u if arg6 is None else arg6\n        target = np.array(arg0, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n        gate = max(2.0 * tolerance, 0.04 * u)\n        fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n        direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n        placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and target[2] >= place[2] + u\n        if (direct or placing) and tolerance > 0 and 0 < clip <= u:\n            distance = float(np.linalg.norm(target - tip))\n            needed = int(math.ceil(max(0.0, distance - tolerance) / clip)) + 2\n            reserve = 4 if placing else 0\n            available = max(0, s.steps_left - reserve)\n            if needed > arg7 and available > arg7:\n                budget = min(needed, available)\nresult = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=budget)\nreturn (result,)"
+        },
+        {
+          "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2"
+          ],
+          "output_count": 1,
+          "body": "steps = arg2\nif not arg0 and 1 < arg2 <= 20:\n    s = robo.state(arm=arg1)\n    if s.holding and not s.terminated and not s.truncated and s.place_point is not None:\n        u = 0.01 * s.world_scale\n        place = np.array(s.place_point, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n        aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n        if fixture and aligned and tip[2] >= place[2] + u and 0 < s.steps_left < steps:\n            steps = s.steps_left\nresult = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\nreturn (result,)"
+        }
+      ]
+    },
+    {
+      "kind": "skill_body",
+      "id": "transport_reserve_settle_speed",
+      "parents": [],
+      "rationale": "This competing alternative retains six steps for elevated fixture release and selectively raises carrying speed only when the observed travel distance cannot fit at the original speed. It otherwise only extends a goal-directed transport's insufficient max_steps. This addresses the conflict in the supplied observations: retaining carrying speed favors grasp stability, whereas the remaining fixture-transfer budget may require faster travel to leave settling time. The original destination, grip, arm and orientation commands are preserved, and native results report the actual final outcomes.",
+      "failure_boundary": "Untested proposal. Increasing carrying speed above the expert default can slip or destabilize the object; the speed cap may still be insufficient, and distance-based estimates do not guarantee convergence. Six settling steps are reserved only for geometrically recognized fixture placement, not arbitrary releases. Extra state reads incur cost. Calls with explicit rotation, no confirmed holding, or targets unrelated to the observed goal/place retain original motion behavior. Release clamping is only a budget safeguard at an aligned elevated fixture, not proof that placement will succeed.",
+      "patches": [
+        {
+          "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2",
+            "arg3",
+            "arg4",
+            "arg5",
+            "arg6",
+            "arg7"
+          ],
+          "output_count": 1,
+          "body": "budget = arg7\nspeed = arg6\nif arg1 < 0 and arg3 is None and arg4 is None and arg7 > 0:\n    s = robo.state(arm=arg2)\n    if s.holding and not s.terminated and not s.truncated:\n        u = 0.01 * s.world_scale\n        tolerance = 0.02 * u if arg5 is None else arg5\n        clip = 0.4 * u if arg6 is None else arg6\n        target = np.array(arg0, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n        gate = max(2.0 * tolerance, 0.04 * u)\n        fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n        direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n        placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and target[2] >= place[2] + u\n        if (direct or placing) and tolerance > 0 and 0 < clip <= u:\n            distance = max(0.0, float(np.linalg.norm(target - tip)) - tolerance)\n            needed = int(math.ceil(distance / clip)) + 2\n            reserve = 6 if placing else 0\n            available = max(0, s.steps_left - reserve)\n            if placing and needed > available and available >= 3 and distance > tolerance:\n                faster = min(u, max(clip, distance / (available - 1)))\n                if faster > clip:\n                    speed = faster\n                    clip = faster\n                    needed = int(math.ceil(distance / clip)) + 2\n            if needed > arg7 and available > arg7:\n                budget = min(needed, available)\nresult = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=speed, max_steps=budget)\nreturn (result,)"
+        },
+        {
+          "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+          "arguments": [
+            "arg0",
+            "arg1",
+            "arg2"
+          ],
+          "output_count": 1,
+          "body": "steps = arg2\nif not arg0 and 1 < arg2 <= 20:\n    s = robo.state(arm=arg1)\n    if s.holding and not s.terminated and not s.truncated and s.place_point is not None:\n        u = 0.01 * s.world_scale\n        place = np.array(s.place_point, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n        aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n        if fixture and aligned and tip[2] >= place[2] + u and 0 < s.steps_left < steps:\n            steps = s.steps_left\nresult = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\nreturn (result,)"
+        }
+      ]
+    }
+  ]
+}

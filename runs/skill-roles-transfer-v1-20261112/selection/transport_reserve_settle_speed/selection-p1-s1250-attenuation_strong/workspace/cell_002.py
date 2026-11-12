@@ -1,0 +1,4 @@
+print(sl_call_24c7ec86a06a8ada(arg0=g.tolist(), arg1=1, arg3=yaw, arg6=0.3 * u, arg7=10, arg2=0, arg4=None, arg5=None)[0])
+print(sl_call_8ec1f2bacad6e69f(arg0=True, arg2=4, arg1=0)[0])
+print(sl_call_24c7ec86a06a8ada(arg0=[g[0], g[1], high], arg1=-1, arg7=10, arg2=0, arg3=None, arg4=None, arg5=None, arg6=None)[0])
+print(robo.state())

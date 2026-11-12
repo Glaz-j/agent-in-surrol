@@ -1,0 +1,1583 @@
+{
+  "schema": "skill-roles-transfer-audit-v1",
+  "audit_valid": true,
+  "complete_valid": true,
+  "manifest_sha256": "34f2b978275c37f8693ac0d7cda6f794268843af9ba1c124e70a3ffe0327193a",
+  "results_sha256": "ba23ea6421d17cd2b9be19fa4ba7404e1b1f601fc4a33f36cc2bed021e5bbafc",
+  "auditor_sha256": "00286144beed9d5890d4354791a8a063cb712f2ba7135d752ba9ab98fe3d5a73",
+  "evidence_auditor_sha256": "eba66465676a6c1cb5aab8d67a5a7748d55dbaf97c8366d3c8ae618f026eb47c",
+  "native_auditor_sha256": "453f65704b394415cdea0b7b7d597215f8123fab1cd4620ef4a5c9e3fd6417fb",
+  "physical_attempts": 82,
+  "invalid_executions": 0,
+  "model_attempts": 1,
+  "known_tokens": 15974,
+  "unknown_token_attempts": 0,
+  "simulation_steps": 4358,
+  "state_queries": 766,
+  "selection": {
+    "selected": "transport_reserve_settle_speed",
+    "version": 2,
+    "versions": [
+      {
+        "kind": "skill_body",
+        "id": "transport_extend_keep_speed",
+        "parents": [],
+        "rationale": "The supplied observations show successful acquisition followed by position-incomplete carrying moves, not evidence that the approach or grasp should change. This alternative recognizes held-object moves aimed at the observed goal or elevated placement XY, extends an insufficient per-call budget without increasing carrying speed, and reserves four steps for fixture release. A narrowly gated release patch clamps the requested settling duration to the remaining budget. Native Move and Gripper results are returned unchanged; neither arrival nor a narrative success claim is treated as task completion.",
+        "failure_boundary": "Untested proposal. Four release steps may not suffice for fixture settling. Servo lag, workspace limits, loss of holding, or a destination that is not recognizable from current goal/place observations can still prevent completion. Extra observations are charged. Explicitly timed goal-directed transports may be extended; approaches, lifts away from placement XY, handoffs, rotation-requesting moves, and unheld moves retain their motion parameters. No repair is attempted after a failed grasp or for an incomplete move that does not meet the geometric gate.",
+        "patches": [
+          {
+            "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 1,
+            "body": "budget = arg7\nif arg1 < 0 and arg3 is None and arg4 is None and arg7 > 0:\n    s = robo.state(arm=arg2)\n    if s.holding and not s.terminated and not s.truncated:\n        u = 0.01 * s.world_scale\n        tolerance = 0.02 * u if arg5 is None else arg5\n        clip = 0.4 * u if arg6 is None else arg6\n        target = np.array(arg0, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n        gate = max(2.0 * tolerance, 0.04 * u)\n        fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n        direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n        placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and target[2] >= place[2] + u\n        if (direct or placing) and tolerance > 0 and 0 < clip <= u:\n            distance = float(np.linalg.norm(target - tip))\n            needed = int(math.ceil(max(0.0, distance - tolerance) / clip)) + 2\n            reserve = 4 if placing else 0\n            available = max(0, s.steps_left - reserve)\n            if needed > arg7 and available > arg7:\n                budget = min(needed, available)\nresult = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=budget)\nreturn (result,)"
+          },
+          {
+            "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2"
+            ],
+            "output_count": 1,
+            "body": "steps = arg2\nif not arg0 and 1 < arg2 <= 20:\n    s = robo.state(arm=arg1)\n    if s.holding and not s.terminated and not s.truncated and s.place_point is not None:\n        u = 0.01 * s.world_scale\n        place = np.array(s.place_point, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n        aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n        if fixture and aligned and tip[2] >= place[2] + u and 0 < s.steps_left < steps:\n            steps = s.steps_left\nresult = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\nreturn (result,)"
+          }
+        ]
+      },
+      {
+        "kind": "skill_body",
+        "id": "transport_reserve_settle_speed",
+        "parents": [],
+        "rationale": "This competing alternative retains six steps for elevated fixture release and selectively raises carrying speed only when the observed travel distance cannot fit at the original speed. It otherwise only extends a goal-directed transport's insufficient max_steps. This addresses the conflict in the supplied observations: retaining carrying speed favors grasp stability, whereas the remaining fixture-transfer budget may require faster travel to leave settling time. The original destination, grip, arm and orientation commands are preserved, and native results report the actual final outcomes.",
+        "failure_boundary": "Untested proposal. Increasing carrying speed above the expert default can slip or destabilize the object; the speed cap may still be insufficient, and distance-based estimates do not guarantee convergence. Six settling steps are reserved only for geometrically recognized fixture placement, not arbitrary releases. Extra state reads incur cost. Calls with explicit rotation, no confirmed holding, or targets unrelated to the observed goal/place retain original motion behavior. Release clamping is only a budget safeguard at an aligned elevated fixture, not proof that placement will succeed.",
+        "patches": [
+          {
+            "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2",
+              "arg3",
+              "arg4",
+              "arg5",
+              "arg6",
+              "arg7"
+            ],
+            "output_count": 1,
+            "body": "budget = arg7\nspeed = arg6\nif arg1 < 0 and arg3 is None and arg4 is None and arg7 > 0:\n    s = robo.state(arm=arg2)\n    if s.holding and not s.terminated and not s.truncated:\n        u = 0.01 * s.world_scale\n        tolerance = 0.02 * u if arg5 is None else arg5\n        clip = 0.4 * u if arg6 is None else arg6\n        target = np.array(arg0, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n        gate = max(2.0 * tolerance, 0.04 * u)\n        fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n        direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n        placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and target[2] >= place[2] + u\n        if (direct or placing) and tolerance > 0 and 0 < clip <= u:\n            distance = max(0.0, float(np.linalg.norm(target - tip)) - tolerance)\n            needed = int(math.ceil(distance / clip)) + 2\n            reserve = 6 if placing else 0\n            available = max(0, s.steps_left - reserve)\n            if placing and needed > available and available >= 3 and distance > tolerance:\n                faster = min(u, max(clip, distance / (available - 1)))\n                if faster > clip:\n                    speed = faster\n                    clip = faster\n                    needed = int(math.ceil(distance / clip)) + 2\n            if needed > arg7 and available > arg7:\n                budget = min(needed, available)\nresult = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=speed, max_steps=budget)\nreturn (result,)"
+          },
+          {
+            "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+            "arguments": [
+              "arg0",
+              "arg1",
+              "arg2"
+            ],
+            "output_count": 1,
+            "body": "steps = arg2\nif not arg0 and 1 < arg2 <= 20:\n    s = robo.state(arm=arg1)\n    if s.holding and not s.terminated and not s.truncated and s.place_point is not None:\n        u = 0.01 * s.world_scale\n        place = np.array(s.place_point, dtype=float)\n        goal = np.array(s.desired_goal, dtype=float)\n        tip = np.array(s.tip_pos, dtype=float)\n        fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n        aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n        if fixture and aligned and tip[2] >= place[2] + u and 0 < s.steps_left < steps:\n            steps = s.steps_left\nresult = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\nreturn (result,)"
+          }
+        ]
+      }
+    ],
+    "proposal_ref": {
+      "path": "search/versions/proposal/submission.json",
+      "sha256": "b9260d8682d122c9412110ac93d211401b9d4b60137d0488313f5d4feba4513b"
+    },
+    "scores": {
+      "original": {
+        "eligible": true,
+        "episodes": 6,
+        "successes": 4,
+        "regressions": 0,
+        "utility": 2.3499999999999996,
+        "resource_cost": 1.6500000000000004,
+        "unknown_cost_cases": 0
+      },
+      "transport_extend_keep_speed": {
+        "eligible": true,
+        "episodes": 6,
+        "successes": 5,
+        "regressions": 0,
+        "utility": 2.7050000000000005,
+        "resource_cost": 2.2949999999999995,
+        "unknown_cost_cases": 0
+      },
+      "transport_reserve_settle_speed": {
+        "eligible": true,
+        "episodes": 6,
+        "successes": 5,
+        "regressions": 0,
+        "utility": 2.7100000000000004,
+        "resource_cost": 2.2899999999999996,
+        "unknown_cost_cases": 0
+      }
+    },
+    "evaluation_used_for_selection": false
+  },
+  "scores": {
+    "original": {
+      "eligible": true,
+      "episodes": 32,
+      "successes": 30,
+      "regressions": 0,
+      "utility": 19.479999999999993,
+      "resource_cost": 10.520000000000007,
+      "unknown_cost_cases": 0
+    },
+    "selected": {
+      "eligible": true,
+      "episodes": 32,
+      "successes": 30,
+      "regressions": 0,
+      "utility": 17.305,
+      "resource_cost": 12.695,
+      "unknown_cost_cases": 0
+    }
+  },
+  "coverage": [
+    {
+      "arm": "original",
+      "case": "evaluation-p3-s1254-clean",
+      "task": "NeedleReach",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p3-s1254-attenuation_strong",
+      "task": "NeedleReach",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p3-s1255-clean",
+      "task": "NeedleReach",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p3-s1255-attenuation_strong",
+      "task": "NeedleReach",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p4-s1254-clean",
+      "task": "NeedlePick",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p4-s1254-attenuation_strong",
+      "task": "NeedlePick",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p4-s1255-clean",
+      "task": "NeedlePick",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p4-s1255-attenuation_strong",
+      "task": "NeedlePick",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p5-s1254-clean",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p5-s1254-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p5-s1255-clean",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p5-s1255-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p6-s1254-clean",
+      "task": "PegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p6-s1254-attenuation_strong",
+      "task": "PegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p6-s1255-clean",
+      "task": "PegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p6-s1255-attenuation_strong",
+      "task": "PegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p7-s1254-clean",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p7-s1254-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p7-s1255-clean",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p7-s1255-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p8-s1254-clean",
+      "task": "BiPegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p8-s1254-attenuation_strong",
+      "task": "BiPegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p8-s1255-clean",
+      "task": "BiPegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p8-s1255-attenuation_strong",
+      "task": "BiPegTransfer",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p9-s1254-clean",
+      "task": "ECMReach",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p9-s1255-clean",
+      "task": "ECMReach",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p10-s1254-clean",
+      "task": "MisOrient",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p10-s1255-clean",
+      "task": "MisOrient",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p11-s1254-clean",
+      "task": "StaticTrack",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p11-s1255-clean",
+      "task": "StaticTrack",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p12-s1254-clean",
+      "task": "ActiveTrack",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "original",
+      "case": "evaluation-p12-s1255-clean",
+      "task": "ActiveTrack",
+      "logged_invocations": 0,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p3-s1254-clean",
+      "task": "NeedleReach",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 1,
+      "modified_static_sites": 1
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p3-s1254-attenuation_strong",
+      "task": "NeedleReach",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 1,
+      "modified_static_sites": 1
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p3-s1255-clean",
+      "task": "NeedleReach",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 1,
+      "modified_static_sites": 1
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p3-s1255-attenuation_strong",
+      "task": "NeedleReach",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 1,
+      "modified_static_sites": 1
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p4-s1254-clean",
+      "task": "NeedlePick",
+      "logged_invocations": 5,
+      "nonidentity_version_invocations": 5,
+      "modified_static_sites": 5
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p4-s1254-attenuation_strong",
+      "task": "NeedlePick",
+      "logged_invocations": 5,
+      "nonidentity_version_invocations": 5,
+      "modified_static_sites": 5
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p4-s1255-clean",
+      "task": "NeedlePick",
+      "logged_invocations": 5,
+      "nonidentity_version_invocations": 5,
+      "modified_static_sites": 5
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p4-s1255-attenuation_strong",
+      "task": "NeedlePick",
+      "logged_invocations": 5,
+      "nonidentity_version_invocations": 5,
+      "modified_static_sites": 5
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p5-s1254-clean",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p5-s1254-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p5-s1255-clean",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p5-s1255-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p6-s1254-clean",
+      "task": "PegTransfer",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p6-s1254-attenuation_strong",
+      "task": "PegTransfer",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p6-s1255-clean",
+      "task": "PegTransfer",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p6-s1255-attenuation_strong",
+      "task": "PegTransfer",
+      "logged_invocations": 6,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p7-s1254-clean",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 7,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p7-s1254-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 7,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p7-s1255-clean",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 7,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p7-s1255-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "logged_invocations": 7,
+      "nonidentity_version_invocations": 6,
+      "modified_static_sites": 6
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p8-s1254-clean",
+      "task": "BiPegTransfer",
+      "logged_invocations": 12,
+      "nonidentity_version_invocations": 11,
+      "modified_static_sites": 11
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p8-s1254-attenuation_strong",
+      "task": "BiPegTransfer",
+      "logged_invocations": 12,
+      "nonidentity_version_invocations": 11,
+      "modified_static_sites": 11
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p8-s1255-clean",
+      "task": "BiPegTransfer",
+      "logged_invocations": 12,
+      "nonidentity_version_invocations": 11,
+      "modified_static_sites": 11
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p8-s1255-attenuation_strong",
+      "task": "BiPegTransfer",
+      "logged_invocations": 12,
+      "nonidentity_version_invocations": 11,
+      "modified_static_sites": 11
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p9-s1254-clean",
+      "task": "ECMReach",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p9-s1255-clean",
+      "task": "ECMReach",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p10-s1254-clean",
+      "task": "MisOrient",
+      "logged_invocations": 2,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p10-s1255-clean",
+      "task": "MisOrient",
+      "logged_invocations": 2,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p11-s1254-clean",
+      "task": "StaticTrack",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p11-s1255-clean",
+      "task": "StaticTrack",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p12-s1254-clean",
+      "task": "ActiveTrack",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    },
+    {
+      "arm": "selected",
+      "case": "evaluation-p12-s1255-clean",
+      "task": "ActiveTrack",
+      "logged_invocations": 1,
+      "nonidentity_version_invocations": 0,
+      "modified_static_sites": 0
+    }
+  ],
+  "episode_rows": [
+    {
+      "path": "selection/original/selection-p0-s1250-clean",
+      "task": "NeedlePick",
+      "source": 1,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 36,
+      "queries": 3
+    },
+    {
+      "path": "selection/original/selection-p0-s1250-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 1,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 38,
+      "queries": 3
+    },
+    {
+      "path": "selection/original/selection-p1-s1250-clean",
+      "task": "PegTransfer",
+      "source": 0,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 37,
+      "queries": 4
+    },
+    {
+      "path": "selection/original/selection-p1-s1250-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 0,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 43,
+      "queries": 4
+    },
+    {
+      "path": "selection/original/selection-p2-s1250-clean",
+      "task": "BiPegTransfer",
+      "source": 2,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": false,
+      "steps": 47,
+      "queries": 13
+    },
+    {
+      "path": "selection/original/selection-p2-s1250-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 2,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 49,
+      "queries": 13
+    },
+    {
+      "path": "selection/transport_extend_keep_speed/selection-p0-s1250-clean",
+      "task": "NeedlePick",
+      "source": 1,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 36,
+      "queries": 10
+    },
+    {
+      "path": "selection/transport_extend_keep_speed/selection-p0-s1250-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 1,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 38,
+      "queries": 10
+    },
+    {
+      "path": "selection/transport_extend_keep_speed/selection-p1-s1250-clean",
+      "task": "PegTransfer",
+      "source": 0,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 37,
+      "queries": 13
+    },
+    {
+      "path": "selection/transport_extend_keep_speed/selection-p1-s1250-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 0,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 43,
+      "queries": 13
+    },
+    {
+      "path": "selection/transport_extend_keep_speed/selection-p2-s1250-clean",
+      "task": "BiPegTransfer",
+      "source": 2,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 44,
+      "queries": 30
+    },
+    {
+      "path": "selection/transport_extend_keep_speed/selection-p2-s1250-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 2,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 49,
+      "queries": 30
+    },
+    {
+      "path": "selection/transport_reserve_settle_speed/selection-p0-s1250-clean",
+      "task": "NeedlePick",
+      "source": 1,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 36,
+      "queries": 10
+    },
+    {
+      "path": "selection/transport_reserve_settle_speed/selection-p0-s1250-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 1,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 38,
+      "queries": 10
+    },
+    {
+      "path": "selection/transport_reserve_settle_speed/selection-p1-s1250-clean",
+      "task": "PegTransfer",
+      "source": 0,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 37,
+      "queries": 13
+    },
+    {
+      "path": "selection/transport_reserve_settle_speed/selection-p1-s1250-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 0,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 43,
+      "queries": 13
+    },
+    {
+      "path": "selection/transport_reserve_settle_speed/selection-p2-s1250-clean",
+      "task": "BiPegTransfer",
+      "source": 2,
+      "seed": 1250,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 43,
+      "queries": 30
+    },
+    {
+      "path": "selection/transport_reserve_settle_speed/selection-p2-s1250-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 2,
+      "seed": 1250,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 49,
+      "queries": 30
+    },
+    {
+      "path": "evaluation/original/evaluation-p3-s1254-clean",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p3-s1254-attenuation_strong",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p3-s1255-clean",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p3-s1255-attenuation_strong",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p4-s1254-clean",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 31,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p4-s1254-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 36,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p4-s1255-clean",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 32,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p4-s1255-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 35,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p5-s1254-clean",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 33,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p5-s1254-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 38,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p5-s1255-clean",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 34,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p5-s1255-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 39,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p6-s1254-clean",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 41,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p6-s1254-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 45,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p6-s1255-clean",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 40,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p6-s1255-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 45,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/original/evaluation-p7-s1254-clean",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 27,
+      "queries": 11
+    },
+    {
+      "path": "evaluation/original/evaluation-p7-s1254-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 31,
+      "queries": 11
+    },
+    {
+      "path": "evaluation/original/evaluation-p7-s1255-clean",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 28,
+      "queries": 11
+    },
+    {
+      "path": "evaluation/original/evaluation-p7-s1255-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 33,
+      "queries": 11
+    },
+    {
+      "path": "evaluation/original/evaluation-p8-s1254-clean",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 35,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/original/evaluation-p8-s1254-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 44,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/original/evaluation-p8-s1255-clean",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 35,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/original/evaluation-p8-s1255-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 44,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/original/evaluation-p9-s1254-clean",
+      "task": "ECMReach",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 2,
+      "queries": 1
+    },
+    {
+      "path": "evaluation/original/evaluation-p9-s1255-clean",
+      "task": "ECMReach",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 8,
+      "queries": 1
+    },
+    {
+      "path": "evaluation/original/evaluation-p10-s1254-clean",
+      "task": "MisOrient",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 20,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p10-s1255-clean",
+      "task": "MisOrient",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 5,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p11-s1254-clean",
+      "task": "StaticTrack",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 8,
+      "queries": 1
+    },
+    {
+      "path": "evaluation/original/evaluation-p11-s1255-clean",
+      "task": "StaticTrack",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 15,
+      "queries": 1
+    },
+    {
+      "path": "evaluation/original/evaluation-p12-s1254-clean",
+      "task": "ActiveTrack",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 500,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/original/evaluation-p12-s1255-clean",
+      "task": "ActiveTrack",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 500,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/selected/evaluation-p3-s1254-clean",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/selected/evaluation-p3-s1254-attenuation_strong",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/selected/evaluation-p3-s1255-clean",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/selected/evaluation-p3-s1255-attenuation_strong",
+      "task": "NeedleReach",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 6,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/selected/evaluation-p4-s1254-clean",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 31,
+      "queries": 10
+    },
+    {
+      "path": "evaluation/selected/evaluation-p4-s1254-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 36,
+      "queries": 10
+    },
+    {
+      "path": "evaluation/selected/evaluation-p4-s1255-clean",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 32,
+      "queries": 10
+    },
+    {
+      "path": "evaluation/selected/evaluation-p4-s1255-attenuation_strong",
+      "task": "NeedlePick",
+      "source": 2,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 35,
+      "queries": 10
+    },
+    {
+      "path": "evaluation/selected/evaluation-p5-s1254-clean",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 33,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p5-s1254-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 38,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p5-s1255-clean",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 34,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p5-s1255-attenuation_strong",
+      "task": "GauzeRetrieve",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 39,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p6-s1254-clean",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 41,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p6-s1254-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 44,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p6-s1255-clean",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 40,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p6-s1255-attenuation_strong",
+      "task": "PegTransfer",
+      "source": 2,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 45,
+      "queries": 12
+    },
+    {
+      "path": "evaluation/selected/evaluation-p7-s1254-clean",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 27,
+      "queries": 20
+    },
+    {
+      "path": "evaluation/selected/evaluation-p7-s1254-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 31,
+      "queries": 20
+    },
+    {
+      "path": "evaluation/selected/evaluation-p7-s1255-clean",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 28,
+      "queries": 20
+    },
+    {
+      "path": "evaluation/selected/evaluation-p7-s1255-attenuation_strong",
+      "task": "NeedleRegrasp",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": true,
+      "steps": 33,
+      "queries": 20
+    },
+    {
+      "path": "evaluation/selected/evaluation-p8-s1254-clean",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 35,
+      "queries": 29
+    },
+    {
+      "path": "evaluation/selected/evaluation-p8-s1254-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1254,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 44,
+      "queries": 29
+    },
+    {
+      "path": "evaluation/selected/evaluation-p8-s1255-clean",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 35,
+      "queries": 29
+    },
+    {
+      "path": "evaluation/selected/evaluation-p8-s1255-attenuation_strong",
+      "task": "BiPegTransfer",
+      "source": 0,
+      "seed": 1255,
+      "condition": "attenuation_strong",
+      "valid": true,
+      "success": false,
+      "steps": 44,
+      "queries": 29
+    },
+    {
+      "path": "evaluation/selected/evaluation-p9-s1254-clean",
+      "task": "ECMReach",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 2,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/selected/evaluation-p9-s1255-clean",
+      "task": "ECMReach",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 8,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/selected/evaluation-p10-s1254-clean",
+      "task": "MisOrient",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 20,
+      "queries": 4
+    },
+    {
+      "path": "evaluation/selected/evaluation-p10-s1255-clean",
+      "task": "MisOrient",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 5,
+      "queries": 4
+    },
+    {
+      "path": "evaluation/selected/evaluation-p11-s1254-clean",
+      "task": "StaticTrack",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 8,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/selected/evaluation-p11-s1255-clean",
+      "task": "StaticTrack",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 15,
+      "queries": 2
+    },
+    {
+      "path": "evaluation/selected/evaluation-p12-s1254-clean",
+      "task": "ActiveTrack",
+      "source": 0,
+      "seed": 1254,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 500,
+      "queries": 3
+    },
+    {
+      "path": "evaluation/selected/evaluation-p12-s1255-clean",
+      "task": "ActiveTrack",
+      "source": 0,
+      "seed": 1255,
+      "condition": "clean",
+      "valid": true,
+      "success": true,
+      "steps": 500,
+      "queries": 3
+    }
+  ],
+  "model_results": [
+    {
+      "path": "search/versions/proposal",
+      "status": "valid_proposal",
+      "tokens": {
+        "input_tokens": 13372,
+        "output_tokens": 2602,
+        "total_tokens": 15974,
+        "cached_input_tokens": 0,
+        "reasoning_output_tokens": 516
+      },
+      "wall_s": 72.045620881996
+    }
+  ],
+  "paired": {
+    "repairs": 0,
+    "regressions": 0,
+    "identical_physical_trajectories": 30
+  },
+  "scope": "conditional skill-body transfer component; not a learned hierarchy/competence or continual-learning factorial"
+}

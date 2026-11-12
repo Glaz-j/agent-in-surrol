@@ -1,0 +1,730 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 0,
+    "task": "BiPegTransfer",
+    "bundle_path": "results/offline-source-20261107/fixed-cells-seed0.json",
+    "bundle_file_sha256": "be425e1acef5f2f77e4b00546e332364bfa686fb459fd74dfccbe1ccc2a50e65",
+    "source_policy_sha256": "59732c5b0bf043b530bde9a2b826d9ee9777fa4b43e63b2101cc99a17d78d2c2",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"import json\\nsl_policy = {'kind': 'fixed', 'version': 2}\\n\\nsl_counter = [0]\\n\\ndef sl_decide(skill, arm, structural):\\n    index = sl_counter[0]\\n    sl_counter[0] += 1\\n    features = None\\n    observed_step = None\\n    selected = 0\\n    if sl_policy['kind'] == 'learned' and skill not in sl_policy['models']:\\n        selected = 0\\n    else:\\n        state = robo.state(arm=arm)\\n        scale = max(0.000001, state.world_scale)\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        grasp_distance = float(np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point))) if state.grasp_point is not None else 0.0\\n        height = (state.tip_pos[2]-state.grasp_point[2])/(0.01*scale) if state.grasp_point is not None else 0.0\\n        features = [float(state.holding), max(0.0,min(1.0,state.steps_left / 50)), min(10.0,max(0.0,goal/(0.01*scale))), min(10.0,grasp_distance/(0.01*scale)), max(-10.0,min(10.0,height)), float(state.grasp_point is not None), robo.n_arms/2.0, structural[0], structural[1], structural[2]]\\n        observed_step = state.step\\n        if sl_policy['kind'] == 'fixed':\\n            selected = sl_policy['version']\\n        elif sl_policy['kind'] == 'probe':\\n            if index == sl_policy['index']:\\n                selected = sl_policy['version']\\n        else:\\n            best = sl_policy['threshold']\\n            for version in sorted(sl_policy['models'][skill]):\\n                model = sl_policy['models'][skill][version]\\n                supported = all([model['lower'][i]-model['margin'] <= features[i] <= model['upper'][i]+model['margin'] for i in range(10)])\\n                if supported:\\n                    value = model['coefficients'][0] + sum([model['coefficients'][i+1]*features[i] for i in range(10)])\\n                    if value > best:\\n                        selected = int(version)\\n                        best = value\\n    print('SKILL_ENTRY ' + json.dumps({'index':index, 'skill':skill, 'features':features, 'version':selected, 'step':observed_step, 'arm':arm}, sort_keys=True))\\n    return selected\\n\\n\\ndef sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    return (robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=arg7),)\\n\\ndef sl_f_24c7ec86a06a8ada_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    budget = arg7\\n    if arg1 < 0 and arg3 is None and (arg4 is None) and (arg7 > 0):\\n        s = robo.state(arm=arg2)\\n        if s.holding and (not s.terminated) and (not s.truncated):\\n            u = 0.01 * s.world_scale\\n            tolerance = 0.02 * u if arg5 is None else arg5\\n            clip = 0.4 * u if arg6 is None else arg6\\n            target = np.array(arg0, dtype=float)\\n            goal = np.array(s.desired_goal, dtype=float)\\n            tip = np.array(s.tip_pos, dtype=float)\\n            place = None if s.place_point is None else np.array(s.place_point, dtype=float)\\n            gate = max(2.0 * tolerance, 0.04 * u)\\n            fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\\n            direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\\n            placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and (target[2] >= place[2] + u)\\n            if (direct or placing) and tolerance > 0 and (0 < clip <= u):\\n                distance = float(np.linalg.norm(target - tip))\\n                needed = int(math.ceil(max(0.0, distance - tolerance) / clip)) + 2\\n                reserve = 4 if placing else 0\\n                available = max(0, s.steps_left - reserve)\\n                if needed > arg7 and available > arg7:\\n                    budget = min(needed, available)\\n    result = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=budget)\\n    return (result,)\\n\\ndef sl_f_24c7ec86a06a8ada_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    budget = arg7\\n    speed = arg6\\n    if arg1 < 0 and arg3 is None and (arg4 is None) and (arg7 > 0):\\n        s = robo.state(arm=arg2)\\n        if s.holding and (not s.terminated) and (not s.truncated):\\n            u = 0.01 * s.world_scale\\n            tolerance = 0.02 * u if arg5 is None else arg5\\n            clip = 0.4 * u if arg6 is None else arg6\\n            target = np.array(arg0, dtype=float)\\n            goal = np.array(s.desired_goal, dtype=float)\\n            tip = np.array(s.tip_pos, dtype=float)\\n            place = None if s.place_point is None else np.array(s.place_point, dtype=float)\\n            gate = max(2.0 * tolerance, 0.04 * u)\\n            fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\\n            direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\\n            placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and (target[2] >= place[2] + u)\\n            if (direct or placing) and tolerance > 0 and (0 < clip <= u):\\n                distance = max(0.0, float(np.linalg.norm(target - tip)) - tolerance)\\n                needed = int(math.ceil(distance / clip)) + 2\\n                reserve = 6 if placing else 0\\n                available = max(0, s.steps_left - reserve)\\n                if placing and needed > available and (available >= 3) and (distance > tolerance):\\n                    faster = min(u, max(clip, distance / (available - 1)))\\n                    if faster > clip:\\n                        speed = faster\\n                        clip = faster\\n                        needed = int(math.ceil(distance / clip)) + 2\\n                if needed > arg7 and available > arg7:\\n                    budget = min(needed, available)\\n    result = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=speed, max_steps=budget)\\n    return (result,)\\n\\ndef sl_call_24c7ec86a06a8ada(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    version = sl_decide('24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6', arg2, [0.125, 0.0, 0.0])\\n    if version == 1:\\n        return sl_f_24c7ec86a06a8ada_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\\n    if version == 2:\\n        return sl_f_24c7ec86a06a8ada_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\\n    return sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\\n\\ndef sl_f_42aea6d81085a710_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)\\n\\ndef sl_f_42aea6d81085a710_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)\\n\\ndef sl_f_42aea6d81085a710_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)\\n\\ndef sl_call_42aea6d81085a710(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\\n    version = sl_decide('42aea6d81085a710da6b2d66775403a67feaa81a889a530a3faf8e4b72a47028', 0, [0.125, 0.0, 0.0])\\n    if version == 1:\\n        return sl_f_42aea6d81085a710_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)\\n    if version == 2:\\n        return sl_f_42aea6d81085a710_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)\\n    return sl_f_42aea6d81085a710_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)\\n\\ndef sl_f_8ec1f2bacad6e69f_v0(arg0, arg1, arg2):\\n    return (robo.set_gripper(close=arg0, arm=arg1, steps=arg2),)\\n\\ndef sl_f_8ec1f2bacad6e69f_v1(arg0, arg1, arg2):\\n    steps = arg2\\n    if not arg0 and 1 < arg2 <= 20:\\n        s = robo.state(arm=arg1)\\n        if s.holding and (not s.terminated) and (not s.truncated) and (s.place_point is not None):\\n            u = 0.01 * s.world_scale\\n            place = np.array(s.place_point, dtype=float)\\n            goal = np.array(s.desired_goal, dtype=float)\\n            tip = np.array(s.tip_pos, dtype=float)\\n            fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\\n            aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\\n            if fixture and aligned and (tip[2] >= place[2] + u) and (0 < s.steps_left < steps):\\n                steps = s.steps_left\\n    result = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\\n    return (result,)\\n\\ndef sl_f_8ec1f2bacad6e69f_v2(arg0, arg1, arg2):\\n    steps = arg2\\n    if not arg0 and 1 < arg2 <= 20:\\n        s = robo.state(arm=arg1)\\n        if s.holding and (not s.terminated) and (not s.truncated) and (s.place_point is not None):\\n            u = 0.01 * s.world_scale\\n            place = np.array(s.place_point, dtype=float)\\n            goal = np.array(s.desired_goal, dtype=float)\\n            tip = np.array(s.tip_pos, dtype=float)\\n            fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\\n            aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\\n            if fixture and aligned and (tip[2] >= place[2] + u) and (0 < s.steps_left < steps):\\n                steps = s.steps_left\\n    result = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\\n    return (result,)\\n\\ndef sl_call_8ec1f2bacad6e69f(arg0, arg1, arg2):\\n    version = sl_decide('8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0', arg1, [0.125, 1.0, 0.0])\\n    if version == 1:\\n        return sl_f_8ec1f2bacad6e69f_v1(arg0, arg1, arg2)\\n    if version == 2:\\n        return sl_f_8ec1f2bacad6e69f_v2(arg0, arg1, arg2)\\n    return sl_f_8ec1f2bacad6e69f_v0(arg0, arg1, arg2)\\n\\ns0 = robo.state(0)\\ns1 = robo.state(1)\\nprint(s0)\\nprint(s1)\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_02",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"u = 0.05\\ng1 = np.array(s1.grasp_point)\\nhigh = g1[2] + 3 * u\\nhover1 = g1 + np.array([0, 0, 0.1])\\nhover0 = [s0.grasp_point[0], 0.016, 3.725]\\nprint(sl_call_42aea6d81085a710(arg0=hover0, arg1=1, arg2=hover1, arg3=1, arg4=s0.object_yaw + math.pi, arg5=s1.object_yaw, arg7=0.05, arg8=8, arg6=None)[0])\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_03",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"print(sl_call_24c7ec86a06a8ada(arg0=g1, arg1=1, arg2=1, arg6=0.025, arg7=6, arg3=None, arg4=None, arg5=None)[0])\\nprint(sl_call_8ec1f2bacad6e69f(arg0=True, arg1=1, arg2=3)[0])\\nprint(sl_call_24c7ec86a06a8ada(arg0=[g1[0], g1[1], high], arg1=-1, arg2=1, arg6=0.035, arg7=6, arg3=None, arg4=None, arg5=None)[0])\\nprint(robo.state(1))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_04",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"print(sl_call_24c7ec86a06a8ada(arg0=[g1[0], -0.025, high], arg1=-1, arg2=1, arg6=0.035, arg7=8, arg3=None, arg4=None, arg5=None)[0])\\nprint(robo.state(0))\\nprint(robo.state(1))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_05",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"handoff = np.array(robo.state(0).grasp_point)\\nprint(sl_call_24c7ec86a06a8ada(arg0=[handoff[0], handoff[1], 3.725], arg1=1, arg2=0, arg3=robo.state(0).object_yaw + math.pi, arg6=0.05, arg7=3, arg4=None, arg5=None)[0])\\nprint(sl_call_24c7ec86a06a8ada(arg0=handoff, arg1=1, arg2=0, arg6=0.02, arg7=3, arg3=None, arg4=None, arg5=None)[0])\\nprint(sl_call_8ec1f2bacad6e69f(arg0=True, arg1=0, arg2=3)[0])\\nprint(sl_call_8ec1f2bacad6e69f(arg0=False, arg1=1, arg2=2)[0])\\nprint(robo.state(0))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_06",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"r1 = robo.state(1)\\nprint(sl_call_24c7ec86a06a8ada(arg0=[r1.tip_pos[0], r1.tip_pos[1], 3.725], arg1=1, arg2=1, arg6=0.05, arg7=2, arg3=None, arg4=None, arg5=None)[0])\\ns = robo.state(0)\\ndest = s.place_point\\nprint(sl_call_24c7ec86a06a8ada(arg0=[dest[0], dest[1], s.tip_pos[2]], arg1=-1, arg2=0, arg6=0.035, arg7=7, arg3=None, arg4=None, arg5=None)[0])\\nprint(robo.state(0))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_07",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"print(sl_call_8ec1f2bacad6e69f(arg0=False, arg1=0, arg2=6)[0])\\nprint(robo.state(0))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_5e0cd32a664b53a3_08",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"Transferred the block from arm 1 to arm 0 and released it onto the target peg. The simulator confirmed success at step 39 of 50.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "bdba5b510dc93b8167fe0912d86936235318237b1de77d4c893281d074234ffe",
+    "proposal_refs": [
+      {
+        "path": "search/versions/proposal/submission.json",
+        "sha256": "b9260d8682d122c9412110ac93d211401b9d4b60137d0488313f5d4feba4513b"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "BiPegTransfer",
+      "source_bundle_sha256": "2b2661b7cb750cfd1d7b82ab6d4084c9b3f67d1c0cf291ff002aafedb06811e8",
+      "parent_policy_sha256": "59732c5b0bf043b530bde9a2b826d9ee9777fa4b43e63b2101cc99a17d78d2c2",
+      "cells": [
+        {
+          "title": "source-0",
+          "code": "import json\nsl_policy = {'kind': 'fixed', 'version': 2}\n\nsl_counter = [0]\n\ndef sl_decide(skill, arm, structural):\n    index = sl_counter[0]\n    sl_counter[0] += 1\n    features = None\n    observed_step = None\n    selected = 0\n    if sl_policy['kind'] == 'learned' and skill not in sl_policy['models']:\n        selected = 0\n    else:\n        state = robo.state(arm=arm)\n        scale = max(0.000001, state.world_scale)\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        grasp_distance = float(np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point))) if state.grasp_point is not None else 0.0\n        height = (state.tip_pos[2]-state.grasp_point[2])/(0.01*scale) if state.grasp_point is not None else 0.0\n        features = [float(state.holding), max(0.0,min(1.0,state.steps_left / 50)), min(10.0,max(0.0,goal/(0.01*scale))), min(10.0,grasp_distance/(0.01*scale)), max(-10.0,min(10.0,height)), float(state.grasp_point is not None), robo.n_arms/2.0, structural[0], structural[1], structural[2]]\n        observed_step = state.step\n        if sl_policy['kind'] == 'fixed':\n            selected = sl_policy['version']\n        elif sl_policy['kind'] == 'probe':\n            if index == sl_policy['index']:\n                selected = sl_policy['version']\n        else:\n            best = sl_policy['threshold']\n            for version in sorted(sl_policy['models'][skill]):\n                model = sl_policy['models'][skill][version]\n                supported = all([model['lower'][i]-model['margin'] <= features[i] <= model['upper'][i]+model['margin'] for i in range(10)])\n                if supported:\n                    value = model['coefficients'][0] + sum([model['coefficients'][i+1]*features[i] for i in range(10)])\n                    if value > best:\n                        selected = int(version)\n                        best = value\n    print('SKILL_ENTRY ' + json.dumps({'index':index, 'skill':skill, 'features':features, 'version':selected, 'step':observed_step, 'arm':arm}, sort_keys=True))\n    return selected\n\n\ndef sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    return (robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=arg7),)\n\ndef sl_f_24c7ec86a06a8ada_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    budget = arg7\n    if arg1 < 0 and arg3 is None and (arg4 is None) and (arg7 > 0):\n        s = robo.state(arm=arg2)\n        if s.holding and (not s.terminated) and (not s.truncated):\n            u = 0.01 * s.world_scale\n            tolerance = 0.02 * u if arg5 is None else arg5\n            clip = 0.4 * u if arg6 is None else arg6\n            target = np.array(arg0, dtype=float)\n            goal = np.array(s.desired_goal, dtype=float)\n            tip = np.array(s.tip_pos, dtype=float)\n            place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n            gate = max(2.0 * tolerance, 0.04 * u)\n            fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n            direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n            placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and (target[2] >= place[2] + u)\n            if (direct or placing) and tolerance > 0 and (0 < clip <= u):\n                distance = float(np.linalg.norm(target - tip))\n                needed = int(math.ceil(max(0.0, distance - tolerance) / clip)) + 2\n                reserve = 4 if placing else 0\n                available = max(0, s.steps_left - reserve)\n                if needed > arg7 and available > arg7:\n                    budget = min(needed, available)\n    result = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=budget)\n    return (result,)\n\ndef sl_f_24c7ec86a06a8ada_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    budget = arg7\n    speed = arg6\n    if arg1 < 0 and arg3 is None and (arg4 is None) and (arg7 > 0):\n        s = robo.state(arm=arg2)\n        if s.holding and (not s.terminated) and (not s.truncated):\n            u = 0.01 * s.world_scale\n            tolerance = 0.02 * u if arg5 is None else arg5\n            clip = 0.4 * u if arg6 is None else arg6\n            target = np.array(arg0, dtype=float)\n            goal = np.array(s.desired_goal, dtype=float)\n            tip = np.array(s.tip_pos, dtype=float)\n            place = None if s.place_point is None else np.array(s.place_point, dtype=float)\n            gate = max(2.0 * tolerance, 0.04 * u)\n            fixture = place is not None and float(np.linalg.norm(place - goal)) > gate\n            direct = not fixture and float(np.linalg.norm(target - goal)) <= gate\n            placing = fixture and float(np.linalg.norm(target[:2] - place[:2])) <= gate and (target[2] >= place[2] + u)\n            if (direct or placing) and tolerance > 0 and (0 < clip <= u):\n                distance = max(0.0, float(np.linalg.norm(target - tip)) - tolerance)\n                needed = int(math.ceil(distance / clip)) + 2\n                reserve = 6 if placing else 0\n                available = max(0, s.steps_left - reserve)\n                if placing and needed > available and (available >= 3) and (distance > tolerance):\n                    faster = min(u, max(clip, distance / (available - 1)))\n                    if faster > clip:\n                        speed = faster\n                        clip = faster\n                        needed = int(math.ceil(distance / clip)) + 2\n                if needed > arg7 and available > arg7:\n                    budget = min(needed, available)\n    result = robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=speed, max_steps=budget)\n    return (result,)\n\ndef sl_call_24c7ec86a06a8ada(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    version = sl_decide('24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6', arg2, [0.125, 0.0, 0.0])\n    if version == 1:\n        return sl_f_24c7ec86a06a8ada_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\n    if version == 2:\n        return sl_f_24c7ec86a06a8ada_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\n    return sl_f_24c7ec86a06a8ada_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7)\n\ndef sl_f_42aea6d81085a710_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)\n\ndef sl_f_42aea6d81085a710_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)\n\ndef sl_f_42aea6d81085a710_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)\n\ndef sl_call_42aea6d81085a710(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\n    version = sl_decide('42aea6d81085a710da6b2d66775403a67feaa81a889a530a3faf8e4b72a47028', 0, [0.125, 0.0, 0.0])\n    if version == 1:\n        return sl_f_42aea6d81085a710_v1(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)\n    if version == 2:\n        return sl_f_42aea6d81085a710_v2(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)\n    return sl_f_42aea6d81085a710_v0(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8)\n\ndef sl_f_8ec1f2bacad6e69f_v0(arg0, arg1, arg2):\n    return (robo.set_gripper(close=arg0, arm=arg1, steps=arg2),)\n\ndef sl_f_8ec1f2bacad6e69f_v1(arg0, arg1, arg2):\n    steps = arg2\n    if not arg0 and 1 < arg2 <= 20:\n        s = robo.state(arm=arg1)\n        if s.holding and (not s.terminated) and (not s.truncated) and (s.place_point is not None):\n            u = 0.01 * s.world_scale\n            place = np.array(s.place_point, dtype=float)\n            goal = np.array(s.desired_goal, dtype=float)\n            tip = np.array(s.tip_pos, dtype=float)\n            fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n            aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n            if fixture and aligned and (tip[2] >= place[2] + u) and (0 < s.steps_left < steps):\n                steps = s.steps_left\n    result = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\n    return (result,)\n\ndef sl_f_8ec1f2bacad6e69f_v2(arg0, arg1, arg2):\n    steps = arg2\n    if not arg0 and 1 < arg2 <= 20:\n        s = robo.state(arm=arg1)\n        if s.holding and (not s.terminated) and (not s.truncated) and (s.place_point is not None):\n            u = 0.01 * s.world_scale\n            place = np.array(s.place_point, dtype=float)\n            goal = np.array(s.desired_goal, dtype=float)\n            tip = np.array(s.tip_pos, dtype=float)\n            fixture = float(np.linalg.norm(place - goal)) > 0.04 * u\n            aligned = float(np.linalg.norm(tip[:2] - place[:2])) <= 0.1 * u\n            if fixture and aligned and (tip[2] >= place[2] + u) and (0 < s.steps_left < steps):\n                steps = s.steps_left\n    result = robo.set_gripper(close=arg0, arm=arg1, steps=steps)\n    return (result,)\n\ndef sl_call_8ec1f2bacad6e69f(arg0, arg1, arg2):\n    version = sl_decide('8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0', arg1, [0.125, 1.0, 0.0])\n    if version == 1:\n        return sl_f_8ec1f2bacad6e69f_v1(arg0, arg1, arg2)\n    if version == 2:\n        return sl_f_8ec1f2bacad6e69f_v2(arg0, arg1, arg2)\n    return sl_f_8ec1f2bacad6e69f_v0(arg0, arg1, arg2)\n\ns0 = robo.state(0)\ns1 = robo.state(1)\nprint(s0)\nprint(s1)"
+        },
+        {
+          "title": "source-1",
+          "code": "u = 0.05\ng1 = np.array(s1.grasp_point)\nhigh = g1[2] + 3 * u\nhover1 = g1 + np.array([0, 0, 0.1])\nhover0 = [s0.grasp_point[0], 0.016, 3.725]\nprint(sl_call_42aea6d81085a710(arg0=hover0, arg1=1, arg2=hover1, arg3=1, arg4=s0.object_yaw + math.pi, arg5=s1.object_yaw, arg7=0.05, arg8=8, arg6=None)[0])"
+        },
+        {
+          "title": "source-2",
+          "code": "print(sl_call_24c7ec86a06a8ada(arg0=g1, arg1=1, arg2=1, arg6=0.025, arg7=6, arg3=None, arg4=None, arg5=None)[0])\nprint(sl_call_8ec1f2bacad6e69f(arg0=True, arg1=1, arg2=3)[0])\nprint(sl_call_24c7ec86a06a8ada(arg0=[g1[0], g1[1], high], arg1=-1, arg2=1, arg6=0.035, arg7=6, arg3=None, arg4=None, arg5=None)[0])\nprint(robo.state(1))"
+        },
+        {
+          "title": "source-3",
+          "code": "print(sl_call_24c7ec86a06a8ada(arg0=[g1[0], -0.025, high], arg1=-1, arg2=1, arg6=0.035, arg7=8, arg3=None, arg4=None, arg5=None)[0])\nprint(robo.state(0))\nprint(robo.state(1))"
+        },
+        {
+          "title": "source-4",
+          "code": "handoff = np.array(robo.state(0).grasp_point)\nprint(sl_call_24c7ec86a06a8ada(arg0=[handoff[0], handoff[1], 3.725], arg1=1, arg2=0, arg3=robo.state(0).object_yaw + math.pi, arg6=0.05, arg7=3, arg4=None, arg5=None)[0])\nprint(sl_call_24c7ec86a06a8ada(arg0=handoff, arg1=1, arg2=0, arg6=0.02, arg7=3, arg3=None, arg4=None, arg5=None)[0])\nprint(sl_call_8ec1f2bacad6e69f(arg0=True, arg1=0, arg2=3)[0])\nprint(sl_call_8ec1f2bacad6e69f(arg0=False, arg1=1, arg2=2)[0])\nprint(robo.state(0))"
+        },
+        {
+          "title": "source-5",
+          "code": "r1 = robo.state(1)\nprint(sl_call_24c7ec86a06a8ada(arg0=[r1.tip_pos[0], r1.tip_pos[1], 3.725], arg1=1, arg2=1, arg6=0.05, arg7=2, arg3=None, arg4=None, arg5=None)[0])\ns = robo.state(0)\ndest = s.place_point\nprint(sl_call_24c7ec86a06a8ada(arg0=[dest[0], dest[1], s.tip_pos[2]], arg1=-1, arg2=0, arg6=0.035, arg7=7, arg3=None, arg4=None, arg5=None)[0])\nprint(robo.state(0))"
+        },
+        {
+          "title": "source-6",
+          "code": "print(sl_call_8ec1f2bacad6e69f(arg0=False, arg1=0, arg2=6)[0])\nprint(robo.state(0))"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "Transferred the block from arm 1 to arm 0 and released it onto the target peg. The simulator confirmed success at step 39 of 50."
+      },
+      "candidate_sha256": "5e0cd32a664b53a3e55e70d823921a3886007f8ad9b5bbabedcab24ef0f58868"
+    },
+    "sha256": "206ceda10e754297dda314c273f4927b021d835b06b4de7d0dfc47e5c6d37204"
+  },
+  "graph": {
+    "templates": {
+      "42aea6d81085a710da6b2d66775403a67feaa81a889a530a3faf8e4b72a47028": {
+        "key": "42aea6d81085a710da6b2d66775403a67feaa81a889a530a3faf8e4b72a47028",
+        "function": "def skill_template(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8):\n    return (robo.move_to_both(xyz0=arg0, gripper0=arg1, xyz1=arg2, gripper1=arg3, target_angle0=arg4, target_angle1=arg5, tol=arg6, step_clip=arg7, max_steps=arg8),)",
+        "arguments": [
+          "arg0",
+          "arg1",
+          "arg2",
+          "arg3",
+          "arg4",
+          "arg5",
+          "arg6",
+          "arg7",
+          "arg8"
+        ],
+        "output_count": 1,
+        "interface_scope": "psm",
+        "flags": {
+          "move": true,
+          "grip": false,
+          "observe": false,
+          "release": false,
+          "actuation_count": 1
+        },
+        "original_statements": 1,
+        "method": "move_to_both",
+        "argument_roles": [
+          "xyz0",
+          "gripper0",
+          "xyz1",
+          "gripper1",
+          "target_angle0",
+          "target_angle1",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "signature": {
+          "positional": [
+            "xyz0",
+            "gripper0",
+            "xyz1",
+            "gripper1"
+          ],
+          "roles": [
+            "xyz0",
+            "gripper0",
+            "xyz1",
+            "gripper1",
+            "target_angle0",
+            "target_angle1",
+            "tol",
+            "step_clip",
+            "max_steps"
+          ],
+          "defaults": {
+            "target_angle0": "None",
+            "target_angle1": "None",
+            "tol": "None",
+            "step_clip": "None",
+            "max_steps": "40"
+          }
+        }
+      },
+      "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6": {
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "function": "def skill_template(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    return (robo.move_to(xyz=arg0, gripper=arg1, arm=arg2, target_yaw=arg3, target_pitch=arg4, tol=arg5, step_clip=arg6, max_steps=arg7),)",
+        "arguments": [
+          "arg0",
+          "arg1",
+          "arg2",
+          "arg3",
+          "arg4",
+          "arg5",
+          "arg6",
+          "arg7"
+        ],
+        "output_count": 1,
+        "interface_scope": "psm",
+        "flags": {
+          "move": true,
+          "grip": false,
+          "observe": false,
+          "release": false,
+          "actuation_count": 1
+        },
+        "original_statements": 1,
+        "method": "move_to",
+        "argument_roles": [
+          "xyz",
+          "gripper",
+          "arm",
+          "target_yaw",
+          "target_pitch",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "signature": {
+          "positional": [
+            "xyz",
+            "gripper"
+          ],
+          "roles": [
+            "xyz",
+            "gripper",
+            "arm",
+            "target_yaw",
+            "target_pitch",
+            "tol",
+            "step_clip",
+            "max_steps"
+          ],
+          "defaults": {
+            "arm": "0",
+            "target_yaw": "None",
+            "target_pitch": "None",
+            "tol": "None",
+            "step_clip": "None",
+            "max_steps": "40"
+          }
+        }
+      },
+      "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0": {
+        "key": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+        "function": "def skill_template(arg0, arg1, arg2):\n    return (robo.set_gripper(close=arg0, arm=arg1, steps=arg2),)",
+        "arguments": [
+          "arg0",
+          "arg1",
+          "arg2"
+        ],
+        "output_count": 1,
+        "interface_scope": "psm",
+        "flags": {
+          "move": false,
+          "grip": true,
+          "observe": false,
+          "release": false,
+          "actuation_count": 1
+        },
+        "original_statements": 1,
+        "method": "set_gripper",
+        "argument_roles": [
+          "close",
+          "arm",
+          "steps"
+        ],
+        "signature": {
+          "positional": [
+            "close"
+          ],
+          "roles": [
+            "close",
+            "arm",
+            "steps"
+          ],
+          "defaults": {
+            "close": "True",
+            "arm": "0",
+            "steps": "4"
+          }
+        }
+      }
+    },
+    "sites": [
+      {
+        "path": [
+          1,
+          5,
+          6
+        ],
+        "key": "42aea6d81085a710da6b2d66775403a67feaa81a889a530a3faf8e4b72a47028",
+        "bindings": {
+          "arg0": "hover0",
+          "arg1": "1",
+          "arg2": "hover1",
+          "arg3": "1",
+          "arg4": "s0.object_yaw + math.pi",
+          "arg5": "s1.object_yaw",
+          "arg7": "0.05",
+          "arg8": "8",
+          "arg6": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            1,
+            5,
+            6
+          ]
+        ],
+        "source_ast_sha256": "3c8f3487ce48476bb2ddf45608309463675644f67b5d51c32a7568de93bd116c"
+      },
+      {
+        "path": [
+          2,
+          1,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "g1",
+          "arg1": "1",
+          "arg2": "1",
+          "arg6": "0.025",
+          "arg7": "6",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            2,
+            1,
+            6
+          ]
+        ],
+        "source_ast_sha256": "90ba54148876b74bea5830546305830847695c8371dbacaa98ec0461267dbfad"
+      },
+      {
+        "path": [
+          2,
+          2,
+          6
+        ],
+        "key": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+        "bindings": {
+          "arg0": "True",
+          "arg1": "1",
+          "arg2": "3"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            2,
+            2,
+            6
+          ]
+        ],
+        "source_ast_sha256": "0b9ac54a3b52f7df91a8748470ec1ab9a28418483ebb12dfc9d0655be50c641e"
+      },
+      {
+        "path": [
+          2,
+          3,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "[g1[0], g1[1], high]",
+          "arg1": "-1",
+          "arg2": "1",
+          "arg6": "0.035",
+          "arg7": "6",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            2,
+            3,
+            6
+          ]
+        ],
+        "source_ast_sha256": "c09bc4754ba224fe4573101f47b5c7a7fe7f8237c77ab60cbd12a34f73faec28"
+      },
+      {
+        "path": [
+          3,
+          1,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "[g1[0], -0.025, high]",
+          "arg1": "-1",
+          "arg2": "1",
+          "arg6": "0.035",
+          "arg7": "8",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            3,
+            1,
+            6
+          ]
+        ],
+        "source_ast_sha256": "471bd6a004fb82e280ad6411c23c1ab16c5109fde5b203188d389f38ca81adfc"
+      },
+      {
+        "path": [
+          4,
+          2,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "[handoff[0], handoff[1], 3.725]",
+          "arg1": "1",
+          "arg2": "0",
+          "arg3": "robo.state(0).object_yaw + math.pi",
+          "arg6": "0.05",
+          "arg7": "3",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            4,
+            2,
+            6
+          ]
+        ],
+        "source_ast_sha256": "2bbffc5c4bda46f1efe71dce8848dffe520a7d3d3ab5523ea14ef8aa9112af2c"
+      },
+      {
+        "path": [
+          4,
+          3,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "handoff",
+          "arg1": "1",
+          "arg2": "0",
+          "arg6": "0.02",
+          "arg7": "3",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            4,
+            3,
+            6
+          ]
+        ],
+        "source_ast_sha256": "e24dbcceed46c988cbb2d1493d52ecf2e6728c11cfc7898fc176f72679c62b05"
+      },
+      {
+        "path": [
+          4,
+          4,
+          6
+        ],
+        "key": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+        "bindings": {
+          "arg0": "True",
+          "arg1": "0",
+          "arg2": "3"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            4,
+            4,
+            6
+          ]
+        ],
+        "source_ast_sha256": "d25b03e0516a7b8c2a3400df7f0e7443895a6044f004cca6bc496b0bed928f19"
+      },
+      {
+        "path": [
+          4,
+          5,
+          6
+        ],
+        "key": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+        "bindings": {
+          "arg0": "False",
+          "arg1": "1",
+          "arg2": "2"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            4,
+            5,
+            6
+          ]
+        ],
+        "source_ast_sha256": "68c17f34e726e39d6fba8dddc2ba06ca06884efc74b7377aa06914ae2592a87c"
+      },
+      {
+        "path": [
+          5,
+          2,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "[r1.tip_pos[0], r1.tip_pos[1], 3.725]",
+          "arg1": "1",
+          "arg2": "1",
+          "arg6": "0.05",
+          "arg7": "2",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            5,
+            2,
+            6
+          ]
+        ],
+        "source_ast_sha256": "a88ea7a8ae2cddfd72e7831909716a2466e77bd02cf8c7f1e432d11215af204d"
+      },
+      {
+        "path": [
+          5,
+          4,
+          6
+        ],
+        "key": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+        "bindings": {
+          "arg0": "[dest[0], dest[1], s.tip_pos[2]]",
+          "arg1": "-1",
+          "arg2": "0",
+          "arg6": "0.035",
+          "arg7": "7",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            5,
+            4,
+            6
+          ]
+        ],
+        "source_ast_sha256": "bb3c9144797b7b769bc429ab80dba5f073f76890ed2c141de5ea7dd8a0429a4e"
+      },
+      {
+        "path": [
+          6,
+          1,
+          6
+        ],
+        "key": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+        "bindings": {
+          "arg0": "False",
+          "arg1": "0",
+          "arg2": "6"
+        },
+        "outputs": [],
+        "source_statement_paths": [
+          [
+            6,
+            1,
+            6
+          ]
+        ],
+        "source_ast_sha256": "95156f23dcbd013750b6855d7bbbbbf95e5ad146738c8542e575ca4c1376300f"
+      }
+    ],
+    "barriers": [],
+    "static_calls": 12,
+    "unique_skills": 3,
+    "reused_calls": 9,
+    "structure": {
+      "kind": "atomic_public_api_roles_v1"
+    },
+    "adapter": {
+      "path": "repro/code_as_action/surrol_adapter.py",
+      "sha256": "61514ae567a7385020d13404955d3e3ee0c3ea90aab5ecad24c6830c9c67dde4"
+    },
+    "scope": "atomic API roles; structural learning remains a separate mechanism",
+    "sha256": "ccafdbc5fb272479c24e626a7f6d1844a636bea807720fbb24364b10d1f8d247"
+  },
+  "version_applications": {
+    "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6": [
+      {
+        "version": 0,
+        "edits": []
+      },
+      {
+        "version": 1,
+        "edits": [
+          {
+            "kind": "full_skill_body",
+            "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+            "patch_sha256": "6c55720689183d7255c594e82b2d0eee098cb876bef948fb74cb092525b8fe9c"
+          }
+        ]
+      },
+      {
+        "version": 2,
+        "edits": [
+          {
+            "kind": "full_skill_body",
+            "skill": "24c7ec86a06a8ada5bdfdece633a88619f4f4d8b74d2d6481dde8d13af97cdf6",
+            "patch_sha256": "d26fd23430f6d1c0e9c6357f1a7039d4f42154490ac8a97ca7f418b0dfef1acc"
+          }
+        ]
+      }
+    ],
+    "42aea6d81085a710da6b2d66775403a67feaa81a889a530a3faf8e4b72a47028": [
+      {
+        "version": 0,
+        "edits": []
+      },
+      {
+        "version": 1,
+        "edits": []
+      },
+      {
+        "version": 2,
+        "edits": []
+      }
+    ],
+    "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0": [
+      {
+        "version": 0,
+        "edits": []
+      },
+      {
+        "version": 1,
+        "edits": [
+          {
+            "kind": "full_skill_body",
+            "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+            "patch_sha256": "f5b20fb81a0e9aa2587fc9f933bf41bf7b01c4f8d8bdd16eaf43c3c692fd1f0e"
+          }
+        ]
+      },
+      {
+        "version": 2,
+        "edits": [
+          {
+            "kind": "full_skill_body",
+            "skill": "8ec1f2bacad6e69f2de64302fd8063cf384c0c9f7a4b0fbd8bbf013a841cd5c0",
+            "patch_sha256": "f5b20fb81a0e9aa2587fc9f933bf41bf7b01c4f8d8bdd16eaf43c3c692fd1f0e"
+          }
+        ]
+      }
+    ]
+  },
+  "scope": "stable native API methods; atomic role matching is not proof of version applicability or learned abstraction"
+}
