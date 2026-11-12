@@ -151,6 +151,18 @@ Learned adversarial disturbance synthesis, ECM support, additional source
 programs, other environments, and the full diagnosis and skill-structure
 studies remain required. Preparing this protocol is not an experiment result.
 
+The first [settled-evidence snapshot](../results/monitor-factorial-v1-20261112/snapshot-01.json)
+audits 53 new physical attempts, all valid, with 2,136 simulation steps and
+368 public state queries. No model request had settled at this snapshot;
+four physical attempts were pending and are not counted as completed. The
+24 original/no-op executions match exactly. Development completion is 8/12
+for the original and 11/12 for the shared seed pair, both without checks and
+with fixed checks. Fixed checks increase queries from 80 to 109 without
+repairing the remaining strong-attenuation bimanual failure. This is shared
+initialization evidence, not a result of the new joint search. The run remains
+active beyond this snapshot. The auditor replays recorded transport decisions
+offline, including support-based fallback, without issuing any model calls.
+
 ### Monitor/program learning component pilot
 
 The first monitor pilot compiles generated policy/monitor/repair pairs into
