@@ -277,6 +277,39 @@ later delivery failures. ECM observation/action support, ten-task coverage,
 held-out task/program transfer and independent calibration remain required
 before closing the monitor study.
 
+The integration matrix has executed all **67 physical episodes and three actual
+Astra requests**. The [audit](../results/monitor-runtime-v2-20261112/final-audit.json)
+replays the exact source/intervention scheduling using archived responses and
+checks every physical prefix and budget claim. It reports 66 valid executions
+and one runtime error. All 24 original/no-op parity executions match exactly.
+The 12-case control, single-check and cached local-repair arms each complete
+8/12; additional checking/repair increases queries from 80 to 92 without changing
+physical actions. Four dual-arm refresh trials complete 0/4. These are fixed
+intervention-path tests, not learned allocation results.
+
+All three online proposals pass validation and execute in the live session.
+They consume **13,888 tokens**, with request durations approximately 15, 29 and
+57 seconds. The online subset's paired control completes 2/3. Native environment
+completion is also 2/3 after online intervention, but only one completed episode
+is valid in the v2 runtime: in NeedlePick, the model repair finishes the task
+early, and native PyRUA returns `episode_finished=terminated` for the pending
+source cell. The new scheduler incorrectly demands a checkpoint from that
+legitimate native no-op. This failure is retained; it is not counted as a valid
+method success. Total integration cost is **2,705 physical steps and 507 state
+queries**, including the invalid episode.
+
+A separately versioned correction recognizes native terminal feedback and
+continues dispatching remaining source cells and finish through the native
+runtime. It preserves the frozen v2 files and data. Three additional paired
+physical executions reuse the exact accepted repair bodies, with **zero new
+model calls**. Replayed request context must match apart from the final measured
+`elapsed_s` field in native tool output. The correction must preserve initial
+state, all physical actions, final state and query count. It cannot retroactively
+change the original invalid attempt or claim three new independent Astra samples.
+The correction validation is pending. Three targeted tests cover terminated and
+truncated native feedback, rejection of genuinely missing checkpoints, and
+request-context equality that ignores timing but still rejects changed state.
+
 The 40-attempt native Python parity preflight is complete: all initial states,
 actions, duration-stripped public traces, final states and outcomes match the
 audited baseline, including all duplicate executions and 500-step ActiveTrack.
