@@ -373,3 +373,62 @@ population validation. No stored module, response, registry, decision or cost is
 rewritten. This establishes that the same proposal can pass the existing
 submission constraints after the compiler correction; it uses zero new model
 requests or physical executions and does not establish its physical benefit.
+
+## V3: five-stage audit and an update rejected by calibration
+
+The [second V3 prefix audit](../results/skill-group-continual-v3-20261113/learning-prefix-audit-002.json)
+passes. It reconstructs order 0 / joint stages 0–2 and order 0 / fixed stages
+0–1, covering 362 physical attempts and five model requests (99,191 tokens).
+The execution snapshot also verifies the next fixed-stage proposal, adding one
+paid request (21,932 tokens): six requests and 121,123 tokens in the snapshot,
+with zero invalid execution records, unknown token counts or pending claims.
+That sixth request has no reconstructed stage outcome in this prefix.
+
+Four reconstructed stages have valid candidate acquisition; joint stage 2 is
+the unchanged reachability rejection diagnosed above. No update is accepted.
+Fixed stage 1 selects `o0_fixed_s1_contact_reservo` on development: its learned
+route improves 7/8 to 8/8, repairing the strong PegTransfer scene at seed 1371.
+The best fixed version also reaches 8/8, so that repair is not an additional
+success attributable to routing.
+
+| Fresh stage-1 calibration | Original | Proposed learned route |
+|---|---:|---:|
+| Successes | 7/8 | 7/8 |
+| Environment steps | 240 | 216 |
+| State queries | 22 | 66 |
+| Frozen runtime resource cost | 1.42 | 1.74 |
+| Frozen utility | 5.58 | 5.26 |
+
+Both policies fail the same clean PegTransfer calibration scene at seed 1422.
+There are zero old-task and new-task regressions, but neither completion nor
+the frozen runtime utility improves; rejection therefore follows the declared
+gate. The 10% step reduction remains a measured tradeoff, not a wall-clock speed
+claim or accepted continual-learning gain. All failed fixed versions, the
+compiler rejection, 16 calibration executions and model costs remain included.
+
+## V4: compiler correction in the complete continual protocol
+
+The [V4 manifest](../runs/skill-group-continual-v4-20261113/manifest.json) is frozen
+at `b3a2bd96b95b08e98f99b0771b60900811f0e949ccf20a1f69fe946d168be9e9`.
+The new `repro/skill_group_reachable` learning modules match V3 byte-for-byte
+apart from the two compiler imports. Request construction, candidate ancestry,
+structure search, group probes, routing, selection and calibration rules remain
+the same. Thirty-two request, search, retention, audit and analysis tests pass;
+an additional integration test validates the unchanged exposed population
+through the actual V4 validator without modifying its candidate contents.
+
+The prerequisite is the complete audited reachability compiler validation above.
+V4 starts fresh libraries, with three task-batch arrival orders and joint,
+fixed-boundary and single-version branches. It retains the 12 development cases,
+72 per-stage calibration cases and 160 evaluation cases. All 27 checkpoint plans
+must be sealed before evaluation: 27 × 160 checkpoint executions plus 160
+original executions, or 4,480 final evaluation attempts. The unchanged ceilings
+are 27 new model requests and 11,200 total physical attempts; failures and
+rejected proposals consume their slots.
+
+This corrective rerun reuses the V3 scene banks. It is not fresh confirmation,
+and its independently generated proposals do not constitute a paired estimate
+of the compiler's causal effect on learning success. The exact-response static
+diagnostics isolate the validation change. Previous learned candidates, samples
+and calibration/evaluation outcomes do not initialize the new branches. Existing
+V2/V3 runs and factorial studies remain frozen, and their costs are retained.

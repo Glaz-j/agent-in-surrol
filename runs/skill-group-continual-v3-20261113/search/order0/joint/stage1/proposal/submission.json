@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o0_joint_s1_contact_anchor",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release or length >= 6",
+        "max_statements": 6,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "anchored_contact_chain_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Keep descent, closure and the first lift together where native barriers permit. The failed episode ended with the object near its source and an empty, fully closed jaw, despite successful transport positioning. This supports testing contact acquisition rather than assuming transport arrival proves acquisition. Store approach evidence, allow five closure steps, and preserve a vertical first lift without treating pre-lift holding=False as failure.",
+          "failure_boundary": "The available trace does not establish whether acquisition failed or the object later slipped. This version cannot repair a large displacement, retry a missed grasp, or share memory across cells or opaque barriers. It intentionally leaves bimanual handoffs and unrecognized trajectories unchanged.",
+          "applicability": "group.get('has_grip', False) and (method == 'move_to' or method == 'set_gripper')",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\ncontact = False\nlift = False\nif s.n_arms == 1 and method == 'move_to':\n    target = args['xyz']\n    g = s.grasp_point\n    if args['gripper'] > 0 and not s.holding and g is not None:\n        error = float(np.linalg.norm(np.array(target) - np.array(g)))\n        if error <= 0.6*u and abs(target[2] - g[2]) <= 0.3*u:\n            contact = True\n            values['xyz'] = list(g)\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.3*u, clip if clip is not None else 0.4*u)\n            tolerance = args.get('tol')\n            values['tol'] = min(0.02*u, tolerance if tolerance is not None else 0.02*u)\n            if args.get('target_yaw') is not None and s.object_yaw is not None:\n                delta = (s.object_yaw - s.tip_euler[2] + math.pi/2) % math.pi - math.pi/2\n                values['target_yaw'] = s.tip_euler[2] + delta\n            memory['contact_arm'] = arm\n            memory['contact_z'] = g[2]\n            memory['closed_after_contact'] = False\n    if args['gripper'] < 0 and memory.get('closed_after_contact', False) and memory.get('contact_arm') == arm:\n        lateral = float(np.linalg.norm(np.array(target[:2]) - np.array(s.tip_pos[:2])))\n        if target[2] > s.tip_pos[2] + 0.5*u and lateral <= 0.6*u:\n            lift = True\n            values['xyz'] = [s.tip_pos[0], s.tip_pos[1], target[2]]\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.4*u, clip if clip is not None else 0.4*u)\n        memory['closed_after_contact'] = False\nelif s.n_arms == 1 and method == 'set_gripper':\n    if args['close'] and memory.get('contact_arm') == arm and memory.get('approach_reached', False):\n        if not s.holding and s.steps_left >= 16:\n            values['steps'] = min(20, max(5, args.get('steps', 4)))\n    elif not args['close']:\n        memory['closed_after_contact'] = False\nresult = original(values)\nif method == 'move_to':\n    if contact:\n        memory['approach_reached'] = result.reached\n    if lift and not result.terminated and not result.truncated:\n        after = robo.state(arm=arm)\n        memory['lift_holding'] = after.holding\nelif method == 'set_gripper':\n    if args['close'] and memory.get('contact_arm') == arm and memory.get('approach_reached', False):\n        memory['closed_after_contact'] = not result.terminated and not result.truncated\n        memory['closure_blocked'] = result.jaws_blocked\nreturn result"
+        },
+        {
+          "id": "empty_hover_acceleration_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Recover some of the closure margin by accelerating only verified empty-handed travel to an object-relative hover. Equivalent yaw modulo pi can shorten the requested turn while preserving the documented grasp orientation. Pure reaching and loaded travel retain their native arguments.",
+          "failure_boundary": "Requires an available grasp point and a target well above it with matching horizontal coordinates. It does not accelerate descent, infer the other arm's state, or change orientation channels. Observations and any changed native execution remain paid.",
+          "applicability": "not group.get('has_grip', False) and method == 'move_to' and args['gripper'] > 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\ng = s.grasp_point\nu = 0.01 * s.world_scale\nif s.n_arms == 1 and not s.holding and g is not None:\n    target = args['xyz']\n    lateral = float(np.linalg.norm(np.array(target[:2]) - np.array(g[:2])))\n    travel = float(np.linalg.norm(np.array(target) - np.array(s.tip_pos)))\n    if lateral <= 0.5*u and target[2] >= g[2] + 1.5*u and travel > 2*u:\n        values['step_clip'] = u\n        if args.get('target_yaw') is not None and s.object_yaw is not None:\n            delta = (s.object_yaw - s.tip_euler[2] + math.pi/2) % math.pi - math.pi/2\n            values['target_yaw'] = s.tip_euler[2] + delta\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "A contact-chain hypothesis with a separate free-hover version. The structural boundary keeps observations and releases outside the chain while allowing descent-to-closure-to-lift evidence to persist only where the source permits. The failed release trace is evidence of an undelivered object, not success; the successful reach and soft-object traces motivate narrow geometry guards and retaining their native targets. These are proposed interventions, not claimed validated repairs."
+    },
+    {
+      "id": "o0_joint_s1_local_contact_audit",
+      "parents": [],
+      "structure": {
+        "cut_expression": "1",
+        "max_statements": 1,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "descent_live_recheck_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Test a different acquisition repair: preserve the native descent, then inspect the live grasp point and make at most one short correction if the object moved away from the arrived tip. This addresses contact geometry locally without lengthening every closure or relying on memory across the descent/close/lift sequence.",
+          "failure_boundary": "Only small, observed single-arm contact displacements qualify. No correction occurs after termination, on a pure reach, on a hover, on an unsuccessful initial servo, or with less than twelve steps remaining. A displacement larger than the local correction radius is not treated as a safe retry.",
+          "applicability": "method == 'move_to' and args['gripper'] > 0",
+          "body": "arm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\ng = s.grasp_point\nnear_contact = False\nif s.n_arms == 1 and not s.holding and g is not None:\n    distance = float(np.linalg.norm(np.array(args['xyz']) - np.array(g)))\n    near_contact = distance <= 0.3*u\nresult = original(args)\nif near_contact and result.reached and not result.terminated and not result.truncated:\n    after = robo.state(arm=arm)\n    live = after.grasp_point\n    if not after.holding and live is not None and after.steps_left >= 12:\n        residual = float(np.linalg.norm(np.array(after.tip_pos) - np.array(live)))\n        displacement = float(np.linalg.norm(np.array(live) - np.array(g)))\n        if 0.04*u < residual <= 0.6*u and displacement <= 0.6*u:\n            values = dict(args)\n            values['xyz'] = list(live)\n            values['step_clip'] = 0.3*u\n            tolerance = args.get('tol')\n            values['tol'] = min(0.02*u, tolerance if tolerance is not None else 0.02*u)\n            values['max_steps'] = min(3, args.get('max_steps', 40))\n            if args.get('target_yaw') is not None and after.object_yaw is not None:\n                delta = (after.object_yaw - after.tip_euler[2] + math.pi/2) % math.pi - math.pi/2\n                values['target_yaw'] = after.tip_euler[2] + delta\n            result = original(values)\nreturn result"
+        },
+        {
+          "id": "fixture_loaded_speed_margin_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Independently test whether verified loaded lateral travel benefits from the documented conservative carrying speed. Fixture geometry, rather than task identity, gates the intervention. A conservative travel estimate reserves settling steps before reducing speed; absent holding is not misinterpreted as a reason to slow an empty transport.",
+          "failure_boundary": "This cannot recover an object already left at the source. It leaves pure reaches, nonfixture deliveries, lifts, bimanual actions and budget-tight transport unchanged. The estimated margin is a guard, not a guarantee of servo convergence; no episode horizon is altered.",
+          "applicability": "method == 'move_to' and args['gripper'] < 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\np = s.place_point\nif s.n_arms == 1 and s.holding and p is not None:\n    offset = float(np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])))\n    target = args['xyz']\n    lateral = float(np.linalg.norm(np.array(target[:2]) - np.array(s.tip_pos[:2])))\n    vertical = abs(target[2] - s.tip_pos[2])\n    placement_error = float(np.linalg.norm(np.array(target[:2]) - np.array(p[:2])))\n    if offset > 0.02*u and lateral > u and vertical <= 0.3*u and placement_error <= 0.6*u:\n        clip = args.get('step_clip')\n        current = clip if clip is not None else 0.4*u\n        distance = float(np.linalg.norm(np.array(target) - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / (0.4*u))) + 3\n        if current > 0.4*u and needed <= args.get('max_steps', 40) and s.steps_left >= needed + 8:\n            values['step_clip'] = 0.4*u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "An action-local alternative: isolate a paid post-descent geometric correction from a budget-gated loaded-transport intervention. Unlike the chain candidate, this never extends closure, accelerates hover, or carries contact memory into the lift. The supplied failure does not distinguish a missed grasp from later slip, so the two repairs test these possibilities separately while leaving the successful nonfixture delivery and reach logic intact."
+    }
+  ]
+}
