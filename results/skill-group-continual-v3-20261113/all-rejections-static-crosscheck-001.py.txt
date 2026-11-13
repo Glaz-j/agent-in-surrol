@@ -1,0 +1,89 @@
+"""Compare frozen and corrected compilers on every retained V3 invalid proposal.
+
+Static compilation only; no changes to study receipts, selections or trials.
+This does not revalidate ancestry, request contracts, or task performance.
+"""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.skill_group_suites.compiler import compile_groups as old_compile
+from repro.skill_group_reachability.compiler import compile_groups as new_compile
+
+inputs = {}
+
+def read(path):
+    raw = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw)
+
+study = ROOT/'runs/skill-group-continual-v3-20261113'
+manifest = read(study/'manifest.json')
+implementation_paths = [Path(__file__).resolve(), ROOT/'repro/skill_group_suites/compiler.py',
+    ROOT/'repro/skill_group_reachability/compiler.py', ROOT/'repro/skill_group_reachability/flow.py',
+    ROOT/'repro/repair/candidate.py']
+implementation = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                  for p in implementation_paths}
+reports = []
+for rejection_path in sorted((study/'search').glob('*/*/*/rejection.json')):
+    rejection = read(rejection_path)
+    if rejection['status'] != 'invalid_proposal':
+        continue
+    folder = rejection_path.parent
+    label = folder.relative_to(study/'search').as_posix()
+    order_name, branch, stage_name = label.split('/')
+    order_index, stage = int(order_name[5:]), int(stage_name[5:])
+    claim = read(folder/'proposal/claim.json')
+    receipt = read(study/'budget'/(claim['id']+'.receipt.json'))
+    result = read(folder/'proposal/result.json')
+    assert receipt['claim_sha256'] == claim['sha256']
+    assert inputs[(folder/'proposal/result.json').relative_to(ROOT).as_posix()] == receipt['evidence_sha256']
+    assert receipt['status'] == result['status'] == 'invalid_proposal'
+    response = read(folder/'proposal/response.body')
+    assert inputs[(folder/'proposal/response.body').relative_to(ROOT).as_posix()] == result['response_sha256']
+    population = json.loads(response['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
+    seen = sorted({i for batch in manifest['orders'][order_index][:stage+1] for i in batch})
+    parents = {i: read(study/'parents'/f'{i}.json') for i in seen}
+    rows = []
+    for candidate in population['candidates']:
+        for version in candidate['versions']:
+            for index, parent in parents.items():
+                scope = 'ecm' if parent['task'] in ('ECMReach', 'MisOrient', 'StaticTrack', 'ActiveTrack') else 'psm'
+                if version['scope'] != scope:
+                    continue
+                row = {'candidate': candidate['id'], 'version': version['id'], 'parent': index}
+                for name, compiler in (('frozen_v3', old_compile), ('corrected', new_compile)):
+                    try:
+                        app = compiler(parent, candidate['structure'], candidate['versions'],
+                            {'kind': 'group_proposal_validation', 'candidate': candidate['id']},
+                            {'kind': 'fixed', 'version': version['id']})
+                        row[name] = {'accepted': True, 'program_sha256': app['program']['sha256']}
+                    except ValueError as error:
+                        row[name] = {'accepted': False, 'error': str(error)}
+                rows.append(row)
+    assert rows
+    report = {'label': label, 'claim_id': claim['id'], 'original_rejection': rejection,
+        'original_costs': receipt['costs'], 'rows': rows,
+        'accepted': {name: sum(r[name]['accepted'] for r in rows) for name in ('frozen_v3', 'corrected')}}
+    reports.append(report)
+    print(json.dumps({'label': label, 'applications': len(rows), 'accepted': report['accepted'],
+        'corrected_errors': sorted({r['corrected']['error'] for r in rows if not r['corrected']['accepted']})}), flush=True)
+
+assert len(reports) == 12
+for relative, expected in {**inputs, **implementation}.items():
+    assert hashlib.sha256((ROOT/relative).read_bytes()).hexdigest() == expected, relative
+report = {'schema': 'static-v3-all-rejections-crosscheck-v1',
+    'manifest_sha256': manifest['sha256'], 'input_file_sha256': inputs,
+    'implementation_sha256': implementation, 'proposals': reports,
+    'new_model_requests': 0, 'new_native_attempts': 0,
+    'scope': 'Static compilation of every original invalid proposal against its then-seen parents. No ancestry or request-contract revalidation, no task-success claim, and no retroactive changes to frozen receipts, selection, or budgets.'}
+target = ROOT/'_internal/v3-all-rejected-compilation-001.json'
+with target.open('x', encoding='utf-8') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+print(json.dumps({'output': target.relative_to(ROOT).as_posix(), 'invalid_proposals': len(reports),
+    'static_application_pairs': sum(len(r['rows']) for r in reports),
+    'all_corrected_applications_pass': sum(all(x['corrected']['accepted'] for x in r['rows']) for r in reports)}), flush=True)
