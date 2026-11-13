@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o1_joint_s0_live_contact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release or length >= 4",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "yaw_live_contact_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed episode transported with an empty tool; arrival at the transport target did not establish a successful grasp. For explicitly yaw-controlled approaches, refresh only a nearby grasp target, align during the approach, and allow five closure steps when the approach actually converged. This is a preventive hypothesis, not a claim that the observed failure's cause is known.",
+          "failure_boundary": "Does not retry a missed grasp, fix an unreachable pose, or infer holding from jaw contact. Changes are restricted to explicit yaw-mode approaches and their grouped closure/lift. No yaw channel is introduced into an unspecified or pitch-controlled approach.",
+          "applicability": "(method == 'move_to' and args.get('gripper', 1) > 0 and args.get('target_yaw') != None and args.get('target_pitch') == None) or (memory.get('yaw_contact', False) and (method == 'move_to' or method == 'set_gripper'))",
+          "body": "values = dict(args)\nif method == 'move_to':\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    if args['gripper'] > 0 and args.get('target_yaw') != None and args.get('target_pitch') == None and not s.holding and s.grasp_point != None:\n        memory['yaw_contact'] = True\n        memory['contact_arm'] = arm\n        g = s.grasp_point\n        near = np.linalg.norm(np.array(args['xyz']) - np.array(g)) <= 0.5*u\n        memory['at_contact'] = bool(near)\n        if near:\n            values['xyz'] = list(g)\n            values['tol'] = min(args.get('tol') or 0.02*u, 0.02*u)\n            values['step_clip'] = 0.4*u\n        if s.object_yaw != None:\n            yaw = s.object_yaw\n            values['target_yaw'] = yaw + math.pi * math.floor((s.tip_euler[2] - yaw)/math.pi + 0.5)\n    elif args['gripper'] < 0 and memory.get('closed', False) and arm == memory.get('contact_arm'):\n        values['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.4*u)\n        memory['closed'] = False\n    result = original(values)\n    if args['gripper'] > 0:\n        memory['approach_reached'] = result.reached\n        memory['approach_aligned'] = result.angle_reached\nelif method == 'set_gripper':\n    if args.get('close', True) and args.get('arm', 0) == memory.get('contact_arm'):\n        if memory.get('at_contact', False) and memory.get('approach_reached', False) and memory.get('approach_aligned', False):\n            values['steps'] = min(20, max(args.get('steps', 4), 5))\n        memory['closed'] = True\n    else:\n        memory['closed'] = False\n    result = original(values)\nelse:\n    result = original(values)\nreturn result"
+        },
+        {
+          "id": "unrotated_empty_speed_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The successful unrotated approach already maintained the grasp through delivery. Keep its closed-jaw actions unchanged while testing the documented 0.4-unit final-approach speed and full-speed elevated empty travel. This provides a conditionally distinct version without adding alignment to a program that did not request it.",
+          "failure_boundary": "Only accelerates an empty, open-jaw arm near the live grasp point or well above it. It leaves holding motion, non-grasp reaches, explicit rotation, low lateral insertion, and bimanual calls unchanged. Speed changes remain an unvalidated cost-saving hypothesis.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif not s.holding and s.grasp_point != None:\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point)\n    target = np.array(args['xyz'])\n    distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n    if float(np.linalg.norm(target - g)) <= 0.25*u:\n        values['step_clip'] = min(u, max(args.get('step_clip') or 0.4*u, 0.4*u))\n        values['tol'] = min(args.get('tol') or 0.02*u, 0.02*u)\n    elif target[2] >= g[2] + 2*u and s.tip_pos[2] >= g[2] + u and distance > 2*u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Keep approach, closure and lift together where the source permits, but cut around observations and release. The preventive version carries approach convergence into closure and never spends extra repair motions. A separate unrotated version protects the successful program from speculative yaw alignment. The failed episode's prose success claim is not used as evidence; the native state reported an empty tool and no success."
+    },
+    {
+      "id": "o1_joint_s0_empty_jaw_repair",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release or length >= 4",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "yaw_empty_jaw_retry_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Test a different repair dependency: retain the closure's measured jaw aperture and repair clear closure-on-air evidence before wasting the entire lift and transport. Reopening and one live-target approach are allowed only with a geometry-based remaining-step reserve. Unlike the preventive candidate, normal closure stays at the source duration and extra actions require observed empty-jaw evidence.",
+          "failure_boundary": "A false grasp_constraint immediately after closing is never sufficient to retry. The repair requires an explicitly yaw-controlled contact approach, matching arm, reached descent, nearly shut unblocked jaws, a nearby live grasp point, an upward near-vertical lift, and sufficient paid-episode budget. It does not repair blocked-but-missed contact or retry twice.",
+          "applicability": "(method == 'move_to' and args.get('gripper', 1) > 0 and args.get('target_yaw') != None and args.get('target_pitch') == None) or (memory.get('yaw_cycle', False) and (method == 'move_to' or method == 'set_gripper'))",
+          "body": "values = dict(args)\nif method == 'move_to':\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    if args['gripper'] > 0 and args.get('target_yaw') != None and args.get('target_pitch') == None and not s.holding and s.grasp_point != None:\n        memory['yaw_cycle'] = True\n        memory['contact_arm'] = arm\n        near = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.grasp_point))) <= 0.5*u\n        memory['at_contact'] = bool(near)\n        memory['approach_yaw'] = args['target_yaw']\n        if near:\n            values['step_clip'] = 0.4*u\n            values['tol'] = min(args.get('tol') or 0.02*u, 0.02*u)\n    elif args['gripper'] < 0 and memory.get('closed', False) and arm == memory.get('contact_arm'):\n        memory['closed'] = False\n        target = np.array(args['xyz'])\n        tip = np.array(s.tip_pos)\n        vertical = float(np.linalg.norm(target[:2] - tip[:2])) <= 0.25*u and target[2] > tip[2] + u\n        if vertical and not s.holding and memory.get('empty_jaws', False) and memory.get('approach_reached', False) and memory.get('at_contact', False) and not memory.get('retried', False) and s.grasp_point != None and s.place_point != None:\n            g = np.array(s.grasp_point)\n            near = float(np.linalg.norm(tip - g)) <= 0.6*u\n            approach_steps = max(1, int(math.ceil(float(np.linalg.norm(tip - g))/(0.4*u)))) + 1\n            lift_speed = min(args.get('step_clip') or 0.4*u, 0.4*u)\n            lift_steps = int(math.ceil(float(np.linalg.norm(target - g))/lift_speed)) + 1\n            delivery_steps = int(math.ceil(float(np.linalg.norm(np.array(s.place_point)[:2] - target[:2]))/(0.8*u))) + 6\n            needed = 1 + approach_steps + 4 + lift_steps + delivery_steps + 2\n            if near and s.steps_left >= needed and lift_steps <= args.get('max_steps', 40):\n                memory['retried'] = True\n                opened = robo.set_gripper(False, arm=arm, steps=1)\n                if opened.terminated or opened.truncated:\n                    return memory['last_approach']\n                live = robo.state(arm=arm)\n                if live.grasp_point != None:\n                    yaw = live.object_yaw\n                    if yaw == None:\n                        yaw = memory['approach_yaw']\n                    correction = robo.move_to(list(live.grasp_point), gripper=1, arm=arm, target_yaw=yaw, tol=0.02*u, step_clip=0.4*u, max_steps=approach_steps)\n                    if correction.terminated or correction.truncated:\n                        return correction\n                    closed = robo.set_gripper(True, arm=arm, steps=4)\n                    if closed.terminated or closed.truncated:\n                        return correction\n        values['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.4*u)\n    result = original(values)\n    if args['gripper'] > 0:\n        memory['approach_reached'] = result.reached\n        memory['last_approach'] = result\n    elif args['gripper'] < 0 and not result.terminated and not result.truncated:\n        after = robo.state(arm=arm)\n        memory['holding_after_move'] = after.holding\nelif method == 'set_gripper':\n    result = original(values)\n    if args.get('close', True) and args.get('arm', 0) == memory.get('contact_arm'):\n        memory['closed'] = True\n        memory['empty_jaws'] = result.jaw_opening_final <= 0.05 and not result.jaws_blocked and not result.grasp_constraint\n    else:\n        memory['closed'] = False\n        memory['empty_jaws'] = False\nelse:\n    result = original(values)\nreturn result"
+        },
+        {
+          "id": "unrotated_empty_speed_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The successful unrotated approach already maintained the grasp through delivery. Keep its closed-jaw actions unchanged while testing the documented 0.4-unit final-approach speed and full-speed elevated empty travel. This provides a conditionally distinct version without adding alignment to a program that did not request it.",
+          "failure_boundary": "Only accelerates an empty, open-jaw arm near the live grasp point or well above it. It leaves holding motion, non-grasp reaches, explicit rotation, low lateral insertion, and bimanual calls unchanged. Speed changes remain an unvalidated cost-saving hypothesis.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif not s.holding and s.grasp_point != None:\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point)\n    target = np.array(args['xyz'])\n    distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n    if float(np.linalg.norm(target - g)) <= 0.25*u:\n        values['step_clip'] = min(u, max(args.get('step_clip') or 0.4*u, 0.4*u))\n        values['tol'] = min(args.get('tol') or 0.02*u, 0.02*u)\n    elif target[2] >= g[2] + 2*u and s.tip_pos[2] >= g[2] + u and distance > 2*u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Use the same short sequence boundary to make the behavioral comparison local: approach evidence and Gripper fields must survive until the first lift, while release and observations remain separate. This candidate spends an additional paid correction only on clear empty-jaw evidence and only when estimated delivery remains affordable; the other candidate instead changes contact targeting and closure dwell proactively. Neither proposal treats a reached transport waypoint or a narrative finish message as native success."
+    }
+  ]
+}

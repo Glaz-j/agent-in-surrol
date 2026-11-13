@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o2_fixed_s0_live_contact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "live_contact_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed native episode leaves the object near the handoff rather than the destination. This supports repairing receiving contact, not trusting the textual success summary. Share measured rotation mode and landing evidence across approach, descent and closure when the fixed group permits it. Refresh a nearby landing target and provide modest convergence and jaw-settling time without adding motion calls.",
+          "failure_boundary": "No inferred yaw channel is used before an explicit yaw argument or a returned yaw-mode Move establishes it. Pitch calls remain native. This cannot repair a lost object, a large lateral mismatch, an unreachable hover or a handoff dependency separated by a group boundary. The proposed timing changes have not been validated in new episodes.",
+          "applicability": "features['arm_count'] == 1 and features['remaining_fraction'] >= 0.28 and not features['holding']",
+          "body": "values = dict(args)\nif method == 'move_to' and args['gripper'] >= 0 and args.get('target_pitch') is None:\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    g = s.grasp_point\n    near = False\n    if g is not None and not s.holding:\n        near = float(np.linalg.norm(np.array(args['xyz']) - np.array(g))) <= 0.6 * u and args['xyz'][2] <= s.tip_pos[2] + 0.02 * u\n    yaw_known = args.get('target_yaw') is not None or memory.get(('yaw', arm), False)\n    if near and yaw_known and s.steps_left >= 12:\n        values['xyz'] = list(g)\n        values['tol'] = min(args.get('tol') or 0.02 * u, 0.02 * u)\n        values['step_clip'] = min(args.get('step_clip') or 0.4 * u, 0.4 * u)\n        values['max_steps'] = min(max(args.get('max_steps', 40), 5), s.steps_left - 8)\n    result = original(values)\n    memory[('yaw', arm)] = result.rot_kind == 'yaw'\n    memory[('landing', arm)] = near and result.rot_kind == 'yaw' and result.reached\nelif method == 'set_gripper' and args['close']:\n    arm = args.get('arm', 0)\n    if memory.get(('landing', arm), False):\n        values['steps'] = max(args.get('steps', 4), 4)\n    result = original(values)\nelse:\n    result = original(values)\nreturn result"
+        },
+        {
+          "id": "native_protected_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Keep a native executable fallback for already-held objects, low remaining budget and other arm counts. The verified successful episode provides no reason to perturb its holding transport or donor-release sequence; the failed episode also does not establish a delivery-speed defect.",
+          "failure_boundary": "Deliberately does not repair receiving contact or carrying failures. This is preservation, not a claimed improvement in success or cost.",
+          "applicability": "features['arm_count'] != 1 or features['remaining_fraction'] < 0.28 or features['holding']",
+          "body": "result = original(args)\nreturn result"
+        }
+      ],
+      "rationale": "Proactive, argument-only contact repair under the required fixed structure. It uses the approach-to-closure dependency when available, adds no speculative motion, preserves source-native result types, and leaves held-object groups untouched. The public backend failure, rather than the contradictory finish summary, motivates the receiving-contact hypothesis."
+    },
+    {
+      "id": "o2_fixed_s0_bounded_recontact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "bounded_recontact_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Test an alternative to proactively expanding every nearby landing: preserve the first descent and spend at most one additional short motion only after a yaw-mode result and live geometry show a small residual contact error. During an explicitly yaw-commanded hover, use the equivalent grasp orientation nearest the current jaw yaw. Group memory limits repair expenditure and connects a converged landing to closure dwell.",
+          "failure_boundary": "The correction is restricted to small lateral error, adequate remaining budget and a completed rotation; it will not retry a failed rotation in place, chase a distant dropped object, or modify pitch-mode contact. It can cost up to four additional motion steps and a state query, so success and cost still require native validation.",
+          "applicability": "features['arm_count'] == 1 and features['remaining_fraction'] >= 0.28 and not features['holding']",
+          "body": "values = dict(args)\nif method == 'move_to' and args['gripper'] >= 0 and args.get('target_pitch') is None:\n    arm = args.get('arm', 0)\n    if args.get('target_yaw') is not None:\n        before = robo.state(arm=arm)\n        u = 0.01 * before.world_scale\n        g = before.grasp_point\n        if not before.holding and g is not None and before.object_yaw is not None:\n            lateral = float(np.linalg.norm(np.array(args['xyz'][:2]) - np.array(g[:2])))\n            if lateral <= u and args['xyz'][2] > g[2] + 0.3 * u:\n                delta = (before.object_yaw - before.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n                values['target_yaw'] = before.tip_euler[2] + delta\n    result = original(values)\n    memory[('landing', arm)] = False\n    if result.rot_kind == 'yaw' and not result.terminated and not result.truncated:\n        s = robo.state(arm=arm)\n        u = 0.01 * s.world_scale\n        g = s.grasp_point\n        if not s.holding and g is not None:\n            near = float(np.linalg.norm(np.array(args['xyz']) - np.array(g))) <= 0.6 * u and args['xyz'][2] <= result.start_xyz[2] + 0.02 * u\n            gap = float(np.linalg.norm(np.array(s.tip_pos) - np.array(g)))\n            lateral = float(np.linalg.norm(np.array(s.tip_pos[:2]) - np.array(g[:2])))\n            if near and result.angle_reached and 0.04 * u < gap <= 0.8 * u and lateral <= 0.2 * u and s.steps_left >= 14 and not memory.get('repaired', False):\n                values['xyz'] = list(g)\n                values['target_yaw'] = None\n                values['tol'] = min(args.get('tol') or 0.02 * u, 0.02 * u)\n                values['step_clip'] = min(args.get('step_clip') or 0.3 * u, 0.3 * u)\n                values['max_steps'] = 4\n                memory['repaired'] = True\n                result = original(values)\n            memory[('landing', arm)] = near and result.reached\nelif method == 'set_gripper' and args['close']:\n    arm = args.get('arm', 0)\n    if memory.get(('landing', arm), False):\n        values['steps'] = max(args.get('steps', 4), 4)\n    result = original(values)\nelse:\n    result = original(values)\nreturn result"
+        },
+        {
+          "id": "native_protected_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Keep a native executable fallback for already-held objects, low remaining budget and other arm counts. The verified successful episode provides no reason to perturb its holding transport or donor-release sequence; the failed episode also does not establish a delivery-speed defect.",
+          "failure_boundary": "Deliberately does not repair receiving contact or carrying failures. This is preservation, not a claimed improvement in success or cost.",
+          "applicability": "features['arm_count'] != 1 or features['remaining_fraction'] < 0.28 or features['holding']",
+          "body": "result = original(args)\nreturn result"
+        }
+      ],
+      "rationale": "Reactive, evidence-gated recontact rather than proactive descent-budget expansion. Its observable distinction is a paid second native move only for small measured yaw-mode landing residuals, plus symmetry-aware hover alignment. It shares the exact native fallback with the other proposal and preserves the same required four-statement sequence structure."
+    }
+  ]
+}

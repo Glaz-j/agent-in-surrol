@@ -1,5 +1,13 @@
 # Sequential task batches and retained native skill versions
 
+The latest [complete V3 learning-stage reconstruction](../results/skill-group-continual-v3-20261113/complete-learning-summary-003.md)
+passes for all 27 checkpoints, 1,360 learning executions and 27 model requests.
+No update was accepted. Three development-selected candidates matched incumbent
+calibration success but cost more; all checkpoint plans remain original fallback.
+The separate reachability-aware V4 experiment is running. V3's remaining compiler
+restrictions and rejected proposals are documented in the linked report; the
+complete checkpoint evaluations and final continual-learning analysis are still pending.
+
 The [corrective V3 protocol](../runs/skill-group-continual-v3-20261113/manifest.json)
 is frozen after complete native compiler validation. It corrects the empty-suite
 compiler defect and the conflicting fixed-structure proposal contract, and gives

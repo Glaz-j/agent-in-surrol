@@ -1,0 +1,65 @@
+"""Bind the completed learning summary to the passing V3 reconstruction audit."""
+import hashlib
+import json
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+base = ROOT/'results/skill-group-continual-v3-20261113'
+audit_path = base/'learning-prefix-audit-003.json'
+audit = json.loads(audit_path.read_text(encoding='utf-8'))
+source = ROOT/'_internal/continual-v3-learning-summary-001.json'
+summary = json.loads(source.read_text(encoding='utf-8'))
+assert audit['audit_valid'] and audit['evaluation_plan_verified']
+assert not audit['continual_complete'] and audit['pending'] is None
+assert audit['completed_checkpoints_reconstructed'] == summary['checkpoint_count'] == 27
+assert audit['learning_native_attempts_reconstructed'] == summary['learning_consumed']['rollout'] == 1360
+assert audit['learning_model_attempts_reconstructed'] == summary['learning_consumed']['model_call'] == 27
+assert audit['manifest_sha256'] == summary['manifest_sha256']
+assert summary['accepted'] == 0 and summary['fallback_plans'] == 27 and summary['learning_unsettled'] == 0
+by_label = {s['label']: s for s in summary['stages']}
+assert len(by_label) == 27
+for stage in audit['stages']:
+    original = by_label[stage['label']]
+    assert stage['accepted'] == original['accepted']
+    assert stage['development_selection'] == original['development_selection']
+for name, expected in summary['input_hashes'].items():
+    assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, name
+snapshot = audit['execution_snapshot']
+assert snapshot['snapshot_verified'] and snapshot['invalid_executions'] == 0
+assert snapshot['known_tokens'] == summary['known_tokens'] == 540305
+assert snapshot['unknown_token_attempts'] == len(summary['unknown_token_attempts']) == 1
+counts = Counter(m['status'] for m in snapshot['model_results'])
+assert counts == {'valid_proposal': 14, 'invalid_proposal': 12, 'provider_error': 1}
+calibration = [s for s in summary['stages'] if s['calibration'] is not None]
+assert len(calibration) == 3
+for stage in calibration:
+    c = stage['calibration']
+    assert c['incumbent']['successes'] == c['proposed']['successes']
+    assert c['proposed']['resource_cost'] > c['incumbent']['resource_cost']
+    assert c['old_regressions'] == c['new_regressions'] == 0
+assert sum(s['reason'] == 'no eligible improved development candidate' for s in summary['stages']) == 24
+report = {
+    **summary,
+    'scope': 'All 27 frozen V3 learning stages reconstructed by a passing audit. This does not establish complete checkpoint evaluation or continual-learning benefit.',
+    'schema': 'skill-group-continual-v3-complete-learning-summary-v1',
+    'audit_path': audit_path.relative_to(ROOT).as_posix(),
+    'audit_sha256': hashlib.sha256(audit_path.read_bytes()).hexdigest(),
+    'audit_valid': True,
+    'continual_evaluation_complete': False,
+    'audit_snapshot_physical_attempts': snapshot['physical_attempts_verified'],
+    'audit_snapshot_extra_evaluation_attempts': snapshot['physical_attempts_verified']-1360,
+    'audit_snapshot_invalid_executions': snapshot['invalid_executions'],
+    'source_extraction_sha256': hashlib.sha256(source.read_bytes()).hexdigest(),
+    'exporter_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+}
+assert report['audit_snapshot_extra_evaluation_attempts'] == 10
+target = base/'complete-learning-summary-003.json'
+with target.open('x', encoding='utf-8', newline='\n') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+with target.with_suffix('.py.txt').open('xb') as stream:
+    stream.write(Path(__file__).read_bytes())
+print(json.dumps({'checkpoints': 27, 'accepted': 0, 'learning_native_attempts': 1360,
+                  'model_attempts': 27, 'known_tokens': 540305, 'unknown_token_attempts': 1,
+                  'source_hashes_checked': len(summary['input_hashes'])}))
