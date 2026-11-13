@@ -1,0 +1,57 @@
+"""Static cross-check of one paid V3 rejection; no experiment mutation."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.skill_group_suites.compiler import compile_groups as old_compile
+from repro.skill_group_reachability.compiler import compile_groups as new_compile
+
+inputs = {}
+def read(path):
+    raw = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw)
+
+study = ROOT/'runs/skill-group-continual-v3-20261113'
+folder = study/'search/order2/fixed/stage2'
+receipt = read(study/'budget/model_call-0023.receipt.json')
+result = read(folder/'proposal/result.json')
+assert inputs[(folder/'proposal/result.json').relative_to(ROOT).as_posix()] == receipt['evidence_sha256']
+assert receipt['status'] == result['status'] == 'invalid_proposal'
+response = read(folder/'proposal/response.body')
+assert inputs[(folder/'proposal/response.body').relative_to(ROOT).as_posix()] == result['response_sha256']
+population = json.loads(response['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
+rejection = read(folder/'rejection.json')
+manifest = read(study/'manifest.json')
+parents = {i: read(study/'parents'/f'{i}.json') for i in sorted({i for batch in manifest['orders'][2] for i in batch})}
+rows = []
+for candidate in population['candidates']:
+    for version in candidate['versions']:
+        for index, parent in parents.items():
+            row = {'candidate': candidate['id'], 'version': version['id'], 'parent': index}
+            for name, compile_fn in (('frozen_v3', old_compile), ('corrected', new_compile)):
+                try:
+                    app = compile_fn(parent, candidate['structure'], candidate['versions'],
+                        {'kind': 'group_proposal_validation', 'candidate': candidate['id']},
+                        {'kind': 'fixed', 'version': version['id']})
+                    row[name] = {'accepted': True, 'program_sha256': app['program']['sha256']}
+                except ValueError as error:
+                    row[name] = {'accepted': False, 'error': str(error)}
+            rows.append(row)
+source_paths = [Path(__file__).resolve(), ROOT/'repro/skill_group_suites/compiler.py',
+                ROOT/'repro/skill_group_reachability/compiler.py', ROOT/'repro/skill_group_reachability/flow.py',
+                ROOT/'repro/repair/candidate.py']
+report = {'schema': 'static-v3-rejection-crosscheck-v1', 'input_file_sha256': inputs,
+          'implementation_sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in source_paths},
+          'original_rejection': rejection, 'rows': rows,
+          'accepted': {name: sum(r[name]['accepted'] for r in rows) for name in ('frozen_v3', 'corrected')},
+          'new_model_requests': 0, 'new_native_attempts': 0,
+          'scope': 'Static compilation only. Does not establish task success or change the frozen study rejection, budget, candidate selection or checkpoint.'}
+target = ROOT/'_internal/v3-rejection-023-crosscheck.json'
+with target.open('x', encoding='utf-8') as stream:
+    json.dump(report, stream, indent=2)
+print(json.dumps({'applications': len(rows), 'accepted': report['accepted'],
+                  'errors': {name: sorted({r[name]['error'] for r in rows if not r[name]['accepted']}) for name in ('frozen_v3','corrected')}}))

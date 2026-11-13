@@ -1564,3 +1564,16 @@ not a new controller comparison or an independently sampled calibration set.
 It provides no evidence that posterior updating improved outcome predictions
 in this small study and does not identify a unique reason for failed transfer.
 The analysis consumes zero additional model or native execution attempts.
+
+### Additional frozen-V3 rejection inspection, 2026-11-13
+
+A [static cross-check of proposal 023](../results/skill-group-continual-v3-20261113/rejection-023-static-crosscheck.md)
+compiles the same two submitted candidates across six source programs and two
+fixed version choices. The frozen V3 compiler accepts 14/24 combinations; the
+already implemented corrected compiler accepts 24/24 with the native candidate
+checker unchanged. The archive includes the settled rejected request and its
+21,729 recorded tokens. These are compilation counts, not success rates. They
+provide another concrete reason to separate validation restrictions from model
+proposal quality when interpreting V3. No running study, rejected attempt,
+budget or selection is changed, and no additional model or native execution
+attempt is consumed.
