@@ -1,0 +1,53 @@
+"""Explain the frozen V3 terminal inventory failure without rerunning physics."""
+import json
+from pathlib import Path
+import sys
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.program_learning.artifacts import read, sha, write_new
+from scripts.report_skill_group_factorial_closure import physical_json_closure
+
+out = ROOT/'runs/skill-group-factorial-v3-20261113'
+base = ROOT/'results/skill-group-factorial-v3-20261113'
+prior = read(base/'final-audit.json')
+assert prior['audit_valid'] is False and prior['message'] == 'unaccounted calibration artifact'
+matrices = sorted((out/'matrices/calibration').rglob('*.json'))
+admitted, episodes, inputs = set(), set(), {}
+for path in matrices:
+    inputs[path.relative_to(ROOT).as_posix()] = sha(path)
+    for row in read(path).values():
+        dest = out/row['result_path']
+        relative = dest.parent.relative_to(out).as_posix()
+        assert relative.startswith('calibration/') and relative not in episodes
+        episodes.add(relative)
+        job = dest.parent.parent/(dest.parent.name+'-job.json')
+        admitted.update(physical_json_closure(out, relative, job))
+metadata = set()
+for arm in ('B', 'stack', 'joint', 'atomic', 'fixed'):
+    selection = out/'calibration'/arm/'selection.json'
+    value = read(selection)
+    metadata.add(selection)
+    model = selection.parent/'model.json'
+    if value.get('reason') == 'development selected original':
+        assert not model.exists()
+    else:
+        assert model.exists()
+        metadata.add(model)
+observed = set((out/'calibration').rglob('*.json'))
+unexplained = observed-admitted-metadata
+assert not unexplained, sorted(map(str, unexplained))
+assert admitted.isdisjoint(metadata)
+for path in sorted(admitted | metadata):
+    inputs[path.relative_to(ROOT).as_posix()] = sha(path)
+for path in (base/'final-audit.json', ROOT/'scripts/report_skill_group_factorial_closure.py', Path(__file__)):
+    inputs[path.relative_to(ROOT).as_posix()] = sha(path)
+report = {'schema': 'factorial-calibration-inventory-diagnosis-v1',
+          'frozen_audit_valid': False, 'complete_supplemental_audit_passed': False,
+          'calibration_matrices': len(matrices), 'calibration_episodes': len(episodes),
+          'metadata_json': len(metadata), 'receipt_backed_physical_and_job_json': len(admitted),
+          'observed_calibration_json': len(observed), 'unexplained_files': [], 'input_sha256': inputs,
+          'scope': 'Explains terminal directory accounting only. All frozen semantic reconstruction remains required in the separately running supplemental audit; no model or native execution.'}
+write_new(base/'calibration-inventory-diagnosis-001.json', report)
+with (base/'calibration-inventory-diagnosis-001.py.txt').open('xb') as f:
+    f.write(Path(__file__).read_bytes())
+print(json.dumps({k: v for k, v in report.items() if k not in ('input_sha256', 'scope')}))

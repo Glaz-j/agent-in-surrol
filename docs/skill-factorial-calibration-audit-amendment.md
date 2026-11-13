@@ -13,6 +13,13 @@ contains records reconstructed through `expect()`, but not the native episode
 files or their adjacent job files. Thus the final directory check omits a class
 of evidence already checked earlier in the same audit.
 
+The [inventory diagnosis](../results/skill-group-factorial-v3-20261113/calibration-inventory-diagnosis-001.json)
+reconciles all 1,951 calibration JSON files: seven selection/model records and
+1,944 receipt-backed execution/job files from 108 episodes in nine matrices.
+There are no unexplained files. Its [read-only checker](../results/skill-group-factorial-v3-20261113/calibration-inventory-diagnosis-001.py.txt)
+records the input hashes. This directory-level diagnosis is separate from the
+complete semantic reconstruction still running below.
+
 The independent [supplemental auditor](../scripts/report_skill_group_factorial_closure.py)
 inherits the frozen auditor and retains all its original semantic checks. For
 each reconstructed calibration episode, it additionally admits only:
