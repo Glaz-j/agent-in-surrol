@@ -1,0 +1,97 @@
+"""Explain the retained V3 final-return rejection without changing a study."""
+import ast
+import copy
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.skill_groups.versions import validate_version
+
+
+def returns_on_all_normal_paths(body):
+    """Conservative terminal-statement check for returns and exhaustive ifs."""
+    if not body:
+        return False
+    last = body[-1]
+    if isinstance(last, ast.Return):
+        return last.value is not None
+    return (isinstance(last, ast.If) and bool(last.orelse)
+            and returns_on_all_normal_paths(last.body)
+            and returns_on_all_normal_paths(last.orelse))
+
+
+assert returns_on_all_normal_paths(ast.parse('if x:\n return a\nelse:\n return b').body)
+assert not returns_on_all_normal_paths(ast.parse('if x:\n return a').body)
+assert not returns_on_all_normal_paths(ast.parse('if x:\n return a\nelse:\n return').body)
+assert not returns_on_all_normal_paths(ast.parse('if x:\n return a\nelse:\n pass').body)
+
+folder = ROOT/'runs/skill-group-continual-v3-20261113/search/order1/fixed/stage2/proposal'
+inputs = {}
+
+
+def read(path):
+    raw = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw)
+
+
+request = read(folder/'request.body.json')
+response = read(folder/'response.body')
+record = read(folder/'result.json')
+assert record['status'] == 'invalid_proposal'
+assert record['response_sha256'] == inputs[(folder/'response.body').relative_to(ROOT).as_posix()]
+population = json.loads(response['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
+candidate = next(c for c in population['candidates'] if c['id'] == 'o1_fixed_s2_empty_jaw_repair')
+version = next(v for v in candidate['versions'] if v['id'] == 'empty_jaw_budgeted_repair_s2')
+contract = 'Finish the body with an explicit return. Do not return a wrapper tuple around the native object.'
+assert contract in json.dumps(request)
+tree = ast.parse(version['body'])
+assert isinstance(tree.body[-1], ast.If)
+assert returns_on_all_normal_paths(tree.body)
+assert all(n.value is not None for n in ast.walk(tree) if isinstance(n, ast.Return))
+try:
+    validate_version(version)
+except ValueError as error:
+    rejection = str(error)
+else:
+    raise AssertionError('expected original rejection')
+assert rejection == 'native return value required'
+
+# This suffix is unreachable on normal control flow for the inspected body.
+# Passing this version validator does not imply native compilation or success.
+adapted = copy.deepcopy(version)
+adapted['body'] += '\nreturn original(args)\n'
+validate_version(adapted)
+implementation = ROOT/'repro/skill_groups/versions.py'
+inputs[implementation.relative_to(ROOT).as_posix()] = hashlib.sha256(implementation.read_bytes()).hexdigest()
+report = {
+    'schema': 'v3-final-return-contract-diagnosis-v1',
+    'candidate': candidate['id'], 'version': version['id'],
+    'original_rejection': rejection, 'request_instruction': contract,
+    'last_top_level_statement': type(tree.body[-1]).__name__,
+    'normal_fallthrough_excluded_by_exhaustive_returns': True,
+    'nonempty_return_statements': sum(isinstance(n, ast.Return) for n in ast.walk(tree)),
+    'original_version_validator_accepted': False,
+    'unreachable_final_return_suffix_validator_accepted': True,
+    'suffix': '\nreturn original(args)\n',
+    'new_model_requests': 0, 'new_native_attempts': 0,
+    'input_file_sha256': inputs,
+    'checker_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    'scope': 'A syntactic final-statement restriction accounts for this rejection. The original prompt requests an explicit final return. The inspected body already returns a value on all normal branches. This does not prove native return-type correctness, field validity, successful full compilation, request-contract validity, or robot performance. No frozen input, rejection, selected plan, or cost was changed.'
+}
+for name, expected in inputs.items():
+    assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, name
+target = ROOT/'results/skill-group-continual-v3-20261113/remaining-return-contract-001.json'
+with target.open('x', encoding='utf-8', newline='\n') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+archive = target.with_suffix('.py.txt')
+with archive.open('xb') as stream:
+    stream.write(Path(__file__).read_bytes())
+print(json.dumps({'output': target.relative_to(ROOT).as_posix(),
+                  'normal_fallthrough_excluded': True,
+                  'suffix_passes_version_validator': True,
+                  'return_statements': report['nonempty_return_statements']}))
