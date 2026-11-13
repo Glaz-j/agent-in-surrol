@@ -1,0 +1,151 @@
+"""Export the audited documentation pilot without executing generated code."""
+import ast
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.monitor_evolution.checkpoints import online_cell
+
+RUN = ROOT/'runs/monitor-api-contract-pilot-v1-20261113'
+OUT = ROOT/'results/monitor-api-contract-pilot-v1-20261113'
+inputs = {}
+def read(path):
+    raw = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw)
+
+audit = read(OUT/'final-audit.json')
+manifest = read(RUN/'manifest.json')
+terminal = read(RUN/'results.json')
+assert audit['audit_valid'] and terminal['status'] == 'finished'
+assert audit['manifest_sha256'] == manifest['sha256']
+assert len(audit['episodes']) == 36 and len(audit['paired_contexts']) == 12
+assert all(p['both_requests_context_matched'] and all(p['physical_prefix_verified'].values()) for p in audit['paired_contexts'])
+arms = {}
+rejections = []
+failures = []
+for arm in ('control', 'abbreviated', 'native'):
+    entries = [e for e in audit['episodes'] if e['arm'] == arm]
+    assert len(entries) == 12 and all(e['valid'] for e in entries)
+    statuses = Counter()
+    wall = 0.
+    for e in entries:
+        dest = RUN/('control' if arm == 'control' else 'evaluation/'+arm)/e['case']
+        result = read(dest/'result.json')
+        assert result['success'] == e['success']
+        assert result['env_steps'] == e['steps'] and result['public_state_queries'] == e['queries']
+        if not e['success']:
+            failures.append({'arm': arm, 'case': e['case'], 'task': result['task'], 'steps': e['steps'],
+                             'horizon': result['max_episode_steps'], 'model_statuses': e['model_statuses'],
+                             'repair_errors': e['repair_errors']})
+        models = list((dest/'allocation/models').glob('*/result.json'))
+        assert len(models) == e['model_attempts']
+        for path in models:
+            model = read(path)
+            statuses[model['status']] += 1
+            wall += model['wall_s']
+            if model['status'] == 'invalid_proposal':
+                payload = read(path.parent/'response.body')
+                value = json.loads(payload['choices'][0]['message']['tool_calls'][0]['function']['arguments'])
+                program = read(dest/'program.json')
+                try:
+                    online_cell(program, value['repair_body'])
+                except ValueError as exc:
+                    reason = str(exc)
+                else:
+                    raise AssertionError('Rejected proposal passed frozen validator')
+                tree = ast.parse(value['repair_body'])
+                local = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+                names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+                rejections.append({'arm': arm, 'case': e['case'], 'task_success': e['success'],
+                                   'reason': reason, 'loaded_names': sorted(names), 'local_names': sorted(local),
+                                   'response_path': (path.parent/'response.body').relative_to(ROOT).as_posix()})
+    summary = audit['summary'][arm]
+    arms[arm] = {**summary, 'steps': sum(e['steps'] for e in entries),
+                 'queries': sum(e['queries'] for e in entries), 'model_wall_s': wall,
+                 'model_status_counts': dict(statuses)}
+    assert summary['fitness']['successes'] == sum(e['success'] for e in entries)
+assert [arms[a]['fitness']['successes'] for a in arms] == [6, 7, 11]
+assert len(rejections) == 1 and rejections[0]['case'] == 'p1-s1500-mixed' and rejections[0]['task_success']
+native_failures = [x for x in failures if x['arm'] == 'native']
+assert len(native_failures) == 1 and native_failures[0]['case'] == 'p2-s1501-mixed'
+assert native_failures[0]['model_statuses'] == ['valid_proposal'] and not native_failures[0]['repair_errors']['errors']
+assert sum(a['known_tokens'] for a in arms.values()) == 142597
+assert sum(a['model_attempts'] for a in arms.values()) == 24
+inputs[__file__.replace('\\', '/').split(ROOT.as_posix()+'/')[-1]] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+report = {'schema': 'monitor-api-contract-pilot-summary-v1', 'audit_valid': True,
+          'manifest_sha256': manifest['sha256'], 'arms': arms, 'rejections': rejections, 'failures': failures,
+          'input_sha256': inputs,
+          'scope': 'Additional costs of a 12-scene matched API-documentation diagnostic; historical learning costs inherited separately. Not a recalibrated allocator or held-out task-family benchmark.'}
+rows = []
+for arm, a in arms.items():
+    rows.append(f"| {arm} | {a['fitness']['successes']}/12 | {a['fitness']['regressions']} | {a['steps']} | {a['queries']} | {a['model_attempts']} | {a['known_tokens']:,} | {a['model_wall_s']:.2f} |")
+md = '''# Matched native API documentation pilot
+
+The complete native API reference achieved **11/12** successful tasks, compared
+with **7/12** for the abbreviated API prompt and **6/12** without intervention.
+The [reconstruction audit](final-audit.json) passed for all 36 native executions
+and 24 model requests. All 12 paired physical prefixes and request contexts match
+apart from system documentation and native elapsed-time records.
+
+| Arm | Success | Regressions vs control | Simulator steps | Public queries | Model requests | Tokens | Sum model wall seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|
+'''+'\n'.join(rows)+'''
+
+The native-documentation arm uses 1.93 times as many tokens as the abbreviated
+arm. Its measured model wall time is lower in this run; this is separate from
+token consumption and is not a controlled latency advantage. Total incremental
+cost is 1,544 simulator steps, 280 public queries and 142,597 tokens. There are
+zero unknown token attempts and zero invalid native executions. Historical
+candidate learning and source-generation costs are inherited inputs, not free
+learning and not included in these incremental totals.
+
+## Failure and rejection accounting
+
+The abbreviated arm produced 12 valid proposals, but three executed repairs
+raised motion step-bound exceptions: `p0-s1501-mixed`, `p1-s1501-mixed` and
+`p2-s1501-mixed`. It also regressed on two scenes completed by the control.
+
+The native arm produced 11 valid proposals and one rejected proposal. The
+rejected proposal is **PegTransfer, seed 1500, mixed** (`p1-s1500-mixed`): it
+reads undeclared source globals `g` and `high`, contrary to the local repair-body
+contract. The frozen validator reproduces this rejection without executing the
+body. The existing program then continues and completes the task, so this scene
+is a task success with a paid rejected repair, not a successful generated repair.
+
+The native arm's only task failure is **BiPegTransfer, seed 1501, mixed**
+(`p2-s1501-mixed`). Its repair proposal passes validation and raises no recorded
+repair exception, but the episode reaches its 50-step horizon without success.
+This failure is distinct from the rejected PegTransfer proposal. The native arm
+has no executed-repair exceptions and no regressions relative to the control.
+
+## Interpretation and provenance
+
+The [predeclared protocol](../../docs/monitor-online-api-contract-pilot-v1.md)
+crosses three familiar PSM programs with two initial seeds and two perturbations.
+All scenes remain in the denominator. It replaces the entire API section,
+including ranges, units and return types; it does not isolate one bound sentence.
+The historical joint candidate and selected checkpoints remain fixed. Both arms
+use one Astra request per eligible scene with alternating treatment order.
+
+This is evidence that the interface documentation materially affects this
+pipeline's observed repair outcomes. Twelve scenes do not establish task-family
+transfer, a learned allocation benefit, a general success-rate improvement, or
+an A+B algorithm contribution. A separate frozen calibration and evaluation is
+needed before making those claims.
+
+The [machine summary](summary.json) binds the audit, raw results, rejected
+response and exporter by SHA-256. [The exporter](summary.py.txt) performs only
+read-only aggregation and static validation; it makes no model or robot calls.
+The full [raw study](../../runs/monitor-api-contract-pilot-v1-20261113) retains
+failed attempts and their costs.
+'''
+for path, raw in ((OUT/'summary.json', json.dumps(report, ensure_ascii=False, indent=2).encode()),
+                  (OUT/'summary.md', md.encode()), (OUT/'summary.py.txt', Path(__file__).read_bytes())):
+    with path.open('xb') as f: f.write(raw)
+print(json.dumps({'audit_valid': True, 'successes': [a['fitness']['successes'] for a in arms.values()],
+                  'input_hashes': len(inputs), 'rejection': rejections[0]['reason']}))

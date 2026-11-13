@@ -1,5 +1,12 @@
 # Matched online-repair documentation probes
 
+The completed [audited results](../results/monitor-api-contract-pilot-v1-20261113/summary.md)
+are 6/12 successes without intervention, 7/12 with the abbreviated prompt and
+11/12 with the native reference. All 36 executions and 24 model requests are
+accounted for; the native treatment uses 1.93 times as many tokens. Its one
+rejected proposal belongs to a successful PegTransfer episode; its only task
+failure is a separate BiPegTransfer episode with a valid repair proposal.
+
 This diagnostic asks whether supplying the native API reference changes the
 validity, physical outcome and cost of model-generated repairs. It follows the
 [native transport parity check](../results/monitor-api-contract-preflight-v1-20261113/summary.md).
