@@ -34,3 +34,10 @@ rollouts. This is an implementation correction with protocol-level tests, not a
 performance result or a proposed research contribution. A separate study must
 freeze its code, prompts, budgets and fresh scenes before using the treatment;
 historical failures cannot be silently retried or relabeled as corrected results.
+
+A separate [native parity preflight](../results/monitor-api-contract-preflight-v1-20261113/summary.md)
+has now passed for 18 physical executions with zero model requests. The old,
+abbreviated and native-documentation transports produced identical actions,
+final states, public queries and intervention events on all six paired scenes.
+This checks the native execution path, including one four-step recovery per
+transport; it does not measure how documentation changes model-generated repairs.
