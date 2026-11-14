@@ -1,0 +1,71 @@
+"""Explain unchanged continual V2 outcomes using the complete audit/checkpoints."""
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import sys
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.program_learning.artifacts import read, sha, write_new
+
+
+def main():
+    dest = ROOT/'results/skill-group-continual-v2-20261113'
+    run = ROOT/'runs/skill-group-continual-v2-20261113'
+    ap, bp = dest/'final-audit.json', dest/'final-analysis.json'
+    assert sha(ap) == '28c5c5b597b79d095bb15cc7e956cd5af7e03c869bb9c1a683ef9cb74d9716ff'
+    a, b = read(ap), read(bp)
+    assert a['audit_valid'] and a['continual_complete'] and b['audit_sha256'] == sha(ap)
+    assert a['results_sha256'] == sha(run/'results.json')
+    inputs = {p.relative_to(ROOT).as_posix(): sha(p) for p in (ap, bp, run/'results.json')}
+    branches = defaultdict(list)
+    rows = []
+    models = {r['path']: r for r in a['execution']['model_results']}
+    assert len(models) == len(a['stages']) == 27
+    for stage in a['stages']:
+        label = stage['label']
+        path = run/'stages'/label/'checkpoint.json'
+        assert sha(path) == a['checkpoint_sha256'][path.relative_to(run).as_posix()]
+        inputs[path.relative_to(ROOT).as_posix()] = sha(path)
+        checkpoint = read(path)['result']
+        assert checkpoint['accepted'] == stage['accepted']
+        assert checkpoint['development_selection'] == stage['development_selection']
+        model = models['search/'+label+'/proposal']
+        row = {'stage': label, 'branch': label.split('/')[1], 'accepted': checkpoint['accepted'],
+               'original_plan_retained': checkpoint['plan'] == {'candidate': None, 'policy': None, 'ref': None},
+               'reason': checkpoint.get('reason'), 'proposal_status': model['status'],
+               'known_tokens': (model.get('tokens') or {}).get('total_tokens'),
+               'proposal_rejection': stage['proposal_rejection']}
+        rows.append(row); branches[row['branch']].append(row)
+    assert set(branches) == {'joint', 'fixed', 'single'} and all(len(v) == 9 for v in branches.values())
+    assert all(not r['accepted'] and r['original_plan_retained'] for r in rows)
+    summary = {key: {'stages': len(values), 'accepted_updates': sum(r['accepted'] for r in values),
+        'original_plan_retained': sum(r['original_plan_retained'] for r in values),
+        'proposal_statuses': dict(Counter(r['proposal_status'] for r in values)),
+        'known_tokens': sum(r['known_tokens'] or 0 for r in values),
+        'unknown_token_requests': sum(r['known_tokens'] is None for r in values)} for key, values in branches.items()}
+    assert sum(s['known_tokens'] for s in summary.values()) == b['model_costs']['known_tokens']
+    assert sum(s['unknown_token_requests'] for s in summary.values()) == b['model_costs']['unknown_token_attempts']
+    rejection_counts = Counter(r['proposal_rejection'].get('validation_feedback', r['proposal_rejection']['stage'])
+                               for r in rows if r['proposal_rejection'])
+    result = {'schema': 'complete-continual-v2-rejection-explanation-v1', 'input_file_sha256': inputs,
+        'checker_sha256': sha(__file__), 'branches': summary, 'stages': rows,
+        'stage_reason_counts': dict(Counter(r['reason'] for r in rows)),
+        'rejection_reason_counts': dict(rejection_counts), 'new_native_attempts': 0, 'new_model_requests': 0,
+        'scope': 'All 27 audited stage checkpoints retain the original deployment plan. Valid proposals are not accepted updates; unchanged final completion is not evidence of skill accumulation. This analysis identifies decisions and validation feedback, not a unique cause of failed learning.'}
+    write_new(dest/'rejection-explanation-001.json', result)
+    lines = ['# Why continual V2 does not demonstrate skill accumulation', '',
+        'All 27 audited checkpoints retain the original deployment plan. None accepts an update; every stage records `no eligible improved development candidate`. The final 140/160 completion at every checkpoint therefore does not establish new learned capability.', '',
+        '| Branch | Stages | Accepted updates | Valid proposals | Invalid proposals | Provider errors | Known tokens | Unknown-token requests |',
+        '|---|---:|---:|---:|---:|---:|---:|---:|']
+    for name, s in summary.items():
+        statuses = s['proposal_statuses']
+        lines.append(f"| {name} | {s['stages']} | {s['accepted_updates']} | {statuses.get('valid_proposal', 0)} | {statuses.get('invalid_proposal', 0)} | {statuses.get('provider_error', 0)} | {s['known_tokens']} | {s['unknown_token_requests']} |")
+    lines += ['', 'The [machine-readable explanation](rejection-explanation-001.json) verifies all 27 checkpoint hashes against the [complete audit](final-audit.json), preserves each rejection reason and reconciles token counts with the [final analysis](final-analysis.md).', '',
+              'The 16 invalid proposals fail submission validation; reasons include reused identifiers and invalid public API fields. The ten valid proposals still yield no accepted update under the frozen selection rule. This distinguishes proposal validity from useful learning without attributing all failures to one validator or algorithm component.', '',
+              'Rejected and failed requests remain in the cost ledger. No simulator execution or model request was added for this explanation. Later compiler/protocol revisions are separate studies and must be judged by their own complete audits.']
+    with (dest/'rejection-explanation-001.md').open('x', encoding='utf-8', newline='\n') as handle: handle.write('\n'.join(lines)+'\n')
+    with (dest/'explain_continual_v2_rejections_20261115.py.txt').open('xb') as handle: handle.write(Path(__file__).read_bytes())
+    print(json.dumps({'branches': summary, 'reasons': dict(Counter(r['reason'] for r in rows))}), flush=True)
+
+
+if __name__ == '__main__': main()
