@@ -228,7 +228,7 @@ transfer, false alarms/missed failures, rejected candidates and unknown costs.
 Publish code, frozen manifests, raw evidence and results to the existing GitHub
 repository. Do not overwrite or retroactively rename previous paper results.
 
-## Current state
+## November 13 snapshot (superseded by the November 15 status above)
 
 The latest corrective studies are the [V5 skill factorial](skill-group-factorial-progress-v1.md)
 and [V4 continual study](skill-group-continual-progress-v1.md), both using the

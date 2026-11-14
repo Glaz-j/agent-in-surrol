@@ -71,7 +71,10 @@ versions await full reconstruction.
 This update publishes the three completed reports, audits and terminal result
 records. Skill factorial V3's full run evidence is published in commit
 `917f14d1a`, adding 94,224 files with 2,358,583,429 exact uncompressed bytes.
-Full raw evidence for the other large main studies is still being packaged;
+The monitor main study's complete evidence is published in `f76fbbb10`:
+153,735 original study files, with 4,212 Windows-reserved paths carried in a
+verified archive. See the [restoration and complete coverage record](../results/adaptive-monitor-factorial-v1-20261112/native-evidence-publication.md).
+Full raw evidence for the remaining skill studies is still being packaged;
 learning-prefix publications are not substitutes for full evaluation traces.
 The API pilot has already been published with its raw evidence. Disjoint
 campaign-cost aggregation and a source/evidence
