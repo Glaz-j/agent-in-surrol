@@ -32,7 +32,7 @@
 |---|---|---|
 | 主动诊断＋可迁移修复算子 | [七组完整对照](results/diagnosis-operator-factorial-v1-20261112/final-analysis.md)，每组 160 场；[直接修复、文字与代码检索对照](results/repair-transfer-controls-v2-20261112/final-analysis.md)已完成。本批没有主动诊断或联合方法的额外收益 | 与其余方案汇总比较并明确适用范围；不将有限检索对照称为完整复现外部方法 |
 | 执行／监测共同进化＋资源分配 | [完整自适应实验](results/adaptive-monitor-factorial-v1-20261112/final-analysis.md)已通过审计：原程序 160/220、联合 180/220、随机搜索 210/220；[完整原始证据](results/adaptive-monitor-factorial-v1-20261112/native-evidence-publication.md)、机制分析和成本汇总均已公开 | 与剩余技能版本一起完成研究收尾 |
-| 技能结构学习＋条件化版本选择 | [V3 完整消融](results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md)：联合 163/220，A 为 165/220；[V2 持续学习](results/skill-group-continual-v2-20261113/final-analysis.md)：27 个检查点均为 140/160，无新增收益 | V4/V5 消融和 V3/V4 持续学习已完成执行，待补充审计、分析与完整原始证据发布 |
+| 技能结构学习＋条件化版本选择 | [V3](results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md) 和 [V4 完整消融](results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md)：联合均为 163/220，A 均为 165/220；V4 的 A 比固定初始技能少 60 次查询。[V2 持续学习](results/skill-group-continual-v2-20261113/final-analysis.md)：27 个检查点均为 140/160，无新增收益 | V4 消融已通过完整审计，完整原始记录已公开；V5 消融和 V3/V4 持续学习待补充审计、分析与完整原始证据发布 |
 
 方案一原程序与联合方法均为 138/160，被动算子学习与文字／代码检索均为 142/160。四个新增成功来自另一份 PegTransfer 源程序，未见任务没有成功率提升；文字经验与算子方法成功结果相同，少用 560 次查询。方案二扩展对照为直接修复 158/220、文字与代码检索各 162/220；完整分析同时保留直接在线重规划 193/220 及其运行时模型成本。
 

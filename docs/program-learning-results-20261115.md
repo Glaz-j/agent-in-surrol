@@ -26,6 +26,7 @@ whole-project total or a per-method incremental cost.
 | Active diagnosis / repair operators | 138/160 | 138/160 | B and text/code retrieval: 142/160 | [Combined comparison](../results/diagnosis-operator-factorial-v1-20261112/final-analysis.md); [retrieval controls](../results/repair-transfer-controls-v2-20261112/final-analysis.md) |
 | Adaptive execution / monitor search | 160/220 | 180/220 | Random search: 210/220; direct replanning: 193/220 | [Full analysis](../results/adaptive-monitor-factorial-v1-20261112/final-analysis.md); [audit](../results/adaptive-monitor-factorial-v1-20261112/final-audit.json) |
 | Skill structure / version routing V3 | 163/220 | 163/220 | A and fixed seed: 165/220 | [Full analysis](../results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v3-20261113/calibration-closure-audit-001.json) |
+| Skill structure / version routing V4 | 163/220 | 163/220 | A and fixed seed: 165/220; A uses 60 fewer queries than fixed seed | [Full analysis](../results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v4-20261113/calibration-closure-audit-001.json) |
 | Sequential skill learning V2 | 140/160 | 140/160 at every checkpoint | Fixed structure and single version: also 140/160 throughout | [All 27 checkpoints](../results/skill-group-continual-v2-20261113/final-analysis.md); [audit](../results/skill-group-continual-v2-20261113/final-audit.json) |
 
 The 220-case evaluations contain 100 clean scenes across ten tasks and two
@@ -61,6 +62,22 @@ empty candidate plan. Ten proposals pass validation, sixteen are invalid and
 one is a provider failure; none supplies an eligible improved development
 candidate. Stable scores therefore reflect retention of the original plan.
 
+V4's complete reconstruction covers 3,264 native attempts and eight model
+requests (257,373 recorded tokens; no unknown usage). A deploys a learned
+role-based grouping and executes skill bodies in 150 evaluation episodes,
+using 2,100 queries versus the fixed seed's 2,160 at the same 165/220
+completion. Joint, B, stack, atomic and fixed-boundary arms all deploy the
+original fallback, with 163/220 completion and no learned-body execution.
+Thus the small observed query reduction in A does not establish a joint
+routing benefit. All 60 saved queries occur in BiPegTransfer: 20 in each
+of the clean, strong and novel-disturbance groups, each containing ten scenes.
+This is a trained task with a new source program. On learner-new task families,
+A and the fixed seed have the same 79/90 completion, 2,193 steps and 900
+queries. Their success and step totals also match in every task/condition
+cell, so the observed query saving is not additional task completion.
+The 252 calibration episodes are included in the complete
+supplemental audit; the original inventory-failure report remains preserved.
+
 ## API documentation pilot
 
 The separate [paired pilot](../results/monitor-api-contract-pilot-v1-20261113/summary.md)
@@ -75,15 +92,17 @@ familiar task families, not a confirmed new joint algorithm or transfer result.
 ## Remaining work and publication scope
 
 All four later skill studies have terminal execution results: factorial V4/V5
-and continual V3/V4. Their complete supplemental audits started on November 15.
-The first three preserve the original calibration-inventory failure; continual
-V4 preserves its interrupted audit attempt and has no completed original audit.
+and continual V3/V4. Their complete supplemental audits started on November 15;
+factorial V4 has now passed and its final analysis is linked above. Factorial
+V5 and continual V3/V4 remain pending. The first three preserve the original
+calibration-inventory failure; continual V4 preserves its interrupted audit
+attempt and has no completed original audit.
 The [amendment note](skill-factorial-calibration-audit-amendment.md) describes the
-strict receipt-backed accounting and its tests. Outcome claims for these
-versions await full reconstruction.
+strict receipt-backed accounting and its tests. Outcome claims for the three
+pending versions await full reconstruction.
 
-This update publishes the three completed reports, audits and terminal result
-records. Skill factorial V3's full run evidence is published in commit
+Completed reports, audits and terminal result records are published alongside
+the raw evidence. Skill factorial V3's full run evidence is published in commit
 `917f14d1a`, adding 94,224 files with 2,358,583,429 exact uncompressed bytes.
 The monitor main study's complete evidence is published in `f76fbbb10`:
 153,735 original study files, with 4,212 Windows-reserved paths carried in a
@@ -93,10 +112,13 @@ published in `64a921b40`, adding 154,403 original run files. All 154,406
 files in that commit, including the three explanation artifacts, passed
 exact-byte comparison before publication. The run inventory contains no
 untracked evidence; only the operational `.suite.lock` remains ignored.
-Full raw evidence for factorial V4/V5 and continual V3/V4 is still being packaged;
+Factorial V4's complete raw evidence is published in `1ba5b93f2`, adding
+97,633 files after exact-byte comparison. All 97,649 original study files
+are indexed; only the operational `.suite.lock` remains ignored.
+Full raw evidence for factorial V5 and continual V3/V4 is still being packaged;
 learning-prefix publications are not substitutes for full evaluation traces.
 The API pilot has already been published with its raw evidence. Disjoint
 campaign-cost aggregation and a source/evidence
 comparison with the original three proposals are now linked above; final
-semantic closure still requires the four pending audits and their analyses.
+semantic closure still requires the three pending audits and their analyses.
 The archived ICLR-format paper is unchanged by these research updates.

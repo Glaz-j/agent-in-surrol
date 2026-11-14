@@ -43,11 +43,14 @@ native environment: unrelated JSON remains unaccounted; changed authenticated
 evidence is rejected; a correctly hashed path outside the episode is rejected;
 and a changed paid-job link is rejected.
 
-The V3 full supplemental reconstruction passed. V4 and V5 subsequently returned
-the same inventory failure; their original reports remain unchanged. Their
-supplemental reconstructions started on November 15 and are pending. The
-factorial supplement requires a preserved matching failure and an explicitly
-selected version.
+The V3 and [V4 full supplemental reconstructions](../results/skill-group-factorial-v4-20261113/calibration-closure-audit-001.json)
+passed. V4 reconstructs 3,264 native attempts and additionally accounts for
+the receipt-authenticated calibration JSON from 252 episodes. Its
+[final analysis](../results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md)
+still finds no joint routing benefit. V5's supplemental reconstruction remains
+pending. Both versions' original inventory-failure reports remain unchanged.
+The factorial supplement requires a preserved matching failure and an
+explicitly selected version.
 
 ```sh
 python scripts/report_skill_group_factorial_closure.py \

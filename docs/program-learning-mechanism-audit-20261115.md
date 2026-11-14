@@ -1,7 +1,7 @@
 # Coverage of the original three research proposals
 
 This audit separates implemented and exercised mechanisms from demonstrated
-benefits. It does not close the overall workplan: four final skill audits and
+benefits. It does not close the overall workplan: three final skill audits and
 complete raw-evidence publication are still pending. The current source files,
 completed reconstruction reports and failed attempts are the evidence below.
 
@@ -53,9 +53,9 @@ limited task-family scope remain explicit.
 |---|---|---|
 | Change skill boundaries and parameterize shared action interfaces | [Group compiler](../repro/skill_groups/compiler.py), [reachable proposal validation](../repro/skill_group_reachable/proposal.py), native preflights | Learned cut expressions group inline source statements; canonical argument roles and local group memory preserve execution scope. This is bounded grouping and wrapper-body search, not unrestricted hierarchical function discovery. |
 | Use failure/repair evidence, reuse, locality and validation cost | [Structure metrics and selection](../repro/skill_group_learning_v3/evidence.py), [joint feedback](../repro/skill_group_reachable/search.py), completed V3 audit | Native paired group probes and outcomes inform proposals and selection. Compressed emitted bytes are a surrogate; structural terms come after task success and runtime utility in a lexicographic ranking. |
-| Retain competing versions and select by observable applicability | [Version router](../repro/skill_groups/routing.py), [version checks](../repro/skill_groups/versions.py), actual body-execution counts | Scene-weighted utility models use public features and abstain outside support; task IDs and group hashes are not routing features. V3 joint uses no learned body during final evaluation. |
+| Retain competing versions and select by observable applicability | [Version router](../repro/skill_groups/routing.py), [version checks](../repro/skill_groups/versions.py), actual body-execution counts | Scene-weighted utility models use public features and abstain outside support; task IDs and group hashes are not routing features. V3 and V4 joint use no learned body during final evaluation. V4 A executes learned bodies in 150 episodes and uses 60 fewer queries than the fixed seed, with the same 165/220 completion. All savings occur in BiPegTransfer, a trained task with a new source; learner-new tasks show no additional completion or cost benefit. This does not establish a routing benefit. |
 | Prevent regressions while accumulating knowledge over task orders | [Continual update and acceptance](../repro/skill_group_reachable/continual.py), [complete V2 checkpoints](../results/skill-group-continual-v2-20261113/final-analysis.md) | Three orders, three methods and 27 checkpoints are evaluated. V2 stays at 140/160 without future-task repairs. Preserving old performance does not prove accumulation. V3/V4 final audits remain pending. |
-| Beat fixed/atomic boundaries and single-version replacement | Skill factorial and continual controls | Completed V3 has no joint routing benefit. Later revisions preserve the controls but cannot be judged complete before their pending audits finish. |
+| Beat fixed/atomic boundaries and single-version replacement | Skill factorial and continual controls | Completed V3 and V4 have no joint routing benefit. Later revisions preserve the controls but cannot be judged complete before their pending audits finish. |
 
 The evidence supports reporting these as bounded, reproducible research
 attempts with negative joint findings. Claims of a new general algorithm,
