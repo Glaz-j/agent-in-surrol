@@ -11,6 +11,14 @@ index](../results/program-learning-costs-v1-20261113/campaign-cost-index-002.md)
 counts 38,570 physical attempts, 462 model requests and 4,666,073 known tokens
 across 33 disjoint study roots; ten requests have unknown token usage.
 
+The separate [historical source-bank supplement](../results/program-learning-costs-v1-20261113/historical-source-costs-001.md)
+authenticates 30 original code-policy episodes across three source banks:
+113 HTTP attempts, 1,351,230 recorded tokens and 2,125 environment steps.
+Each source cell is counted once despite downstream reuse. Adding these
+tokens gives 6,017,303 known tokens across the two stated scopes, with the
+ten unknown-usage research requests still unresolved. This is not a
+whole-project total or a per-method incremental cost.
+
 ## Completed comparisons
 
 | Study | Original | Joint | Relevant stronger or equal control | Evidence |
@@ -47,6 +55,12 @@ Continual V2 shows neither old-task regressions nor future-task repairs in
 the reported checkpoint comparisons; unchanged completion alone does not
 demonstrate capability accumulation.
 
+The [V2 rejection reconstruction](../results/skill-group-continual-v2-20261113/rejection-explanation-001.md)
+checks all 27 audited checkpoints: every stage keeps the incumbent with an
+empty candidate plan. Ten proposals pass validation, sixteen are invalid and
+one is a provider failure; none supplies an eligible improved development
+candidate. Stable scores therefore reflect retention of the original plan.
+
 ## API documentation pilot
 
 The separate [paired pilot](../results/monitor-api-contract-pilot-v1-20261113/summary.md)
@@ -74,7 +88,12 @@ records. Skill factorial V3's full run evidence is published in commit
 The monitor main study's complete evidence is published in `f76fbbb10`:
 153,735 original study files, with 4,212 Windows-reserved paths carried in a
 verified archive. See the [restoration and complete coverage record](../results/adaptive-monitor-factorial-v1-20261112/native-evidence-publication.md).
-Full raw evidence for the remaining skill studies is still being packaged;
+Continual V2's full raw evidence and checkpoint rejection reconstruction are
+published in `64a921b40`, adding 154,403 original run files. All 154,406
+files in that commit, including the three explanation artifacts, passed
+exact-byte comparison before publication. The run inventory contains no
+untracked evidence; only the operational `.suite.lock` remains ignored.
+Full raw evidence for factorial V4/V5 and continual V3/V4 is still being packaged;
 learning-prefix publications are not substitutes for full evaluation traces.
 The API pilot has already been published with its raw evidence. Disjoint
 campaign-cost aggregation and a source/evidence

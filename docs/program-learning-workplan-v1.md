@@ -16,6 +16,14 @@ and [mechanism coverage review](program-learning-mechanism-audit-20261115.md)
 are now available. They retain unknown usage and identify unsupported benefit
 claims; they do not substitute for the pending complete skill audits.
 
+The [historical source-bank costs](../results/program-learning-costs-v1-20261113/historical-source-costs-001.md)
+add a separately authenticated account of 30 original code-policy episodes
+and 1,351,230 recorded tokens, counted once across downstream reuse. The
+33-root campaign totals retain their original scope. Full continual V2 raw
+evidence and its 27-checkpoint rejection explanation are published in
+`64a921b40`; the four later skill studies still need their complete audits
+and raw publication.
+
 ## Research requirements and completion evidence
 
 | Study | A: required mechanism | B: required mechanism | Evidence required before closing the study |

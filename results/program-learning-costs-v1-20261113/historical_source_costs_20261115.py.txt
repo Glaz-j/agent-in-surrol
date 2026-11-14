@@ -1,0 +1,124 @@
+"""Disclose original source-bank construction once, separately from research costs."""
+import hashlib
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.offline.report import audit_bundle
+from repro.cohort.bundle import verify as verify_cohort
+
+SOURCES = [
+    'results/offline-source-20261107/fixed-cells-seed0.json',
+    'results/efficiency-recovery-20261112/sources/native-seed1.json',
+    'results/efficiency-recovery-20261112/sources/native-seed2.json',
+]
+OUT = ROOT/'results/program-learning-costs-v1-20261113'
+
+
+def sha(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def main():
+    inputs, banks, selected_ids = {}, [], set()
+    total_tokens, total_counts = Counter(), Counter()
+    evidence_count = 0
+    for source in SOURCES:
+        file = ROOT/source
+        inputs[source] = sha(file.read_bytes())
+        bundle = read(file)
+        if bundle['schema'] == 'pyrua-surrol-offline-bundle-v1':
+            audit_bundle(bundle)
+        else:
+            verify_cohort(bundle)
+        suite = Path(bundle['source_suite'])
+        assert suite.is_dir() and suite.resolve().is_relative_to(ROOT.resolve())
+        # The embedded independent audit authenticates the selected raw cells.
+        bank_tokens, bank_counts, cells = Counter(), Counter(), []
+        for task, policy in sorted(bundle['policies'].items()):
+            cell = suite/policy['source_cell_id']
+            unique_id = cell.relative_to(ROOT).as_posix()
+            assert unique_id not in selected_ids
+            selected_ids.add(unique_id)
+            for relative, expected in policy['source_evidence_sha256'].items():
+                target = cell/relative
+                assert target.resolve().is_relative_to(cell.resolve())
+                assert sha(target.read_bytes()) == expected, target
+                inputs[target.relative_to(ROOT).as_posix()] = expected
+                evidence_count += 1
+            accounting = read(cell/'runtime/accounting.json')
+            cost = policy['source_development_cost']
+            for category in ('tokens', 'counts'):
+                for key, value in cost[category].items():
+                    assert type(value) is int and value >= 0
+                    assert accounting[key] == value, (unique_id, key)
+            assert accounting['total_tokens'] == accounting['input_tokens'] + accounting['output_tokens']
+            assert accounting['cached_input_tokens'] <= accounting['input_tokens']
+            assert accounting['reasoning_output_tokens'] <= accounting['output_tokens']
+            assert cost['cost_usd'] is None and accounting['cost_usd'] is None
+            bank_tokens.update(cost['tokens'])
+            bank_counts.update(cost['counts'])
+            cells.append({'path': unique_id, 'task': task, 'source_seed': policy['source_seed'],
+                          'status': policy['source_status'], 'success': policy['source_environment_success'],
+                          'tokens': cost['tokens'], 'counts': cost['counts'],
+                          'provider_usage_reports': accounting['provider_usage_reports']})
+        assert len(cells) == 10
+        banks.append({'source_bundle': source, 'bundle_file_sha256': inputs[source],
+                      'embedded_audit_sha256': bundle['source_audit_sha256'],
+                      'source_suite': suite.relative_to(ROOT).as_posix(),
+                      'episodes': len(cells), 'tokens': dict(bank_tokens), 'counts': dict(bank_counts), 'cells': cells})
+        total_tokens.update(bank_tokens)
+        total_counts.update(bank_counts)
+    index_path = 'results/program-learning-costs-v1-20261113/campaign-cost-index-002.json'
+    index = read(ROOT/index_path)
+    inputs[index_path] = sha((ROOT/index_path).read_bytes())
+    assert index['study_count'] == 33
+    assert all(not cell.startswith(study.rstrip('/')+'/') for cell in selected_ids for study in index['study_paths'])
+    for module in ('repro/offline/report.py', 'repro/cohort/bundle.py', 'repro/offline/bundle.py', 'repro/offline/identity.py'):
+        inputs[module] = sha((ROOT/module).read_bytes())
+    notes = [
+        'Three complete historical banks: ten native code policies per bank, including failed source episodes. Each source cell is counted once, irrespective of downstream reuse.',
+        'These are historical source-construction costs, excluded from the unchanged 33-root research campaign index. They are not new requests or new physical experiments.',
+        'This is not the whole-project cost: remaining cells in the historical paired cohorts, earlier efficiency/recovery studies, infrastructure and audit overhead are outside this supplement.',
+        'HTTP attempts in historical accounting and model-attempt ledger entries in research are retained as separate units; no combined request count is asserted.',
+        'Cached input and reasoning output are subsets of input and output tokens, not additional tokens. Currency cost is unknown.',
+        'The combined known-token subtotal still excludes token usage unavailable for ten research requests; it is neither a complete bill nor a minimal incremental cost for any single proposed method.',
+        'Complete banks were available to the research; individual main-study parent selections use subsets. This supplement does not charge every downstream arm for all thirty policies.',
+    ]
+    report = {'schema': 'historical-native-source-bank-costs-v1', 'source_bank_count': 3,
+              'source_episodes': len(selected_ids), 'tokens': dict(total_tokens), 'counts': dict(total_counts),
+              'banks': banks, 'raw_evidence_files_checked': evidence_count, 'inputs_sha256': inputs,
+              'research_campaign_index': index_path, 'research_counts_unchanged': index['total_counts'],
+              'research_plus_historical_source_known_tokens': index['total_counts']['known_tokens']+total_tokens['total_tokens'],
+              'cost_usd': None, 'builder_sha256': sha(Path(__file__).read_bytes()), 'notes': notes}
+    target = OUT/'historical-source-costs-001.json'
+    with target.open('x', encoding='utf-8') as handle:
+        json.dump(report, handle, indent=2, ensure_ascii=False, allow_nan=False)
+        handle.write('\n')
+    lines = ['# Historical native source-bank construction costs', '',
+             'These costs supplement the [33-study campaign index](campaign-cost-index-002.md) without changing its accounting scope.', '',
+             '| Historical bank | Native episodes | HTTP attempts | Recorded total tokens | Environment steps |',
+             '|---|---:|---:|---:|---:|']
+    for bank in banks:
+        seed = bank['cells'][0]['source_seed']
+        lines.append(f"| Source seed {seed} | {bank['episodes']} | {bank['counts']['http_attempts']} | {bank['tokens']['total_tokens']:,} | {bank['counts']['env_steps']:,} |")
+    lines.extend([f"| Total, counted once | {len(selected_ids)} | {total_counts['http_attempts']} | {total_tokens['total_tokens']:,} | {total_counts['env_steps']:,} |", '',
+                  f"Adding the recorded source-bank tokens to the campaign's known tokens yields **{report['research_plus_historical_source_known_tokens']:,} known tokens**. Ten research requests still lack token usage. This is not a complete project total.", '',
+                  f"Verification reused the frozen-bundle validators, checked {evidence_count} raw evidence files against the embedded independent source audits, and reconciled every selected cell's token/count fields with its authenticated runtime accounting. Inputs and checker hashes are recorded in [the JSON supplement](historical-source-costs-001.json).", ''])
+    lines.extend('- '+note for note in notes)
+    with (OUT/'historical-source-costs-001.md').open('x', encoding='utf-8') as handle:
+        handle.write('\n'.join(lines)+'\n')
+    with (OUT/'historical_source_costs_20261115.py.txt').open('xb') as handle:
+        handle.write(Path(__file__).read_bytes())
+    print(json.dumps({key: report[key] for key in ('source_bank_count', 'source_episodes', 'tokens', 'counts', 'raw_evidence_files_checked', 'research_plus_historical_source_known_tokens')}))
+
+
+if __name__ == '__main__':
+    main()
