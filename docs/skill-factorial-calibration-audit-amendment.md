@@ -47,8 +47,12 @@ The V3 and [V4 full supplemental reconstructions](../results/skill-group-factori
 passed. V4 reconstructs 3,264 native attempts and additionally accounts for
 the receipt-authenticated calibration JSON from 252 episodes. Its
 [final analysis](../results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md)
-still finds no joint routing benefit. V5's supplemental reconstruction remains
-pending. Both versions' original inventory-failure reports remain unchanged.
+still finds no joint routing benefit. V5's supplemental reconstruction is now
+complete: the [V5 supplemental audit](../results/skill-group-factorial-v5-20261113/calibration-closure-audit-001.json)
+reconstructs 3,536 native attempts, including 252 calibration episodes, and
+eight valid model proposals. Its [analysis](../results/skill-group-factorial-v5-20261113/calibration-closure-analysis-001.md)
+finds no joint benefit after the reachability and request-contract revisions.
+Both versions' original inventory-failure reports remain unchanged.
 The factorial supplement requires a preserved matching failure and an
 explicitly selected version.
 

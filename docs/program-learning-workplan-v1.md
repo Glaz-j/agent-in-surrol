@@ -4,9 +4,9 @@ User authorization: attempt **all three** proposed A+B methods. This workplan
 keeps that scope; infrastructure, unit tests, or one successful repair do not
 constitute completion. The existing effect-recovery study stays frozen.
 
-November 15 update: the adaptive-monitor main study, skill factorial V3/V4 and
+November 15 update: the adaptive-monitor main study, skill factorial V3/V4/V5 and
 continual V2 now have passing complete audits and final analyses. Later
-factorial V5 and continual V3/V4 executions are finished; their supplemental
+continual V3/V4 executions are finished; their supplemental
 audits are pending. See the [current findings and remaining closure](program-learning-results-20261115.md).
 Full raw publication and the remaining complete skill audits are still
 required; completed execution alone does not close this workplan.
@@ -22,8 +22,9 @@ and 1,351,230 recorded tokens, counted once across downstream reuse. The
 33-root campaign totals retain their original scope. Full continual V2 raw
 evidence and its 27-checkpoint rejection explanation are published in
 `64a921b40`. Factorial V4 has passed its complete audit; its full raw
-evidence is published in `1ba5b93f2`. Factorial V5 and continual V3/V4
-still need their complete audits and raw publication.
+evidence is published in `1ba5b93f2`. Factorial V5 has also passed its
+complete audit and awaits raw publication. Continual V3/V4 still need
+their complete audits and raw publication.
 
 ## Research requirements and completion evidence
 

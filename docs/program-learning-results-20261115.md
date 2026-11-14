@@ -27,6 +27,7 @@ whole-project total or a per-method incremental cost.
 | Adaptive execution / monitor search | 160/220 | 180/220 | Random search: 210/220; direct replanning: 193/220 | [Full analysis](../results/adaptive-monitor-factorial-v1-20261112/final-analysis.md); [audit](../results/adaptive-monitor-factorial-v1-20261112/final-audit.json) |
 | Skill structure / version routing V3 | 163/220 | 163/220 | A and fixed seed: 165/220 | [Full analysis](../results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v3-20261113/calibration-closure-audit-001.json) |
 | Skill structure / version routing V4 | 163/220 | 163/220 | A and fixed seed: 165/220; A uses 60 fewer queries than fixed seed | [Full analysis](../results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v4-20261113/calibration-closure-audit-001.json) |
+| Skill structure / version routing V5 | 163/220 | 163/220 | A and fixed seed: 165/220; A uses 60 fewer queries than fixed seed | [Full analysis](../results/skill-group-factorial-v5-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v5-20261113/calibration-closure-audit-001.json) |
 | Sequential skill learning V2 | 140/160 | 140/160 at every checkpoint | Fixed structure and single version: also 140/160 throughout | [All 27 checkpoints](../results/skill-group-continual-v2-20261113/final-analysis.md); [audit](../results/skill-group-continual-v2-20261113/final-audit.json) |
 
 The 220-case evaluations contain 100 clean scenes across ten tasks and two
@@ -78,6 +79,16 @@ cell, so the observed query saving is not additional task completion.
 The 252 calibration episodes are included in the complete
 supplemental audit; the original inventory-failure report remains preserved.
 
+V5's complete audit reconstructs 3,536 native attempts and eight valid model
+proposals (253,599 tokens, no unknown usage and no invalid executions). The
+reachability and request-contract revisions eliminate the invalid proposals
+observed in V4, but the final joint arm still deploys the original fallback
+and matches all 220 original trajectories. A again reaches 165/220 and saves
+60 queries relative to the fixed seed, entirely within BiPegTransfer; there
+is no extra completion or query saving on learner-new task families. These
+revisions reuse the evaluation scene bank and are not independent confirmation
+studies. Valid proposals alone do not establish useful skill accumulation.
+
 ## API documentation pilot
 
 The separate [paired pilot](../results/monitor-api-contract-pilot-v1-20261113/summary.md)
@@ -93,12 +104,12 @@ familiar task families, not a confirmed new joint algorithm or transfer result.
 
 All four later skill studies have terminal execution results: factorial V4/V5
 and continual V3/V4. Their complete supplemental audits started on November 15;
-factorial V4 has now passed and its final analysis is linked above. Factorial
-V5 and continual V3/V4 remain pending. The first three preserve the original
+factorial V4 and V5 have now passed and their final analyses are linked above.
+Continual V3/V4 remain pending. The first three preserve the original
 calibration-inventory failure; continual V4 preserves its interrupted audit
 attempt and has no completed original audit.
 The [amendment note](skill-factorial-calibration-audit-amendment.md) describes the
-strict receipt-backed accounting and its tests. Outcome claims for the three
+strict receipt-backed accounting and its tests. Outcome claims for the two
 pending versions await full reconstruction.
 
 Completed reports, audits and terminal result records are published alongside
@@ -120,5 +131,5 @@ learning-prefix publications are not substitutes for full evaluation traces.
 The API pilot has already been published with its raw evidence. Disjoint
 campaign-cost aggregation and a source/evidence
 comparison with the original three proposals are now linked above; final
-semantic closure still requires the three pending audits and their analyses.
+semantic closure still requires the two pending audits and their analyses.
 The archived ICLR-format paper is unchanged by these research updates.
