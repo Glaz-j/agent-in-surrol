@@ -1,0 +1,40 @@
+"""Verify nine newly terminal ledgers, disjoint from the published closed index."""
+import json
+from pathlib import Path
+import sys
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts.summarize_program_learning_budgets import collect
+from repro.program_learning.artifacts import read, sha, write_new
+
+NAMES = ['adaptive-monitor-factorial-v1-20261112',
+         'skill-group-factorial-v3-20261113', 'skill-group-factorial-v4-20261113', 'skill-group-factorial-v5-20261113',
+         'skill-group-continual-v2-20261113', 'skill-group-continual-v3-20261113', 'skill-group-continual-v4-20261113',
+         'monitor-api-contract-preflight-v1-20261113', 'monitor-api-contract-pilot-v1-20261113']
+DEST = ROOT/'results/program-learning-costs-v1-20261113/main-and-api-ledgers-001.json'
+
+
+def main():
+    if DEST.exists(): raise FileExistsError('refusing to replace cost inventory')
+    previous_path = ROOT/'results/program-learning-costs-v1-20261113/closed-study-cost-index-001.json'
+    previous = read(previous_path)
+    paths = [ROOT/'runs'/n for n in NAMES]
+    assert not set('runs/'+n for n in NAMES) & set(previous['closed_study_paths'])
+    terminal_hashes = {}
+    for path in paths:
+        result = path/'results.json'
+        assert read(result)['status'] == 'finished', path.name
+        terminal_hashes[result.relative_to(ROOT).as_posix()] = sha(result)
+    result = collect(paths)
+    assert all(result['summary'][k]['pending_attempts'] == 0 for k in ('rollout', 'model_call'))
+    assert all(sha(ROOT/p) == h for p, h in terminal_hashes.items())
+    result['terminal_results_sha256'] = terminal_hashes
+    result['disjoint_from_closed_index'] = {'path': previous_path.relative_to(ROOT).as_posix(), 'sha256': sha(previous_path)}
+    result['collection_driver_sha256'] = sha(__file__)
+    result['notes'] += ['These nine terminal run directories are disjoint from the 24 roots in the earlier closed-study index.',
+                        'Complete semantic audits for factorial V4/V5 and continual V3/V4 are pending at collection; ledger integrity is not a substitute for them.']
+    write_new(DEST, result)
+    print(json.dumps({'studies': len(paths), 'summary': result['summary']}), flush=True)
+
+
+if __name__ == '__main__': main()

@@ -1,0 +1,67 @@
+"""Check actual archived online requests against the public native API contract."""
+import ast
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+study = ROOT/'runs/adaptive-monitor-factorial-v1-20261112'
+inputs = {}
+
+
+def raw(path):
+    value = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(value).hexdigest()
+    return value
+
+
+transport = raw(ROOT/'repro/monitor_evolution/transport.py').decode('utf-8')
+assignments = [node for node in ast.parse(transport).body if isinstance(node, ast.Assign)
+               and any(isinstance(t, ast.Name) and t.id == 'ONLINE_SYSTEM' for t in node.targets)]
+assert len(assignments) == 1
+system = ast.literal_eval(assignments[0].value)
+adapter = ast.parse(raw(ROOT/'repro/code_as_action/surrol_adapter.py').decode('utf-8'))
+docs = [ast.get_docstring(node) for node in ast.walk(adapter)
+        if isinstance(node, ast.FunctionDef) and node.name == 'move_to']
+assert len(docs) == 1
+doc = docs[0]
+bound = '(0, 0.01 * world_scale]'
+assert bound in doc
+assert bound not in system and 'per-step' not in system and '0.01' not in system
+assert 'step_clip=None' in system
+records = []
+for threshold in ('-0.03', '0.0', '0.03'):
+    directory = study/'calibration/joint'/('t'+threshold)/'calibration-p1-s1302-mixed/allocation/models/0'
+    request_path = directory/'request.body.json'
+    request = json.loads(raw(request_path))
+    result = json.loads(raw(directory/'result.json'))
+    assert inputs[request_path.relative_to(ROOT).as_posix()] == result['request_sha256']
+    assert request['messages'][0] == {'role': 'system', 'content': system}
+    user = json.loads(request['messages'][1]['content'])
+    assert user['checkpoint']['cached_state']['world_scale'] == 5.0
+    examples = '\n'.join(user['source_program'])
+    assert '0.01 * s.world_scale' in examples
+    records.append({'threshold': threshold,
+                    'request_path': request_path.relative_to(ROOT).as_posix(),
+                    'system_exactly_matches_frozen_abbreviated_prompt': True,
+                    'public_world_scale': 5.0,
+                    'native_step_limit_world_units': 0.05,
+                    'source_contains_legal_scale_example': True,
+                    'status': result['status'], 'known_tokens': result['tokens']['total_tokens']})
+report = {'schema': 'online-native-api-contract-omission-v1', 'requests': records,
+          'native_doc_step_bound': bound,
+          'abbreviated_prompt_omits_explicit_step_bound': True,
+          'input_file_sha256': inputs,
+          'checker_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+          'new_model_requests': 0, 'new_native_attempts': 0,
+          'scope': 'Checks the three actual requests that produced the independently recorded step-bound exceptions. '
+                   'The public native API documentation states the bound; the archived online system prompt contains the signature but omits that bound. '
+                   'Legal source examples and public world scale were present, so this is not absence of all useful information. '
+                   'This comparison does not prove that adding the bound will prevent model errors or improve robot success. '
+                   'Known token counts are subsets of previously charged study costs and must not be added again.'}
+target = ROOT/'_internal/monitor-online-api-contract-001.json'
+with target.open('x', encoding='utf-8', newline='\n') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+print(json.dumps({'requests_checked': len(records), 'input_hashes_checked': len(inputs),
+                  'native_doc_step_bound': bound, 'explicit_bound_missing_from_online_system': True}))

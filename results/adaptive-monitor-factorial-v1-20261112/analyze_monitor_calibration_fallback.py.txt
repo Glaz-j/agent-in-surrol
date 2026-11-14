@@ -1,0 +1,126 @@
+"""Reconstruct the selected joint candidate's calibration fallback, without new trials."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.adaptive_monitor.evidence import alarms
+from repro.adaptive_monitor.selection import calibrate
+from repro.monitor_factorial.learning import fitness
+
+study = ROOT/'runs/adaptive-monitor-factorial-v1-20261112'
+inputs = {}
+
+
+def read(path):
+    raw = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw)
+
+
+plan = read(study/'evaluation-plan.json')
+selection = read(study/'search/joint/selection.json')
+decision = read(study/'calibration/joint/selection.json')
+candidate = selection['selected']
+assert candidate == plan['joint']['candidate']['pair']['id']
+assert plan['joint']['policy']['kind'] == 'fixed'
+record = read(study/'learning/joint'/candidate/'record.json')
+assert record['aux_score'] == selection['scores'][candidate]
+assert record['aux_risk'] == selection['risks'][candidate]
+reference = read(study/'matrices/calibration/joint/fixed.json')
+rows_by_threshold = {t: read(study/'matrices/calibration/joint'/('t'+t+'.json'))
+                     for t in decision['scores']}
+details = {}
+for label, rows in {'fixed': reference, **rows_by_threshold}.items():
+    missing = []
+    assert len(rows) == 18 and set(rows) == set(reference)
+    for cid, row in rows.items():
+        assert row['valid']
+        path = study/row['result_path']
+        actual = read(path)
+        assert actual == row['result']
+        assert inputs[path.relative_to(ROOT).as_posix()] == row['receipt']['result_sha256']
+        messages = read(path.parent/'native_runtime/messages.json')
+        allocation = read(path.parent/'allocation-summary.json')
+        for name in ('native_runtime/messages.json', 'allocation-summary.json'):
+            assert inputs[(path.parent/name).relative_to(ROOT).as_posix()] == actual['evidence_sha256'][name]
+        evidence_error = None
+        try:
+            evidence = alarms(path.parent)
+        except (ValueError, KeyError, TypeError) as exc:
+            evidence = {'invalid_evidence': type(exc).__name__}
+            evidence_error = str(exc)
+        if not evidence.get('unknown_monitor_results') and not evidence.get('invalid_evidence'):
+            continue
+        calls = {}
+        absent = []
+        for message in messages:
+            if message.get('role') == 'assistant':
+                for call in message.get('tool_calls', []):
+                    function = call['function']
+                    if function['name'] != 'python':
+                        continue
+                    code = json.loads(function['arguments']).get('code', '')
+                    if code.startswith('ev_intervene('):
+                        calls[call['id']] = {'kind': 'monitor', 'code': code}
+                    elif code.startswith('def ev_model_repair():'):
+                        calls[call['id']] = {'kind': 'model', 'code': 'validated online repair cell'}
+            if message.get('role') != 'tool' or message.get('tool_call_id') not in calls:
+                continue
+            payload = json.loads(message['content'])
+            emitted = [line for line in payload.get('stdout', '').splitlines()
+                       if line.startswith('EVOLUTION_INTERVENTION ')]
+            if len(emitted) != 1:
+                absent.append({'call': calls[message['tool_call_id']],
+                               'episode_finished': payload.get('episode_finished'),
+                               'emitted_intervention_events': len(emitted),
+                               'payload_fields': sorted(payload),
+                               'error': payload.get('error'),
+                               'stderr_tail': payload.get('stderr', '')[-800:],
+                               'stdout_characters': len(payload.get('stdout', ''))})
+        assert absent or evidence_error
+        missing.append({'case': cid, 'task': actual['task'], 'success': actual['success'],
+                        'env_steps': actual['env_steps'], 'model_calls': actual['model_calls'],
+                        'unknown_monitor_results': evidence.get('unknown_monitor_results'),
+                        'evidence_error': evidence_error,
+                        'calls_without_single_event': absent,
+                        'allocation_interventions': allocation['interventions'],
+                        'result_path': row['result_path']})
+    details[label] = {'fitness': fitness(rows, reference),
+                      'model_calls': sum(row['result']['model_calls'] for row in rows.values()),
+                      'missing_monitor_evidence': missing}
+
+reconstructed = calibrate(study, rows_by_threshold, reference)
+assert reconstructed == decision
+assert decision['threshold'] is None and decision['fallback'] == 'fixed_check'
+assert decision['reference_valid']
+assert all(score['eligible'] and score['regressions'] == 0 for score in decision['scores'].values())
+assert all(risk['unknown'] > 0 for risk in decision['risks'].values())
+for name, expected in inputs.items():
+    assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, name
+sources = [Path(__file__), ROOT/'repro/adaptive_monitor/evidence.py',
+           ROOT/'repro/adaptive_monitor/selection.py', ROOT/'repro/monitor_factorial/learning.py',
+           ROOT/'repro/monitor_evolution/checkpoints.py', ROOT/'scripts/run_adaptive_monitor_factorial.py']
+report = {'schema': 'monitor-calibration-fallback-reconstruction-v1',
+          'full_study_audit_pending': True, 'candidate': candidate,
+          'development': {key: record[key] for key in ('fixed_score', 'aux_score', 'fixed_risk', 'aux_risk')},
+          'calibration_decision_reconstructed': True, 'calibration': decision,
+          'calibration_execution_details': details,
+          'evaluation_policy': plan['joint']['policy'],
+          'input_file_sha256': inputs,
+          'implementation_sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                                    for p in sources},
+          'new_model_requests': 0, 'new_native_attempts': 0,
+          'scope': 'Post-hoc reconstruction of the frozen calibration decision, not new algorithm evaluation. '
+                   'Task success does not establish missing or invalid intervention evidence. '
+                   'The original unknown label and fixed-check fallback remain unchanged. Development used a learned policy '
+                   'while deployment used the calibrated fallback; scores under these policies must not be conflated. '
+                   'This report does not establish why the sandbox omitted the event or what held-out learned-policy performance would be.'}
+target = ROOT/'_internal/monitor-calibration-fallback-001.json'
+with target.open('x', encoding='utf-8', newline='\n') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+print(json.dumps({'candidate': candidate, 'calibration': details,
+                  'decision_reconstructed': True, 'input_hashes_checked': len(inputs)}))

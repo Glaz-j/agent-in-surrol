@@ -1,0 +1,104 @@
+"""Descriptive trace comparison of two completed arms; full audit still required."""
+import hashlib
+import json
+from collections import defaultdict
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.adaptive_monitor.evidence import alarms
+from scripts.run_monitor_factorial import pair_check
+
+study = ROOT/'runs/adaptive-monitor-factorial-v1-20261112'
+inputs = {}
+
+
+def read(path):
+    raw = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(raw).hexdigest()
+    return json.loads(raw)
+
+
+manifest = read(study/'manifest.json')
+results = read(study/'results.json')
+assert results['status'] == 'finished'
+plans = read(study/'evaluation-plan.json')
+cases = {c['id']: c for c in manifest['cases'] if c['split'] == 'evaluation'}
+matrices = {arm: read(study/'matrices/evaluation'/f'{arm}.json') for arm in ('joint', 'random_search')}
+assert len(cases) == 220
+assert all(set(m) == set(cases) for m in matrices.values())
+assert plans['joint']['candidate']['pair']['policy_rules'] == plans['random_search']['candidate']['pair']['policy_rules']
+assert plans['joint']['policy']['kind'] == plans['random_search']['policy']['kind'] == 'fixed'
+changed = []
+for cid in cases:
+    left, right = (matrices[arm][cid] for arm in ('joint', 'random_search'))
+    assert left['valid'] and right['valid']
+    pair_check(left['result'], right['result'])
+    record = {'case': cid, 'task': left['result']['task'], 'condition': cases[cid]['condition_group']}
+    for arm in matrices:
+        row = matrices[arm][cid]
+        destination = study/row['result_path']
+        actual = read(destination)
+        assert actual == row['result']
+        assert inputs[destination.relative_to(ROOT).as_posix()] == row['receipt']['result_sha256']
+        app = read(study/'applications/evaluation'/arm/(str(cases[cid]['program'])+'.json'))
+        assert app['program']['sha256'] == actual['program_sha256']
+        fallback = app.get('kind') == 'ecm_original_fallback'
+        if fallback:
+            assert actual['task'] in ('ECMReach', 'MisOrient', 'StaticTrack', 'ActiveTrack')
+            assert actual['model_calls'] == 0
+            assert 'allocation-summary.json' not in actual['evidence_sha256']
+            assert not (destination.parent/'allocation-summary.json').exists()
+        names = ['native_runtime/messages.json', 'actions.json', 'final_state.json']
+        if not fallback: names.append('allocation-summary.json')
+        for name in names:
+            path = destination.parent/name
+            read(path)
+            assert inputs[path.relative_to(ROOT).as_posix()] == actual['evidence_sha256'][name]
+        evidence = ({'events': [], 'unknown_monitor_results': 0, 'raised_alarms': 0,
+                     'repair_invocations': 0, 'requested_escalations': 0, 'model_attempts': 0}
+                    if fallback else alarms(destination.parent))
+        record[arm] = {
+            'monitor_applicable': not fallback, 'success': actual['success'], 'steps': actual['env_steps'], 'queries': actual['public_state_queries'],
+            **evidence,
+            'intervention_steps': sum(e['steps'] for e in evidence['events']),
+            'positive_step_repair_events': sum(bool(e.get('repair_invoked')) and e['steps'] > 0 for e in evidence['events'])
+        }
+    assert record['joint']['monitor_applicable'] == record['random_search']['monitor_applicable']
+    record['outcome_pair'] = ('success' if record['joint']['success'] else 'failure') + '/' + ('success' if record['random_search']['success'] else 'failure')
+    changed.append(record)
+
+assert len(changed) == 220
+groups = {}
+for record in changed:
+    key = ('monitored/' if record['joint']['monitor_applicable'] else 'ecm_original_fallback/') + record['outcome_pair']
+    g = groups.setdefault(key, {'episodes': 0, **{arm: defaultdict(int) for arm in matrices}})
+    g['episodes'] += 1
+    for arm in matrices:
+        e = record[arm]
+        for field in ('success', 'steps', 'queries', 'raised_alarms', 'repair_invocations',
+                      'intervention_steps', 'positive_step_repair_events', 'unknown_monitor_results', 'model_attempts'):
+            g[arm][field] += e[field]
+        g[arm]['episodes_with_positive_step_repair'] += e['positive_step_repair_events'] > 0
+        g[arm]['episodes_with_only_zero_step_repairs'] += e['repair_invocations'] > 0 and e['positive_step_repair_events'] == 0
+        g[arm]['episodes_without_repairs'] += e['repair_invocations'] == 0
+        g[arm]['zero_step_repair_events'] += sum(bool(v.get('repair_invoked')) and v['steps'] == 0 for v in e['events'])
+source_paths = [ROOT/'repro/adaptive_monitor/evidence.py', ROOT/'repro/monitor_evolution/checkpoints.py',
+                ROOT/'scripts/run_monitor_factorial.py', Path(__file__)]
+implementation = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in source_paths}
+for name, expected in inputs.items():
+    assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, name
+report = {
+    'schema': 'completed-monitor-joint-random-all-cases-mechanism-v1',
+    'full_study_audit_pending': True,
+    'identical_declared_policy_rules': True, 'both_runtime_policies_fixed': True,
+    'paired_cases': changed, 'groups': groups, 'input_file_sha256': inputs,
+    'implementation_sha256': implementation, 'new_model_requests': 0, 'new_native_attempts': 0,
+    'scope': 'Descriptive comparison of all 220 predeclared evaluation cases, grouped by their joint/random-search success outcomes after evaluation. No selection by success difference. Explicit ECM original fallback is verified from application and result records and reported separately; empty events there mean monitoring not applicable, not observed inactive repair. Zero-step repairs can also occur in successful episodes and do not by themselves establish a defect. Checks paired conditions and hashes of actual results, public messages, allocation summaries, actions and final states against matrix/result references. It is not the full native execution or learning audit. Positive-step repair events show execution, not causal necessity. Monitor expressions, repair bodies and checkpoint layouts differ together, so this does not isolate their individual effects. Joint round1 suffered a provider error; random search had two valid proposal rounds. No new robot trial or model request was made.'
+}
+target = ROOT/'_internal/monitor-joint-random-all-cases-mechanism-001.json'
+with target.open('x', encoding='utf-8', newline='\n') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+print(json.dumps({'paired_cases': len(changed), 'groups': groups, 'input_hashes_checked': len(inputs)}))

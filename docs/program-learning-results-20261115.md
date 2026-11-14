@@ -5,6 +5,12 @@ A+B algorithms over the strongest simple controls. The three studies remain
 distinct experiments with different source programs and evaluation protocols;
 their scores must not be pooled into a single benchmark success rate.
 
+The [mechanism coverage audit](program-learning-mechanism-audit-20261115.md)
+maps the original proposals to exercised code and evidence. The [campaign cost
+index](../results/program-learning-costs-v1-20261113/campaign-cost-index-002.md)
+counts 38,570 physical attempts, 462 model requests and 4,666,073 known tokens
+across 33 disjoint study roots; ten requests have unknown token usage.
+
 ## Completed comparisons
 
 | Study | Original | Joint | Relevant stronger or equal control | Evidence |
@@ -26,6 +32,12 @@ completes 30 more cases. These are evaluation costs; the accompanying JSON
 separately includes development, calibration and historical costs. Runtime
 zero-token arms still have paid program-construction costs. No equal total
 learning expenditure or statistically established dominance is claimed.
+
+The [monitor mechanism report](../results/adaptive-monitor-factorial-v1-20261112/mechanism-report-001.md)
+locates two observed failures: all learned joint thresholds are rejected by
+calibration after generated API violations, and the deployed joint repair
+invocations add no physical steps. It cross-checks all 220 paired cases against
+the complete analysis and does not infer a unique causal explanation.
 
 Skill V3 joint uses no learned skill body in its evaluation episodes and
 matches the original trajectories on all 220 cases. A executes skill bodies in
@@ -57,9 +69,12 @@ strict receipt-backed accounting and its tests. Outcome claims for these
 versions await full reconstruction.
 
 This update publishes the three completed reports, audits and terminal result
-records. Full raw evidence for these large main studies is still being packaged
-for publication; existing learning-prefix publications are not substitutes for
-their full evaluation traces. The API pilot has already been published with
-its raw evidence. Final work also includes disjoint campaign-cost aggregation
-and a requirement-by-requirement comparison with the original three proposals.
+records. Skill factorial V3's full run evidence is published in commit
+`917f14d1a`, adding 94,224 files with 2,358,583,429 exact uncompressed bytes.
+Full raw evidence for the other large main studies is still being packaged;
+learning-prefix publications are not substitutes for full evaluation traces.
+The API pilot has already been published with its raw evidence. Disjoint
+campaign-cost aggregation and a source/evidence
+comparison with the original three proposals are now linked above; final
+semantic closure still requires the four pending audits and their analyses.
 The archived ICLR-format paper is unchanged by these research updates.

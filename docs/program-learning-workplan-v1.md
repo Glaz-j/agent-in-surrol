@@ -8,8 +8,13 @@ November 15 update: the adaptive-monitor main study, skill factorial V3 and
 continual V2 now have passing complete audits and final analyses. Later
 factorial V4/V5 and continual V3/V4 executions are finished; their supplemental
 audits are pending. See the [current findings and remaining closure](program-learning-results-20261115.md).
-Full raw publication, combined costs and the final mechanism coverage audit
-remain required; completed execution alone does not close this workplan.
+Full raw publication and the remaining complete skill audits are still
+required; completed execution alone does not close this workplan.
+
+The subsequent [33-root cost index](../results/program-learning-costs-v1-20261113/campaign-cost-index-002.md)
+and [mechanism coverage review](program-learning-mechanism-audit-20261115.md)
+are now available. They retain unknown usage and identify unsupported benefit
+claims; they do not substitute for the pending complete skill audits.
 
 ## Research requirements and completion evidence
 

@@ -1,0 +1,96 @@
+"""Bind the three calibration fallback exceptions to generated motion arguments."""
+import ast
+import hashlib
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+study = ROOT/'runs/adaptive-monitor-factorial-v1-20261112'
+inputs = {}
+
+
+def raw(path):
+    value = path.read_bytes()
+    inputs[path.relative_to(ROOT).as_posix()] = hashlib.sha256(value).hexdigest()
+    return value
+
+
+def read(path):
+    return json.loads(raw(path))
+
+
+prior = read(ROOT/'_internal/monitor-calibration-fallback-001.json')
+assert prior['calibration_decision_reconstructed']
+assert prior['evaluation_policy']['kind'] == 'fixed'
+adapter = raw(ROOT/'repro/code_as_action/surrol_adapter.py').decode('utf-8')
+assert 'if not 0.0 < step_clip <= self._max_step:' in adapter
+findings = []
+for threshold in ('-0.03', '0.0', '0.03'):
+    failures = prior['calibration_execution_details'][threshold]['missing_monitor_evidence']
+    assert len(failures) == 1
+    failure = failures[0]
+    assert failure['case'] == 'calibration-p1-s1302-mixed' and failure['success'] is False
+    result_path = study/failure['result_path']
+    result = read(result_path)
+    assert result['success'] is False
+    messages_path = result_path.parent/'native_runtime/messages.json'
+    messages = read(messages_path)
+    assert inputs[messages_path.relative_to(ROOT).as_posix()] == result['evidence_sha256']['native_runtime/messages.json']
+    calls = {}
+    observed = []
+    for message in messages:
+        if message.get('role') == 'assistant':
+            for call in message.get('tool_calls', []):
+                function = call['function']
+                if function['name'] != 'python':
+                    continue
+                code = json.loads(function['arguments']).get('code', '')
+                if code.startswith('def ev_model_repair():'):
+                    calls[call['id']] = code
+        if message.get('role') != 'tool' or message.get('tool_call_id') not in calls:
+            continue
+        payload = json.loads(message['content'])
+        exception = payload.get('exception', '')
+        match = re.search(r'step_clip must be in \(0, ([0-9.]+)\] world units \(the per-step limit\), got ([0-9.]+)', exception)
+        assert match and 'pyrualean._backend.ToolError' in exception
+        limit, requested = map(float, match.groups())
+        assert requested > limit > 0
+        code = calls[message['tool_call_id']]
+        expressions = [kw.value for node in ast.walk(ast.parse(code))
+                       if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                       and isinstance(node.func.value, ast.Name) and node.func.value.id == 'robo'
+                       and node.func.attr == 'move_to'
+                       for kw in node.keywords if kw.arg == 'step_clip']
+        assert len(expressions) == 1
+        expression = expressions[0]
+        assert isinstance(expression, ast.BinOp) and isinstance(expression.op, ast.Mult)
+        assert isinstance(expression.left, ast.Constant) and isinstance(expression.left.value, (int, float))
+        assert ast.unparse(expression.right) == 's.world_scale'
+        assert not payload.get('stdout', '').strip()
+        observed.append({'threshold': threshold, 'case': failure['case'],
+                         'generated_step_expression': ast.unparse(expression),
+                         'requested_step_world_units': requested, 'maximum_step_world_units': limit,
+                         'limit_multiple': requested/limit,
+                         'exception_type': 'pyrualean._backend.ToolError',
+                         'online_cell_sha256': hashlib.sha256(code.encode()).hexdigest(),
+                         'result_path': failure['result_path']})
+    assert len(observed) == 1
+    findings.extend(observed)
+for name, expected in inputs.items():
+    assert hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == expected, name
+report = {'schema': 'monitor-calibration-step-bound-diagnosis-v1',
+          'full_study_audit_pending': True, 'findings': findings,
+          'input_file_sha256': inputs,
+          'checker_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+          'new_model_requests': 0, 'new_native_attempts': 0,
+          'scope': 'The three recorded online repair calls exceeded the native motion API step bound and raised ToolError before the trailing intervention event. '
+                   'The separately reconstructed frozen calibration rejected all learned thresholds because their intervention evidence was invalid and deployed fixed checks. '
+                   'These are actual failed repair calls, not a successful-terminal logging omission. '
+                   'No failed attempt is relabeled, no parameter is clamped, and no evaluation is rerun. '
+                   'Fixing argument validity would not itself prove task success or learned-policy held-out performance.'}
+target = ROOT/'_internal/monitor-calibration-step-bound-001.json'
+with target.open('x', encoding='utf-8', newline='\n') as stream:
+    json.dump(report, stream, indent=2)
+    stream.write('\n')
+print(json.dumps({'findings': findings, 'input_hashes_checked': len(inputs)}))

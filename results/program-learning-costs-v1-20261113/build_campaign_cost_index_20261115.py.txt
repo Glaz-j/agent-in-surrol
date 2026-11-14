@@ -1,0 +1,104 @@
+"""Aggregate disjoint completed-study cost scopes; preserve unknown usage."""
+from collections import defaultdict
+import json
+from pathlib import Path
+import sys
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.program_learning.artifacts import read, sha, write_new
+from scripts.summarize_program_learning_budgets import totals
+
+
+def counts(summary):
+    return {'physical_attempts': summary['rollout']['reserved_attempts'],
+            'model_attempts': summary['model_call']['reserved_attempts'],
+            'known_tokens': summary['model_call']['costs']['tokens']['known_sum'],
+            'unknown_token_attempts': summary['model_call']['costs']['tokens']['unknown_attempts']}
+
+
+def main():
+    dest = ROOT/'results/program-learning-costs-v1-20261113'
+    output = dest/'campaign-cost-index-002.json'
+    if output.exists() or output.with_suffix('.md').exists(): raise FileExistsError('cost index exists')
+    previous_path = dest/'closed-study-cost-index-001.json'
+    previous = read(previous_path)
+    source_hashes = {previous_path.relative_to(ROOT).as_posix(): sha(previous_path)}
+    sources = {}
+    for item in previous['source_reports']:
+        assert sha(ROOT/item['path']) == item['sha256']
+        source_hashes[item['path']] = item['sha256']
+        sources[Path(item['path']).name] = read(ROOT/item['path'])
+    inventories = [sources['completed-subset-001.json'], sources['terminal-supplement-001.json']]
+    legacy = sources['legacy-supplement-002.json']
+    prior_rows = []
+    for inv in inventories:
+        assert inv['ledger_integrity_verified'] and totals(inv['attempts']) == inv['summary']
+        assert all(inv['summary'][k]['pending_attempts'] == 0 for k in ('rollout', 'model_call'))
+        prior_rows += [{'study': s['study'], **counts(s['summary'])} for s in inv['selected_studies']]
+    prior_paths = [r['study'] for r in prior_rows] + [s['study'] for s in legacy['studies']]
+    assert len(prior_paths) == len(set(prior_paths)) == 24
+    assert set(prior_paths) == set(previous['closed_study_paths'])
+    previous_counts = {key: sum(counts(i['summary'])[key] for i in inventories)+legacy['combined_counts'][key]
+                       for key in previous['closed_counts']}
+    assert previous_counts == previous['closed_counts']
+    new_path = dest/'main-and-api-ledgers-001.json'
+    new = read(new_path)
+    source_hashes[new_path.relative_to(ROOT).as_posix()] = sha(new_path)
+    assert new['ledger_integrity_verified'] and totals(new['attempts']) == new['summary']
+    assert new['disjoint_from_closed_index']['sha256'] == sha(previous_path)
+    assert all(new['summary'][k]['pending_attempts'] == 0 for k in ('rollout', 'model_call'))
+    by_study = defaultdict(dict)
+    for r in new['attempts']:
+        key = (r['kind'], r['slot'])
+        assert key not in by_study[r['study']]
+        by_study[r['study']][key] = r
+    terminal_crosschecks = []
+    for study in new['selected_studies']:
+        label = study['study']
+        path = ROOT/label/'results.json'
+        assert sha(path) == new['terminal_results_sha256'][path.relative_to(ROOT).as_posix()]
+        result = read(path)
+        assert result['status'] == 'finished' and result['budget']['unsettled'] == 0
+        entries = result['budget']['attempts']
+        assert len(entries) == len(by_study[label])
+        seen = set()
+        for entry in entries:
+            claim, receipt = entry['claim'], entry['receipt']
+            key = (claim['kind'], claim['slot'])
+            assert key not in seen
+            seen.add(key)
+            row = by_study[label][key]
+            assert receipt is not None and receipt['status'] == row['status']
+            assert receipt['costs'] == row['costs'] and receipt['evidence_sha256'] == row['evidence_sha256']
+        assert result['budget']['consumed'] == {kind: study['summary'][kind]['reserved_attempts'] for kind in ('rollout', 'model_call')}
+        terminal_crosschecks.append({'study': label, 'terminal_results_sha256': sha(path), 'matched_attempts': len(entries)})
+    new_paths = [s['study'] for s in new['selected_studies']]
+    assert len(new_paths) == len(set(new_paths)) == 9 and not set(new_paths)&set(prior_paths)
+    total = {k: previous_counts[k]+counts(new['summary'])[k] for k in previous_counts}
+    rows = [{'study': s['study'], **counts(s['summary'])} for s in new['selected_studies']]
+    result = {'schema': 'program-learning-campaign-cost-index-v2', 'study_count': 33,
+        'study_paths': prior_paths+new_paths, 'source_reports_sha256': source_hashes,
+        'previous_24_studies': previous_counts, 'new_9_studies': rows, 'total_counts': total,
+        'terminal_result_crosschecks': terminal_crosschecks, 'builder_sha256': sha(__file__),
+        'notes': ['Counts include development, calibration, evaluation, rejected proposals, provider failures and corrective/preflight trials in exactly these 33 roots.',
+                  'Shared prior records and repeated published prefixes are counted once; distinct paid executions of repeated scenes are counted separately.',
+                  'Historical baseline/source generation and older efficiency/recovery experiments are outside this cost scope.',
+                  'Token total is a known sum; ten provider attempts have unknown token usage, not zero usage.',
+                  'Budget receipt integrity and terminal result agreement do not establish semantic audit completion. Factorial V4/V5 and continual V3/V4 full audits are still pending at this publication.',
+                  'No monetary price estimate, equal per-arm learning expenditure or elapsed-time speedup is inferred.']}
+    write_new(output, result)
+    lines = ['# Cost of the three program-learning studies', '',
+        'Across the 33 explicitly listed study roots: **'+f"{total['physical_attempts']:,} physical attempts, {total['model_attempts']:,} model requests, {total['known_tokens']:,} known tokens, and {total['unknown_token_attempts']} requests with unknown token usage**.", '',
+        '| Scope | Physical attempts | Model requests | Known tokens | Unknown-token requests |',
+        '|---|---:|---:|---:|---:|']
+    for row in [{'study': 'Previously closed 24 studies', **previous_counts}, *rows]:
+        lines.append('| '+row['study'].removeprefix('runs/')+' | '+' | '.join(str(row[k]) for k in previous_counts)+' |')
+    lines += ['', 'The [machine-readable index](campaign-cost-index-002.json) binds its source reports and verifies the nine newly terminal result ledgers against the detailed [receipt inventory](main-and-api-ledgers-001.json).', '',
+              *['- '+note for note in result['notes']]]
+    with output.with_suffix('.md').open('x', encoding='utf-8', newline='\n') as handle: handle.write('\n'.join(lines)+'\n')
+    for name in ('collect_terminal_main_costs_20261115.py', 'build_campaign_cost_index_20261115.py'):
+        with (dest/(name+'.txt')).open('xb') as handle: handle.write((ROOT/'_internal'/name).read_bytes())
+    print(json.dumps({'total_counts': total, 'study_count': 33, 'matched_terminal_attempts': sum(s['matched_attempts'] for s in terminal_crosschecks)}), flush=True)
+
+
+if __name__ == '__main__': main()
