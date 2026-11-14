@@ -23,7 +23,7 @@ and 1,351,230 recorded tokens, counted once across downstream reuse. The
 evidence and its 27-checkpoint rejection explanation are published in
 `64a921b40`. Factorial V4 has passed its complete audit; its full raw
 evidence is published in `1ba5b93f2`. Factorial V5 has also passed its
-complete audit and awaits raw publication. Continual V3/V4 still need
+complete audit, with full raw evidence in `2c1206bea`. Continual V3/V4 still need
 their complete audits and raw publication.
 
 ## Research requirements and completion evidence

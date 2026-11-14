@@ -81,8 +81,8 @@ supplemental audit; the original inventory-failure report remains preserved.
 
 V5's complete audit reconstructs 3,536 native attempts and eight valid model
 proposals (253,599 tokens, no unknown usage and no invalid executions). The
-reachability and request-contract revisions eliminate the invalid proposals
-observed in V4, but the final joint arm still deploys the original fallback
+revised reachability compiler and request contracts accept all eight V5
+proposals, whereas two V4 proposals were invalid. The final joint arm still deploys the original fallback
 and matches all 220 original trajectories. A again reaches 165/220 and saves
 60 queries relative to the fixed seed, entirely within BiPegTransfer; there
 is no extra completion or query saving on learner-new task families. These
@@ -126,7 +126,10 @@ untracked evidence; only the operational `.suite.lock` remains ignored.
 Factorial V4's complete raw evidence is published in `1ba5b93f2`, adding
 97,633 files after exact-byte comparison. All 97,649 original study files
 are indexed; only the operational `.suite.lock` remains ignored.
-Full raw evidence for factorial V5 and continual V3/V4 is still being packaged;
+Factorial V5's complete raw evidence is published in `2c1206bea`, adding
+105,058 files after exact-byte comparison. All 105,919 original study files
+are indexed, with no untracked evidence and only `.suite.lock` ignored.
+Full raw evidence for continual V3/V4 is still being packaged;
 learning-prefix publications are not substitutes for full evaluation traces.
 The API pilot has already been published with its raw evidence. Disjoint
 campaign-cost aggregation and a source/evidence
