@@ -79,7 +79,11 @@ the reconstructed job and receipt-authenticated files through the same helper.
 The original terminal directory predicate still rejects unexplained files.
 The supplement records its own and the helper's hashes, all admitted files,
 and the prior failed audit where one exists. V4 explicitly records that no
-completed prior audit was supplied. Both complete reconstructions are pending.
+completed prior audit was supplied. The [V3 complete reconstruction](../results/skill-group-continual-v3-20261113/calibration-closure-audit-001.json)
+has now passed, covering 5,840 native attempts and 27 model requests. Its
+[analysis](../results/skill-group-continual-v3-20261113/calibration-closure-analysis-001.md)
+and [checkpoint rejection explanation](../results/skill-group-continual-v3-20261113/rejection-explanation-001.md)
+show no accepted skill update. V4's complete reconstruction remains pending.
 
 The two test files pass 13 tests in the native environment, including inherited
 receipt integrity tests and checks that unverified episodes, unreconstructed
