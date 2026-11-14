@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o2_joint_s0_coupled_grasp",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or length >= 8",
+        "max_statements": 8,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "yaw_handoff_live_chain_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed execution left the object near the handoff while the receiving tool reached the destination empty. Coordinate the yaw-mode receiver's hover, descent, closure and donor release using live receiving-link geometry. Preserve the already successful explicit-pitch path.",
+          "failure_boundary": "Requires an explicitly yaw-controlled open approach and a donor that still holds the object. Cannot recover an object already dropped before this group. Jaw blockage is contact evidence, not proof of transfer; no holding inference is made immediately after closure.",
+          "applicability": "(method == 'move_to' and args.get('target_yaw') != None and args.get('gripper', -1) > 0) or memory.get('yaw_chain', False)",
+          "body": "values = dict(args)\nif method == 'move_to':\n    arm = args.get('arm', 0)\n    s = robo.state(arm)\n    if not memory.get('yaw_chain', False):\n        if s.n_arms != 2 or s.holding or s.grasp_point == None:\n            return original(values)\n        donor = robo.state(1 - arm)\n        if not donor.holding:\n            return original(values)\n        memory['yaw_chain'] = True\n        memory['receiver'] = arm\n    if arm == memory['receiver'] and args['gripper'] > 0 and s.grasp_point != None:\n        u = 0.01 * s.world_scale\n        g = s.grasp_point\n        target = list(args['xyz'])\n        target[0] = g[0]\n        target[1] = g[1]\n        if target[2] <= g[2] + 0.5 * u:\n            target[2] = g[2]\n        values['xyz'] = target\n        if s.object_yaw != None:\n            delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n            values['target_yaw'] = s.tip_euler[2] + delta\n        values['max_steps'] = min(max(args.get('max_steps', 40), 5), max(1, s.steps_left))\n        result = original(values)\n        memory['approach_reached'] = result.reached\n        return result\nelif method == 'set_gripper' and memory.get('yaw_chain', False):\n    arm = args.get('arm', 0)\n    if args['close'] and arm == memory['receiver']:\n        values['steps'] = max(args.get('steps', 4), 4)\n        result = original(values)\n        memory['receiver_blocked'] = result.jaws_blocked\n        return result\n    if not args['close'] and arm != memory['receiver'] and memory.get('receiver_blocked', False):\n        values['steps'] = max(args.get('steps', 4), 3)\nreturn original(values)"
+        },
+        {
+          "id": "pregrasp_anchor_chain_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The source acquisition cell is a real descent-close-lift dependency. Refresh a nearby stale descent target, retain the preclosure anchor, and apply the same displacement to the subsequent vertical lift instead of adding height to a moving grasp point.",
+          "failure_boundary": "Only activates for an unheld object with no other arm holding it and a nearby, orientation-unspecified open descent. It does not infer yaw versus pitch, change rotation channels, synthesize a new route, or retry a failed lift.",
+          "applicability": "(method == 'move_to' and args.get('gripper', -1) > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None and group['has_grip']) or memory.get('pickup_chain', False)",
+          "body": "values = dict(args)\nif method == 'move_to':\n    arm = args.get('arm', 0)\n    if not memory.get('pickup_chain', False):\n        s = robo.state(arm)\n        if s.holding or s.grasp_point == None:\n            return original(values)\n        if s.n_arms == 2:\n            other = robo.state(1 - arm)\n            if other.holding:\n                return original(values)\n        u = 0.01 * s.world_scale\n        error = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.grasp_point)))\n        if error > 0.5 * u:\n            return original(values)\n        memory['pickup_chain'] = True\n        memory['pickup_arm'] = arm\n        memory['old_anchor'] = list(args['xyz'])\n        memory['fresh_anchor'] = list(s.grasp_point)\n        memory['unit'] = u\n        values['xyz'] = list(s.grasp_point)\n        return original(values)\n    if arm == memory['pickup_arm'] and args['gripper'] < 0 and memory.get('closed', False):\n        old = memory['old_anchor']\n        fresh = memory['fresh_anchor']\n        target = args['xyz']\n        lateral = math.hypot(target[0] - old[0], target[1] - old[1])\n        if lateral <= 0.25 * memory['unit'] and target[2] > old[2]:\n            values['xyz'] = [fresh[0] + target[0] - old[0], fresh[1] + target[1] - old[1], fresh[2] + target[2] - old[2]]\nelif method == 'set_gripper' and memory.get('pickup_chain', False):\n    if args.get('arm', 0) == memory['pickup_arm']:\n        if args['close']:\n            values['steps'] = max(args.get('steps', 4), 4)\n        result = original(values)\n        memory['closed'] = args['close']\n        return result\nreturn original(values)"
+        }
+      ],
+      "rationale": "Use wider, observation-bounded groups where the public API establishes a physical dependency: approach-close-lift or receiver approach-close-donor release. The versions address different observable ownership conditions, not task identities. The terminal failure supports investigating acquisition and handoff, but does not establish which earlier call failed; these are proposed repairs, not claimed validated successes."
+    },
+    {
+      "id": "o2_joint_s0_local_contact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or grip or release or next_grip or next_release or length >= 4",
+        "max_statements": 4,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "yaw_handoff_bounded_retry_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Keep orientation and live-link correction within the movement run, but retain the source call budget initially. Pay for a short continuation only when the actual Move reports a small positional shortfall. This differs from proactively extending every handoff approach.",
+          "failure_boundary": "Only a live donor-held, explicitly yaw-mode receiver approach enables the chain. No retry is made for a position-converged rotation failure, a large residual, insufficient remaining budget, or an ended episode. A two-step continuation is not a general IK or workspace repair.",
+          "applicability": "(method == 'move_to' and args.get('target_yaw') != None and args.get('gripper', -1) > 0) or (method == 'move_to' and memory.get('local_yaw', False))",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm)\nif not memory.get('local_yaw', False):\n    if s.n_arms != 2 or s.holding or s.grasp_point == None:\n        return original(values)\n    other = robo.state(1 - arm)\n    if not other.holding:\n        return original(values)\n    memory['local_yaw'] = True\n    memory['receiver'] = arm\nif arm != memory['receiver'] or args['gripper'] <= 0 or s.grasp_point == None:\n    return original(values)\nu = 0.01 * s.world_scale\ng = s.grasp_point\ntarget = list(args['xyz'])\ntarget[0] = g[0]\ntarget[1] = g[1]\nif target[2] <= g[2] + 0.5 * u:\n    target[2] = g[2]\nvalues['xyz'] = target\nif s.object_yaw != None:\n    delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n    values['target_yaw'] = s.tip_euler[2] + delta\nresult = original(values)\nif not result.terminated and not result.truncated and not result.reached and result.final_dist <= 0.5 * u:\n    current = robo.state(arm)\n    if current.steps_left >= 18 and not memory.get('continued', False):\n        memory['continued'] = True\n        values['max_steps'] = 2\n        if not result.angle_reached:\n            values['target_yaw'] = None\n        result = original(values)\nreturn result"
+        },
+        {
+          "id": "local_contact_dwell_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Isolate jaw timing from geometric repair. Give a geometrically plausible close four steps, and allow three donor-opening steps only when the other jaw has plausible contact at its grasp link. The successful pitch program already uses a four-step close and otherwise retains its route.",
+          "failure_boundary": "State jaw opening is only a contact hint, not a holding certificate. This version does not invent contact, reorder handoff calls, reopen a failed jaw, or repair geometry. Single-arm release and uncorroborated dual-arm release remain unchanged.",
+          "applicability": "method == 'set_gripper'",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm)\nu = 0.01 * s.world_scale\nif args['close']:\n    if not s.holding and s.grasp_point != None and s.steps_left >= 8:\n        error = float(np.linalg.norm(np.array(s.tip_pos) - np.array(s.grasp_point)))\n        if error <= 0.3 * u:\n            values['steps'] = max(args.get('steps', 4), 4)\nelif s.n_arms == 2 and s.holding and s.steps_left >= 12:\n    receiver = robo.state(1 - arm)\n    if not receiver.holding and receiver.grasp_point != None and 0.05 < receiver.jaw_opening < 0.35:\n        error = float(np.linalg.norm(np.array(receiver.tip_pos) - np.array(receiver.grasp_point)))\n        if error <= 0.3 * u:\n            values['steps'] = max(args.get('steps', 4), 3)\nreturn original(values)"
+        }
+      ],
+      "rationale": "Split at every jaw action to make geometric correction and contact timing independently reusable. Compared with the coupled candidate, this candidate has no pregrasp-anchor lift rewrite, does not proactively enlarge all approach budgets, and uses measured Move failure for one bounded continuation. It also replaces cross-call closure evidence with paid live queries at an isolated release. Native terminal evidence, rather than the contradictory textual finish summary, motivates the repair."
+    }
+  ]
+}

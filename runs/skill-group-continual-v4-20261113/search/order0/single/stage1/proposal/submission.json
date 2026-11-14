@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o0_single_s1_contact_chain",
+      "parents": [],
+      "structure": {
+        "cut_expression": "next_observe or release or next_release or length >= 6",
+        "max_statements": 6,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "live_contact_vertical_chain_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed episode reached its transport target but left the object near the source; the final open began from a fully closed jaw. This supports investigating contact acquisition rather than transport accuracy. Coordinate a live final-approach target with the subsequent vertical lift, without interpreting holding=False immediately after closure as failure.",
+          "failure_boundary": "Only repairs small final-approach discrepancies and small lateral errors on the first lift. It does not recover an empty grasp or solve unreachable rotation. Memory cannot cross source cells or opaque barriers; without an in-group closure, the lift is unchanged.",
+          "applicability": "method == 'move_to' or method == 'set_gripper'",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nfine = False\nif s.n_arms == 1 and s.grasp_point is not None:\n    if method == 'move_to':\n        target = np.array(args['xyz'], dtype=float)\n        g = np.array(s.grasp_point, dtype=float)\n        if args['gripper'] >= 0 and not s.holding:\n            memory['closed'] = False\n            fine = np.linalg.norm(target[:2] - g[:2]) <= 0.4*u and abs(target[2] - g[2]) <= 0.4*u\n            if fine:\n                values['xyz'] = g.tolist()\n                values['tol'] = min(args['tol'] if args.get('tol') is not None else 0.02*u, 0.02*u)\n                values['step_clip'] = min(args['step_clip'] if args.get('step_clip') is not None else 0.4*u, 0.3*u)\n        elif memory.get('closed', False) and memory.get('anchor') is not None:\n            anchor = np.array(memory['anchor'], dtype=float)\n            if np.linalg.norm(target[:2] - anchor[:2]) <= 0.6*u and target[2] > anchor[2] + 0.5*u:\n                values['xyz'] = [float(anchor[0]), float(anchor[1]), float(target[2])]\n                values['step_clip'] = min(args['step_clip'] if args.get('step_clip') is not None else 0.4*u, 0.4*u)\n                memory['closed'] = False\n    elif not args['close']:\n        memory['closed'] = False\nresult = original(values)\nif s.n_arms == 1 and s.grasp_point is not None:\n    if method == 'move_to':\n        if fine and result.reached:\n            memory['anchor'] = result.final_xyz\n    elif args['close'] and not result.terminated and not result.truncated:\n        if np.linalg.norm(np.array(s.tip_pos) - np.array(s.grasp_point)) <= 0.4*u:\n            memory['anchor'] = s.tip_pos\n            memory['closed'] = True\nreturn result"
+        },
+        {
+          "id": "empty_close_bounded_reseat_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Test a different repair point: use the closure result's nearly zero jaw opening as evidence of an empty grasp, and spend at most seven additional simulator steps on one local reopen/reseat/reclose before the expensive lift. Share the corrected contact anchor with that lift. This is a proposed repair, not a verified success.",
+          "failure_boundary": "A retry requires a live grasp point within 0.4 motion units, at least 24 steps remaining, one arm, and a nonterminal empty closure. It deliberately does not retry blocked jaws, retry rotation at a stalled pose, or make a long return after a failed lift. Source barriers may prevent lift-anchor propagation.",
+          "applicability": "method == 'move_to' or method == 'set_gripper'",
+          "body": "values = dict(args)\nif method == 'move_to' and args['gripper'] < 0 and memory.get('repaired', False):\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    anchor = np.array(memory['anchor'], dtype=float)\n    target = np.array(args['xyz'], dtype=float)\n    if s.n_arms == 1 and np.linalg.norm(target[:2] - anchor[:2]) <= 0.6*u and target[2] > anchor[2] + 0.5*u:\n        values['xyz'] = [float(anchor[0]), float(anchor[1]), float(target[2])]\n        values['step_clip'] = min(args['step_clip'] if args.get('step_clip') is not None else 0.4*u, 0.4*u)\n    memory['repaired'] = False\nresult = original(values)\nif method == 'set_gripper':\n    if not args['close']:\n        memory['repaired'] = False\n    elif not result.terminated and not result.truncated and not result.grasp_constraint and result.jaw_opening_final <= 0.04 and not memory.get('retried', False):\n        s = robo.state(arm=args.get('arm', 0))\n        u = 0.01 * s.world_scale\n        if s.n_arms == 1 and not s.holding and s.grasp_point is not None and s.steps_left >= 24:\n            g = np.array(s.grasp_point, dtype=float)\n            if np.linalg.norm(np.array(s.tip_pos) - g) <= 0.4*u:\n                memory['retried'] = True\n                opened = robo.set_gripper(False, arm=args.get('arm', 0), steps=1)\n                if not opened.terminated and not opened.truncated:\n                    seated = robo.move_to(g.tolist(), gripper=1.0, arm=args.get('arm', 0), tol=0.02*u, step_clip=0.3*u, max_steps=2)\n                    if not seated.terminated and not seated.truncated:\n                        values['steps'] = 4\n                        result = original(values)\n                        if not result.terminated and not result.truncated:\n                            live = robo.state(arm=args.get('arm', 0))\n                            memory['anchor'] = live.tip_pos\n                            memory['repaired'] = True\nreturn result"
+        }
+      ],
+      "rationale": "Group the local approach/closure/lift dependency while cutting before explicit observation and release. The failure evidence concerns acquiring and maintaining contact, whereas the successful object transport and old reaching example argue against replacing whole trajectories. The two versions distinguish preventive contact geometry from a bounded evidence-triggered retry. All measurements and retries use paid public calls; no group crosses a native source barrier."
+    },
+    {
+      "id": "o0_single_s1_motion_locality",
+      "parents": [],
+      "structure": {
+        "cut_expression": "length >= 1",
+        "max_statements": 1,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "clearance_speed_live_descent_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Isolate motion changes from closure and release. Recover slack on genuinely empty, elevated traversals, but retain a precise live target for the final contact approach. Excluding already-held objects protects the observed successful transport; excluding missing grasp points preserves the old direct-reaching program.",
+          "failure_boundary": "No changes to closed-gripper motion, bimanual calls, pure reaching, or release. The faster traversal requires both current and target tips to be well above the live grasp point. This does not detect or repair a failed closure.",
+          "applicability": "method == 'move_to' and args['gripper'] >= 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif s.n_arms == 1 and not s.holding and s.grasp_point is not None:\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point, dtype=float)\n    target = np.array(args['xyz'], dtype=float)\n    tip = np.array(s.tip_pos, dtype=float)\n    fine = np.linalg.norm(target[:2] - g[:2]) <= 0.4*u and abs(target[2] - g[2]) <= 0.4*u\n    if fine:\n        values['xyz'] = g.tolist()\n        values['tol'] = min(args['tol'] if args.get('tol') is not None else 0.02*u, 0.02*u)\n        values['step_clip'] = min(args['step_clip'] if args.get('step_clip') is not None else 0.4*u, 0.3*u)\n    elif min(tip[2], target[2]) >= g[2] + 1.5*u and np.linalg.norm(target - tip) >= 2.0*u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "symmetric_yaw_contact_local_v2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Use the documented pi-equivalent grasp orientation to select a shorter rotation during an already-declared yaw-aligned hover, rather than adding a new orientation channel. At a final approach, refresh the contact point but do not initiate a new rotation repair. This targets alignment/contact locally instead of adding closure retries or changing traversal speed.",
+          "failure_boundary": "Requires an explicit non-null target_yaw on an open-gripper move and a live single-arm grasp point. It leaves unaligned flat-pad programs, held-object transport, pure reaching, and pitch-mode calls untouched. It cannot guarantee rotation at an IK-limited pose and never appends a rotation retry.",
+          "applicability": "method == 'move_to' and args['gripper'] >= 0 and args.get('target_yaw') != None and args.get('target_pitch') == None",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif s.n_arms == 1 and not s.holding and s.grasp_point is not None and s.object_yaw is not None:\n    u = 0.01 * s.world_scale\n    g = np.array(s.grasp_point, dtype=float)\n    target = np.array(args['xyz'], dtype=float)\n    near_axis = np.linalg.norm(target[:2] - g[:2]) <= 0.4*u\n    if near_axis and target[2] >= g[2] + 1.5*u and s.tip_pos[2] >= g[2] + u:\n        declared_error = (float(args['target_yaw']) - s.object_yaw + 0.5*math.pi) % math.pi - 0.5*math.pi\n        if abs(declared_error) <= 0.15:\n            delta = (s.object_yaw - s.tip_euler[2] + 0.5*math.pi) % math.pi - 0.5*math.pi\n            values['target_yaw'] = s.tip_euler[2] + delta\n    elif near_axis and abs(target[2] - g[2]) <= 0.4*u:\n        values['xyz'] = g.tolist()\n        values['tol'] = min(args['tol'] if args.get('tol') is not None else 0.02*u, 0.02*u)\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Singleton boundaries prevent an approach optimization from occupying a whole grasp-and-lift group and require no cross-statement memory. These versions test speed/clearance and yaw-symmetry interventions separately. They are behaviorally different from the contact-chain candidate: neither changes closure, performs extra robot actions, nor rewrites a closed-gripper lift. The broader failure diagnosis remains uncertain because the supplied failed trace begins at transport."
+    }
+  ]
+}

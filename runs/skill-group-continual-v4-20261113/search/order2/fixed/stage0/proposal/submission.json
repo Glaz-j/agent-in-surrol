@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o2_fixed_s0_live_receiver",
+      "parents": [],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "live_yaw_receiver_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed development episode ends with an empty receiving jaw and the object still near the handoff region; the truncated trace does not establish the precise cause. Verified operating evidence identifies live grasp-link drift and lateral contact during receiver approach as relevant dependencies. This version refreshes receiver geometry between hover and descent without adding motion calls or extending their budgets.",
+          "failure_boundary": "Requires an explicitly yaw-controlled open approach to establish applicability and a paid observation that the other arm holds the object. Does not repair donor acquisition, unreachable targets, or a handoff that has already dropped the object. It deliberately leaves the successful explicit-pitch path unchanged.",
+          "applicability": "memory.get('live_receiver_active', False) or (method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') != None and args.get('target_pitch') == None)",
+          "body": "memory['live_receiver_active'] = True\nvalues = dict(args)\nif method == 'move_to' and args['gripper'] > 0 and args.get('target_pitch') == None:\n    arm = args.get('arm', 0)\n    if args.get('target_yaw') != None or memory.get('receiver_arm', -1) == arm:\n        s = robo.state(arm=arm)\n        if s.n_arms == 2 and not s.holding and s.grasp_point != None:\n            peer = robo.state(arm=1-arm)\n            if peer.holding:\n                u = 0.01 * s.world_scale\n                g = s.grasp_point\n                t = args['xyz']\n                lateral = math.sqrt((t[0]-g[0])**2 + (t[1]-g[1])**2)\n                if lateral <= u and t[2] >= g[2]-0.25*u:\n                    memory['receiver_arm'] = arm\n                    old_g = memory.get('receiver_grasp', g)\n                    landing = abs(t[2]-g[2]) <= 0.5*u or abs(t[2]-old_g[2]) <= 0.5*u\n                    if landing:\n                        values['xyz'] = list(g)\n                        clip = args.get('step_clip')\n                        values['step_clip'] = min(0.4*u, clip if clip != None else 0.4*u)\n                        tol = args.get('tol')\n                        values['tol'] = min(0.02*u, tol if tol != None else 0.02*u)\n                    else:\n                        values['xyz'] = [g[0], g[1], t[2]]\n                    if args.get('target_yaw') != None and s.object_yaw != None:\n                        delta = math.atan2(math.sin(s.object_yaw-s.tip_euler[2]), math.cos(s.object_yaw-s.tip_euler[2]))\n                        if delta > math.pi/2:\n                            delta -= math.pi\n                        elif delta < -math.pi/2:\n                            delta += math.pi\n                        values['target_yaw'] = s.tip_euler[2] + delta\n                    memory['receiver_grasp'] = g\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "bounded_contact_arrival_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "A short final descent followed by closure can close above the grasp point when the servo has not converged. The fixed four-statement groups can retain this local arrival policy through the following closure and lift without treating a missing pre-lift constraint as failure. This is a bounded call-budget adjustment, not an additional grasp attempt.",
+          "failure_boundary": "Only increases short, open, unrotated near-grasp moves when at least sixteen steps remain. It does not infer yaw versus pitch from task identity, introduce a rotation channel, change closure timing, or repair alignment. Explicit-pitch moves and their successful source sequence remain native.",
+          "applicability": "memory.get('contact_arrival_active', False) or (method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None and group.get('has_grip', False)) or (method == 'set_gripper' and args['close'])",
+          "body": "memory['contact_arrival_active'] = True\nvalues = dict(args)\nif method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None and args['max_steps'] < 6:\n    s = robo.state(arm=args.get('arm', 0))\n    if not s.holding and s.grasp_point != None and s.steps_left >= 16:\n        u = 0.01 * s.world_scale\n        g = s.grasp_point\n        t = args['xyz']\n        target_error = math.sqrt((t[0]-g[0])**2 + (t[1]-g[1])**2 + (t[2]-g[2])**2)\n        travel = math.sqrt((s.tip_pos[0]-t[0])**2 + (s.tip_pos[1]-t[1])**2 + (s.tip_pos[2]-t[2])**2)\n        if target_error <= 0.25*u and travel > 0.1*u:\n            values['max_steps'] = 6\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Fixed-structure, low-intervention proposal: synchronize the yaw receiver's hover and final descent with live grasp geometry and choose the equivalent nearby yaw, while a separate local version gives short unrotated contact moves enough opportunity to converge. No added motion calls in either version. The observed failed terminal state motivates handoff-local investigation but is not treated as proof of a particular failure mechanism. Explicit pitch behavior is preserved."
+    },
+    {
+      "id": "o2_fixed_s0_staged_receiver",
+      "parents": [],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "staged_yaw_receiver_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Verified operating evidence says lateral insertion at object height can push the object out of the donor's jaws. Unlike the budget-neutral live-target version, this version measures receiver lateral error and, only when needed and affordable, spends a bounded native move correcting above the grasp point before descending. Group memory carries yaw-approach provenance and the previous grasp height into the subsequent call.",
+          "failure_boundary": "Needs an explicit yaw approach, an empty receiver, and a currently holding donor. A staged correction is attempted only with at least sixteen remaining steps and lateral tip error above one quarter of a unit. It cannot recover an already dropped object or guarantee workspace reachability. Extra motion has real episode cost; no retry is triggered merely by holding=False immediately after closure.",
+          "applicability": "memory.get('staged_receiver_active', False) or (method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') != None and args.get('target_pitch') == None)",
+          "body": "memory['staged_receiver_active'] = True\nvalues = dict(args)\nif method == 'move_to' and args['gripper'] > 0 and args.get('target_pitch') == None:\n    arm = args.get('arm', 0)\n    if args.get('target_yaw') != None or memory.get('receiver_arm', -1) == arm:\n        s = robo.state(arm=arm)\n        if s.n_arms == 2 and not s.holding and s.grasp_point != None:\n            peer = robo.state(arm=1-arm)\n            if peer.holding:\n                u = 0.01 * s.world_scale\n                g = s.grasp_point\n                t = args['xyz']\n                lateral = math.sqrt((t[0]-g[0])**2 + (t[1]-g[1])**2)\n                if lateral <= u and t[2] >= g[2]-0.25*u:\n                    memory['receiver_arm'] = arm\n                    old_g = memory.get('receiver_grasp', g)\n                    landing = abs(t[2]-g[2]) <= 0.5*u or abs(t[2]-old_g[2]) <= 0.5*u\n                    if args.get('target_yaw') != None and s.object_yaw != None:\n                        delta = math.atan2(math.sin(s.object_yaw-s.tip_euler[2]), math.cos(s.object_yaw-s.tip_euler[2]))\n                        if delta > math.pi/2:\n                            delta -= math.pi\n                        elif delta < -math.pi/2:\n                            delta += math.pi\n                        values['target_yaw'] = s.tip_euler[2] + delta\n                    if landing:\n                        tip_error = math.sqrt((s.tip_pos[0]-g[0])**2 + (s.tip_pos[1]-g[1])**2)\n                        if tip_error > 0.25*u and s.steps_left >= 16:\n                            high = max(s.tip_pos[2], g[2]+0.8*u)\n                            stage_values = dict(values)\n                            stage_values['xyz'] = [g[0], g[1], high]\n                            stage_values['step_clip'] = 0.8*u\n                            stage_values['max_steps'] = 3\n                            staged = original(stage_values)\n                            if staged.terminated or staged.truncated:\n                                return staged\n                            if not staged.reached:\n                                return staged\n                            s = robo.state(arm=arm)\n                            peer = robo.state(arm=1-arm)\n                            if not peer.holding or s.grasp_point == None:\n                                return staged\n                            g = s.grasp_point\n                        values['xyz'] = list(g)\n                        clip = args.get('step_clip')\n                        values['step_clip'] = min(0.4*u, clip if clip != None else 0.4*u)\n                        tol = args.get('tol')\n                        values['tol'] = min(0.02*u, tol if tol != None else 0.02*u)\n                        if s.steps_left >= 16:\n                            values['max_steps'] = max(args['max_steps'], 6)\n                    else:\n                        values['xyz'] = [g[0], g[1], t[2]]\n                    memory['receiver_grasp'] = g\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "bounded_contact_arrival_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "A short final descent followed by closure can close above the grasp point when the servo has not converged. The fixed four-statement groups can retain this local arrival policy through the following closure and lift without treating a missing pre-lift constraint as failure. This is a bounded call-budget adjustment, not an additional grasp attempt.",
+          "failure_boundary": "Only increases short, open, unrotated near-grasp moves when at least sixteen steps remain. It does not infer yaw versus pitch from task identity, introduce a rotation channel, change closure timing, or repair alignment. Explicit-pitch moves and their successful source sequence remain native.",
+          "applicability": "memory.get('contact_arrival_active', False) or (method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None and group.get('has_grip', False)) or (method == 'set_gripper' and args['close'])",
+          "body": "memory['contact_arrival_active'] = True\nvalues = dict(args)\nif method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') == None and args.get('target_pitch') == None and args['max_steps'] < 6:\n    s = robo.state(arm=args.get('arm', 0))\n    if not s.holding and s.grasp_point != None and s.steps_left >= 16:\n        u = 0.01 * s.world_scale\n        g = s.grasp_point\n        t = args['xyz']\n        target_error = math.sqrt((t[0]-g[0])**2 + (t[1]-g[1])**2 + (t[2]-g[2])**2)\n        travel = math.sqrt((s.tip_pos[0]-t[0])**2 + (s.tip_pos[1]-t[1])**2 + (s.tip_pos[2]-t[2])**2)\n        if target_error <= 0.25*u and travel > 0.1*u:\n            values['max_steps'] = 6\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Same required grouping and the exact same bounded-arrival version as the first proposal, but a behaviorally distinct receiver policy: explicitly pay for a hover-height lateral correction when live geometry demonstrates that direct descent would be diagonal. This tests whether safe contact staging repairs the observed empty-receiver outcome at acceptable cost, rather than changing grouping or treating task identity as a feature. No claimed validation beyond the supplied evidence."
+    }
+  ]
+}

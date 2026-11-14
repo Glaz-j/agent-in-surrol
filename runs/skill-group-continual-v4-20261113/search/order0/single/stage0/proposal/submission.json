@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o0_single_s0_local_motion",
+      "parents": [],
+      "structure": {
+        "cut_expression": "True",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "empty_clearance_speed_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The verified reach calls already succeed at the maximum native step clip; leave those calls unchanged. The documented cost model supports faster empty-handed travel, but not faster contact approaches. This version accelerates only geometrically clear travel without extending any call budget.",
+          "failure_boundary": "Does not repair a missed grasp, orientation stall, held-object transport or an unreachable target. A state query adds cost even when no change is warranted. Clearance is checked against public grasp geometry, not against an unavailable obstacle map.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) > 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\ntarget = np.array(args['xyz'])\ndistance = float(np.linalg.norm(target - np.array(s.tip_pos)))\nclear = s.grasp_point is None\nif s.grasp_point is not None:\n    clear = target[2] >= s.grasp_point[2] + 2.0*u and s.tip_pos[2] >= s.grasp_point[2] + 2.0*u\nif not s.holding and clear and distance > 2.0*u:\n    clip = args.get('step_clip')\n    if clip is None:\n        clip = 0.4*u\n    values['step_clip'] = min(u, max(clip, 0.8*u))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "short_position_tail_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Both verified reach episodes terminate successfully in six steps, so successful native calls need no intervention. This alternative repairs only a small positional shortfall after an otherwise rotation-converged open-jaw move, keeping the repair local rather than grouping unrelated actions.",
+          "failure_boundary": "A bounded continuation is a proposal, not a demonstrated improvement in the supplied episodes. It must not retry an orientation stall, a large workspace residual, a terminal result or a closed-gripper move. It spends at most two additional simulator steps and does not guarantee arrival.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) > 0",
+          "body": "result = original(args)\nif not result.terminated and not result.truncated and not result.reached and result.angle_reached:\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    if not s.holding and not s.terminated and not s.truncated and s.steps_left >= 6 and result.final_dist <= 0.2*u:\n        values = dict(args)\n        values['max_steps'] = 2\n        result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Single-statement groups isolate servo tuning and bounded continuation from closure, lift and downstream observations. The supplied runtime evidence establishes that the reach path already works, not that a broader controller is needed. These two alternatives preserve terminal successful calls while testing different local cost-versus-completion tradeoffs."
+    },
+    {
+      "id": "o0_single_s0_grasp_dependency",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release",
+        "max_statements": 8,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "contact_precision_dwell_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The source places descent and closure in the same cell. The public operating evidence identifies exact grasp-point height, slow final descent and adequate closure dwell as dependencies. Share evidence of a reached contact approach with a subsequent closure when native barriers permit; do not infer failed grasping from a pre-lift holding flag.",
+          "failure_boundary": "Only snaps an open, empty-handed approach already within a quarter unit vertically and a fifth unit laterally of the live grasp point. It does not invent orientation channels or move distant targets. Memory cannot cross cells, barriers or helper invocations, and closure changes are withheld when no matching reached descent was recorded.",
+          "applicability": "method == 'move_to' or method == 'set_gripper'",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nif method == 'move_to':\n    memory['contact_arm'] = -1\n    contact = False\n    if args.get('gripper', -1) > 0:\n        s = robo.state(arm=arm)\n        u = 0.01 * s.world_scale\n        if not s.holding and s.grasp_point is not None:\n            g = np.array(s.grasp_point)\n            target = np.array(args['xyz'])\n            lateral = float(np.linalg.norm(target[:2] - g[:2]))\n            if lateral <= 0.2*u and abs(target[2] - g[2]) <= 0.25*u and s.tip_pos[2] >= g[2] - 0.02*u:\n                values['xyz'] = g.tolist()\n                clip = args.get('step_clip')\n                tol = args.get('tol')\n                values['step_clip'] = min(0.3*u, clip if clip is not None else 0.4*u)\n                values['tol'] = min(0.02*u, tol if tol is not None else 0.02*u)\n                contact = True\n    result = original(values)\n    if contact and result.reached:\n        memory['contact_arm'] = arm\nelse:\n    if args.get('close', True) and memory.get('contact_arm', -1) == arm:\n        values['steps'] = max(4, args.get('steps', 4))\n    result = original(values)\n    memory['contact_arm'] = -1\nreturn result"
+        },
+        {
+          "id": "closure_vertical_lift_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The source's closure and first lift have a genuine physical dependency: closure alone does not create holding, and the lift must keep the jaw command closed. This alternative records a near-contact closure and protects the next same-arm vertical lift, rather than changing the preceding descent.",
+          "failure_boundary": "No retry is triggered by grasp_constraint=False. Only the immediately subsequent move on the closing arm can be changed, and only when it is an upward near-vertical lift from the recorded contact geometry. General transport, intentional releases, bimanual moves and failed approach repair remain native. Structural barriers can prevent coordination.",
+          "applicability": "method == 'move_to' or method == 'set_gripper'",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nif method == 'set_gripper':\n    memory['lift_arm'] = -1\n    if args.get('close', True):\n        s = robo.state(arm=arm)\n        u = 0.01 * s.world_scale\n        if not s.holding and s.grasp_point is not None:\n            error = float(np.linalg.norm(np.array(s.tip_pos) - np.array(s.grasp_point)))\n            if error <= 0.2*u:\n                memory['lift_arm'] = arm\n                memory['contact_point'] = s.grasp_point\n                memory['unit'] = u\n                values['steps'] = max(4, args.get('steps', 4))\n    result = original(values)\n    if result.terminated or result.truncated:\n        memory['lift_arm'] = -1\nelse:\n    if memory.get('lift_arm', -1) == arm:\n        g = np.array(memory['contact_point'])\n        u = memory['unit']\n        target = np.array(args['xyz'])\n        lateral = float(np.linalg.norm(target[:2] - g[:2]))\n        if lateral <= 0.2*u and target[2] > g[2] + 0.25*u:\n            values['gripper'] = -1.0\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.4*u, clip if clip is not None else 0.4*u)\n    memory['lift_arm'] = -1\n    result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Compared with single-call isolation, this candidate preserves straight-line descent/closure/lift opportunities within the supplied source cell. Observations and releases end coordination, and native barriers remain intact. Its two alternatives target distinct documented grasp dependencies: precise contact before closure versus maintaining closure during the first vertical lift. Neither uses task identity or claims unobserved grasp validation."
+    }
+  ]
+}

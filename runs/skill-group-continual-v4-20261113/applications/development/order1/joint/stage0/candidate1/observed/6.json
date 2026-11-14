@@ -1,0 +1,597 @@
+{
+  "kind": "compiled",
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 2,
+    "task": "PegTransfer",
+    "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed2.json",
+    "bundle_file_sha256": "5c42afda68878984f754ed998d54007426b90ae59aff89ebab146c4bd30c1a97",
+    "source_policy_sha256": "8c97581be0e143661f23873358f4878e162db7e7cf344d69d9c70145dc0b1036",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_ae15894c2b63b346_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"def hs_guard_0_move_to(method, args, memory, features, group):\\n    return args['gripper'] > 0\\n\\ndef hs_version_0_move_to(method, args, memory, features, group, original):\\n    values = dict(args)\\n    s = robo.state(arm=args.get('arm', 0))\\n    u = 0.01 * s.world_scale\\n    target = np.array(args['xyz'], dtype=float)\\n    g = s.grasp_point\\n    if not s.holding and g is not None:\\n        contact_target = float(np.linalg.norm(target - np.array(g))) <= 0.5 * u\\n        above_grasp = float(np.linalg.norm(target[:2] - np.array(g[:2]))) <= 0.5 * u and target[2] >= g[2]\\n        if args.get('target_yaw') is not None and s.object_yaw is not None and (contact_target or above_grasp):\\n            yaw_error = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\\n            values['target_yaw'] = s.tip_euler[2] + yaw_error\\n            if contact_target:\\n                values['xyz'] = list(g)\\n                tolerance = args.get('tol')\\n                values['tol'] = min(0.01 * u, 0.02 * u if tolerance is None else tolerance)\\n                clip = args.get('step_clip')\\n                values['step_clip'] = min(0.3 * u, 0.4 * u if clip is None else clip)\\n        if not contact_target and above_grasp and (target[2] >= s.tip_pos[2]) and (float(np.linalg.norm(target - np.array(s.tip_pos))) > 2 * u):\\n            values['step_clip'] = u\\n    result = original(values)\\n    return result\\n\\ndef hs_guard_1_move_to(method, args, memory, features, group):\\n    return args['gripper'] < 0\\n\\ndef hs_version_1_move_to(method, args, memory, features, group, original):\\n    values = dict(args)\\n    s = robo.state(arm=args.get('arm', 0))\\n    u = 0.01 * s.world_scale\\n    p = s.place_point\\n    target = np.array(args['xyz'], dtype=float)\\n    if s.holding and p is not None:\\n        offset = float(np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])))\\n        lateral = float(np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])))\\n        near_place = float(np.linalg.norm(target[:2] - np.array(p[:2]))) <= 0.75 * u\\n        if offset > 0.02 * u and lateral > u and near_place:\\n            target[0] = p[0]\\n            target[1] = p[1]\\n            values['xyz'] = target.tolist()\\n            clip = args.get('step_clip')\\n            values['step_clip'] = min(0.7 * u, 0.4 * u if clip is None else clip)\\n    result = original(values)\\n    return result\\nimport json\\nhs_policy = {'kind': 'fixed', 'version': 'original'}\\nhs_version_scopes = {'local_open_alignment_v1': 'psm', 'local_held_fixture_transport_v1': 'psm'}\\nhs_counter = [0]\\n\\ndef hs_choose(context, method, args):\\n    if context['version'] is not None:\\n        return context['version']\\n    index = hs_counter[0]\\n    hs_counter[0] += 1\\n    context['index'] = index\\n    group = context['group']\\n    selected = 'original'\\n    features = None\\n    observed_step = None\\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\\n    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))\\n    if observe:\\n        state = robo.state(arm=args.get('arm', 0))\\n        scale = max(1e-06, state.world_scale)\\n        tip = state.tip_pos\\n        holding = float(state.holding)\\n        arms = robo.n_arms / 2.0\\n        observed_step = state.step\\n        target = args.get('xyz', args.get('xyz0'))\\n        target_distance = 0.0\\n        target_height = 0.0\\n        if target is not None:\\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))\\n            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))\\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\\n        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 0.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]\\n        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):\\n            selected = hs_policy['version']\\n        elif hs_policy['kind'] == 'learned':\\n            best = hs_policy['threshold']\\n            for version in sorted(hs_policy['models']):\\n                model = hs_policy['models'][version]\\n                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])\\n                if supported:\\n                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])\\n                    if value > best:\\n                        selected = version\\n                        best = value\\n    if hs_version_scopes.get(selected) != group['scope']:\\n        selected = 'original'\\n    context['features'] = features\\n    context['version'] = selected\\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\\n    return selected\\n\\ndef hs_native_move_to(values):\\n    return robo.move_to(xyz=values['xyz'], gripper=values['gripper'], arm=values['arm'], target_yaw=values['target_yaw'], target_pitch=values['target_pitch'], tol=values['tol'], step_clip=values['step_clip'], max_steps=values['max_steps'])\\n\\ndef hs_call_move_to(context, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\\n    args = {'xyz': arg0, 'gripper': arg1, 'arm': arg2, 'target_yaw': arg3, 'target_pitch': arg4, 'tol': arg5, 'step_clip': arg6, 'max_steps': arg7}\\n    selected = hs_choose(context, 'move_to', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    if selected == 'local_open_alignment_v1' and hs_guard_0_move_to('move_to', args, context['memory'], features, group):\\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))\\n        result = hs_version_0_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)\\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))\\n        return result\\n    if selected == 'local_held_fixture_transport_v1' and hs_guard_1_move_to('move_to', args, context['memory'], features, group):\\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))\\n        result = hs_version_1_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)\\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))\\n        return result\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': False}, sort_keys=True))\\n    return hs_native_move_to(args)\\n\\ndef hs_native_set_gripper(values):\\n    return robo.set_gripper(close=values['close'], arm=values['arm'], steps=values['steps'])\\n\\ndef hs_call_set_gripper(context, arg0, arg1, arg2):\\n    args = {'close': arg0, 'arm': arg1, 'steps': arg2}\\n    selected = hs_choose(context, 'set_gripper', args)\\n    features = list(context['features']) if context['features'] is not None else None\\n    group = json.loads(json.dumps(context['group']))\\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'set_gripper', 'applied': False}, sort_keys=True))\\n    return hs_native_set_gripper(args)\\n\\ns = robo.state()\\nprint(s)\\nu = 0.01 * s.world_scale\\ng = np.array(s.grasp_point)\\np = np.array(s.place_point)\\nhigh = g[2] + 3.5 * u\\nprint('Plan: hover/turn ~13, descend ~9, close 4, lift ~9, transfer ~8, release 6 = ~49 steps; free travel at full speed saves margin.')\\nhs_context_0 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nprint(hs_call_move_to(hs_context_0, arg0=[g[0], g[1], g[2] + 2.5 * u], arg1=1, arg3=s.object_yaw, arg6=u, arg7=15, arg2=0, arg4=None, arg5=None))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_ae15894c2b63b346_02",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"hs_context_1 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nprint('Descend', hs_call_move_to(hs_context_1, arg0=g.tolist(), arg1=1, arg3=s.object_yaw, arg6=0.3 * u, arg7=10, arg2=0, arg4=None, arg5=None))\\nhs_context_2 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['set_gripper'], 'roles': {'set_gripper': ['close', 'arm', 'steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': True, 'has_both': False, 'key': '208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nprint('Close', hs_call_set_gripper(hs_context_2, arg0=True, arg2=4, arg1=0))\\nhs_context_3 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nprint('Lift', hs_call_move_to(hs_context_3, arg0=[g[0], g[1], high], arg1=-1, arg7=10, arg2=0, arg3=None, arg4=None, arg5=None, arg6=None))\\nprint(robo.state())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_ae15894c2b63b346_03",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"hs_context_4 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\nprint('Transport', hs_call_move_to(hs_context_4, arg0=[p[0], p[1], high], arg1=-1, arg6=0.8 * u, arg7=10, arg2=0, arg3=None, arg4=None, arg5=None))\\nif not robo.done:\\n    hs_context_5 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['set_gripper'], 'roles': {'set_gripper': ['close', 'arm', 'steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': True, 'has_both': False, 'key': '208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\\n    print('Release onto peg', hs_call_set_gripper(hs_context_5, arg0=False, arg2=6, arg1=0))\\nprint(robo.state())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_ae15894c2b63b346_04",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"Transferred the block to the target peg and released it. The simulator confirmed success at step 41 of 50.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "4e21926bedd180719ee27213f933b935b832984f2c53d3dabd3f3aa37ac123bb",
+    "proposal_refs": [
+      {
+        "study_manifest_sha256": "b3a2bd96b95b08e98f99b0771b60900811f0e949ccf20a1f69fe946d168be9e9",
+        "path": "search/order1/joint/stage0/proposal/submission.json",
+        "sha256": "63238818e6f3d96bfcd13af7c928f142e31db22be350bc71da9b0fe9d790d5d7"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "PegTransfer",
+      "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+      "parent_policy_sha256": "8c97581be0e143661f23873358f4878e162db7e7cf344d69d9c70145dc0b1036",
+      "cells": [
+        {
+          "title": "source-0",
+          "code": "def hs_guard_0_move_to(method, args, memory, features, group):\n    return args['gripper'] > 0\n\ndef hs_version_0_move_to(method, args, memory, features, group, original):\n    values = dict(args)\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    g = s.grasp_point\n    if not s.holding and g is not None:\n        contact_target = float(np.linalg.norm(target - np.array(g))) <= 0.5 * u\n        above_grasp = float(np.linalg.norm(target[:2] - np.array(g[:2]))) <= 0.5 * u and target[2] >= g[2]\n        if args.get('target_yaw') is not None and s.object_yaw is not None and (contact_target or above_grasp):\n            yaw_error = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n            values['target_yaw'] = s.tip_euler[2] + yaw_error\n            if contact_target:\n                values['xyz'] = list(g)\n                tolerance = args.get('tol')\n                values['tol'] = min(0.01 * u, 0.02 * u if tolerance is None else tolerance)\n                clip = args.get('step_clip')\n                values['step_clip'] = min(0.3 * u, 0.4 * u if clip is None else clip)\n        if not contact_target and above_grasp and (target[2] >= s.tip_pos[2]) and (float(np.linalg.norm(target - np.array(s.tip_pos))) > 2 * u):\n            values['step_clip'] = u\n    result = original(values)\n    return result\n\ndef hs_guard_1_move_to(method, args, memory, features, group):\n    return args['gripper'] < 0\n\ndef hs_version_1_move_to(method, args, memory, features, group, original):\n    values = dict(args)\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None:\n        offset = float(np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])))\n        lateral = float(np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])))\n        near_place = float(np.linalg.norm(target[:2] - np.array(p[:2]))) <= 0.75 * u\n        if offset > 0.02 * u and lateral > u and near_place:\n            target[0] = p[0]\n            target[1] = p[1]\n            values['xyz'] = target.tolist()\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.7 * u, 0.4 * u if clip is None else clip)\n    result = original(values)\n    return result\nimport json\nhs_policy = {'kind': 'fixed', 'version': 'original'}\nhs_version_scopes = {'local_open_alignment_v1': 'psm', 'local_held_fixture_transport_v1': 'psm'}\nhs_counter = [0]\n\ndef hs_choose(context, method, args):\n    if context['version'] is not None:\n        return context['version']\n    index = hs_counter[0]\n    hs_counter[0] += 1\n    context['index'] = index\n    group = context['group']\n    selected = 'original'\n    features = None\n    observed_step = None\n    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]\n    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))\n    if observe:\n        state = robo.state(arm=args.get('arm', 0))\n        scale = max(1e-06, state.world_scale)\n        tip = state.tip_pos\n        holding = float(state.holding)\n        arms = robo.n_arms / 2.0\n        observed_step = state.step\n        target = args.get('xyz', args.get('xyz0'))\n        target_distance = 0.0\n        target_height = 0.0\n        if target is not None:\n            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))\n            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))\n        goal = state.goal_dist if state.goal_dist is not None else 0.0\n        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 0.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]\n        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):\n            selected = hs_policy['version']\n        elif hs_policy['kind'] == 'learned':\n            best = hs_policy['threshold']\n            for version in sorted(hs_policy['models']):\n                model = hs_policy['models'][version]\n                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])\n                if supported:\n                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])\n                    if value > best:\n                        selected = version\n                        best = value\n    if hs_version_scopes.get(selected) != group['scope']:\n        selected = 'original'\n    context['features'] = features\n    context['version'] = selected\n    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))\n    return selected\n\ndef hs_native_move_to(values):\n    return robo.move_to(xyz=values['xyz'], gripper=values['gripper'], arm=values['arm'], target_yaw=values['target_yaw'], target_pitch=values['target_pitch'], tol=values['tol'], step_clip=values['step_clip'], max_steps=values['max_steps'])\n\ndef hs_call_move_to(context, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):\n    args = {'xyz': arg0, 'gripper': arg1, 'arm': arg2, 'target_yaw': arg3, 'target_pitch': arg4, 'tol': arg5, 'step_clip': arg6, 'max_steps': arg7}\n    selected = hs_choose(context, 'move_to', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    if selected == 'local_open_alignment_v1' and hs_guard_0_move_to('move_to', args, context['memory'], features, group):\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))\n        result = hs_version_0_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))\n        return result\n    if selected == 'local_held_fixture_transport_v1' and hs_guard_1_move_to('move_to', args, context['memory'], features, group):\n        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))\n        result = hs_version_1_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)\n        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))\n        return result\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': False}, sort_keys=True))\n    return hs_native_move_to(args)\n\ndef hs_native_set_gripper(values):\n    return robo.set_gripper(close=values['close'], arm=values['arm'], steps=values['steps'])\n\ndef hs_call_set_gripper(context, arg0, arg1, arg2):\n    args = {'close': arg0, 'arm': arg1, 'steps': arg2}\n    selected = hs_choose(context, 'set_gripper', args)\n    features = list(context['features']) if context['features'] is not None else None\n    group = json.loads(json.dumps(context['group']))\n    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'set_gripper', 'applied': False}, sort_keys=True))\n    return hs_native_set_gripper(args)\n\ns = robo.state()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\np = np.array(s.place_point)\nhigh = g[2] + 3.5 * u\nprint('Plan: hover/turn ~13, descend ~9, close 4, lift ~9, transfer ~8, release 6 = ~49 steps; free travel at full speed saves margin.')\nhs_context_0 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nprint(hs_call_move_to(hs_context_0, arg0=[g[0], g[1], g[2] + 2.5 * u], arg1=1, arg3=s.object_yaw, arg6=u, arg7=15, arg2=0, arg4=None, arg5=None))"
+        },
+        {
+          "title": "source-1",
+          "code": "hs_context_1 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nprint('Descend', hs_call_move_to(hs_context_1, arg0=g.tolist(), arg1=1, arg3=s.object_yaw, arg6=0.3 * u, arg7=10, arg2=0, arg4=None, arg5=None))\nhs_context_2 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['set_gripper'], 'roles': {'set_gripper': ['close', 'arm', 'steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': True, 'has_both': False, 'key': '208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nprint('Close', hs_call_set_gripper(hs_context_2, arg0=True, arg2=4, arg1=0))\nhs_context_3 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nprint('Lift', hs_call_move_to(hs_context_3, arg0=[g[0], g[1], high], arg1=-1, arg7=10, arg2=0, arg3=None, arg4=None, arg5=None, arg6=None))\nprint(robo.state())"
+        },
+        {
+          "title": "source-2",
+          "code": "hs_context_4 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\nprint('Transport', hs_call_move_to(hs_context_4, arg0=[p[0], p[1], high], arg1=-1, arg6=0.8 * u, arg7=10, arg2=0, arg3=None, arg4=None, arg5=None))\nif not robo.done:\n    hs_context_5 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['set_gripper'], 'roles': {'set_gripper': ['close', 'arm', 'steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': True, 'has_both': False, 'key': '208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc'}, 'memory': {}, 'version': None, 'features': None, 'index': None}\n    print('Release onto peg', hs_call_set_gripper(hs_context_5, arg0=False, arg2=6, arg1=0))\nprint(robo.state())"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "Transferred the block to the target peg and released it. The simulator confirmed success at step 41 of 50."
+      },
+      "candidate_sha256": "ae15894c2b63b346c65495636776455cd706bdeb2248bb6425e96724f6a60fd9"
+    },
+    "sha256": "e22e75368d6bdda97212b5487f13d670230d5a6e2adf43ebc1ad14bfc8953415"
+  },
+  "graph": {
+    "structure": {
+      "cut_expression": "True",
+      "max_statements": 1,
+      "interface_mode": "role_set"
+    },
+    "interface_scope": "psm",
+    "groups": [
+      {
+        "index": 0,
+        "context": "hs_context_0",
+        "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a",
+        "descriptor": {
+          "scope": "psm",
+          "interface_mode": "role_set",
+          "methods": [
+            "move_to"
+          ],
+          "roles": {
+            "move_to": [
+              "xyz",
+              "gripper",
+              "arm",
+              "target_yaw",
+              "target_pitch",
+              "tol",
+              "step_clip",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": false,
+          "has_both": false,
+          "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a"
+        },
+        "source_statement_paths": [
+          [
+            0,
+            7
+          ]
+        ],
+        "source_ast_sha256": "3b68129929d93ea5e12d293561d6cc1e7ab50af578a472d79af0a3aac5c02fa8"
+      },
+      {
+        "index": 1,
+        "context": "hs_context_1",
+        "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a",
+        "descriptor": {
+          "scope": "psm",
+          "interface_mode": "role_set",
+          "methods": [
+            "move_to"
+          ],
+          "roles": {
+            "move_to": [
+              "xyz",
+              "gripper",
+              "arm",
+              "target_yaw",
+              "target_pitch",
+              "tol",
+              "step_clip",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": false,
+          "has_both": false,
+          "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a"
+        },
+        "source_statement_paths": [
+          [
+            1,
+            0
+          ]
+        ],
+        "source_ast_sha256": "bd254b0ff72a176c2703d593cbf3417fa66ec94c85712dfd80286b622e02b264"
+      },
+      {
+        "index": 2,
+        "context": "hs_context_2",
+        "key": "208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc",
+        "descriptor": {
+          "scope": "psm",
+          "interface_mode": "role_set",
+          "methods": [
+            "set_gripper"
+          ],
+          "roles": {
+            "set_gripper": [
+              "close",
+              "arm",
+              "steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": true,
+          "has_both": false,
+          "key": "208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc"
+        },
+        "source_statement_paths": [
+          [
+            1,
+            1
+          ]
+        ],
+        "source_ast_sha256": "4afbf833c43d46e8fe38f5f6c150355a9ebbc49d0ce74e2a5d40e337007ac073"
+      },
+      {
+        "index": 3,
+        "context": "hs_context_3",
+        "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a",
+        "descriptor": {
+          "scope": "psm",
+          "interface_mode": "role_set",
+          "methods": [
+            "move_to"
+          ],
+          "roles": {
+            "move_to": [
+              "xyz",
+              "gripper",
+              "arm",
+              "target_yaw",
+              "target_pitch",
+              "tol",
+              "step_clip",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": false,
+          "has_both": false,
+          "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a"
+        },
+        "source_statement_paths": [
+          [
+            1,
+            2
+          ]
+        ],
+        "source_ast_sha256": "283665910c46a557ec95f2130754018ac3b51e0ed658b255b37e7638d072e62f"
+      },
+      {
+        "index": 4,
+        "context": "hs_context_4",
+        "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a",
+        "descriptor": {
+          "scope": "psm",
+          "interface_mode": "role_set",
+          "methods": [
+            "move_to"
+          ],
+          "roles": {
+            "move_to": [
+              "xyz",
+              "gripper",
+              "arm",
+              "target_yaw",
+              "target_pitch",
+              "tol",
+              "step_clip",
+              "max_steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": false,
+          "has_both": false,
+          "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a"
+        },
+        "source_statement_paths": [
+          [
+            2,
+            0
+          ]
+        ],
+        "source_ast_sha256": "5699f96bb330a9166dc94981746e43c6133cad73bf994e3b171f610730946024"
+      },
+      {
+        "index": 5,
+        "context": "hs_context_5",
+        "key": "208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc",
+        "descriptor": {
+          "scope": "psm",
+          "interface_mode": "role_set",
+          "methods": [
+            "set_gripper"
+          ],
+          "roles": {
+            "set_gripper": [
+              "close",
+              "arm",
+              "steps"
+            ]
+          },
+          "action_count": 1,
+          "statement_count": 1,
+          "has_grip": true,
+          "has_both": false,
+          "key": "208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc"
+        },
+        "source_statement_paths": [
+          [
+            2,
+            1,
+            "body",
+            0
+          ]
+        ],
+        "source_ast_sha256": "bd076f391ef3de551f50a5969af9e378a8af8a49e97348e814a99e279e71d508"
+      }
+    ],
+    "sites": [
+      {
+        "path": [
+          0,
+          8,
+          6
+        ],
+        "group": 0,
+        "method": "move_to",
+        "source_ast_sha256": "6869a5fbcbdff594ed5364aa2d5484f2ab91daf4169a7dcc5149e55f5188971a",
+        "bindings": {
+          "arg0": "[g[0], g[1], g[2] + 2.5 * u]",
+          "arg1": "1",
+          "arg3": "s.object_yaw",
+          "arg6": "u",
+          "arg7": "15",
+          "arg2": "0",
+          "arg4": "None",
+          "arg5": "None"
+        }
+      },
+      {
+        "path": [
+          1,
+          1,
+          16
+        ],
+        "group": 1,
+        "method": "move_to",
+        "source_ast_sha256": "a14870dc6f46952e3c3dc10ab90e8630df7e76062b37f8cd669238ad079b47ae",
+        "bindings": {
+          "arg0": "g.tolist()",
+          "arg1": "1",
+          "arg3": "s.object_yaw",
+          "arg6": "0.3 * u",
+          "arg7": "10",
+          "arg2": "0",
+          "arg4": "None",
+          "arg5": "None"
+        }
+      },
+      {
+        "path": [
+          1,
+          2,
+          14
+        ],
+        "group": 2,
+        "method": "set_gripper",
+        "source_ast_sha256": "82330342b6620aa49b8c42d4c5f6b1ff2bfc8fc1262aece8961af7122528d2c3",
+        "bindings": {
+          "arg0": "True",
+          "arg2": "4",
+          "arg1": "0"
+        }
+      },
+      {
+        "path": [
+          1,
+          3,
+          13
+        ],
+        "group": 3,
+        "method": "move_to",
+        "source_ast_sha256": "a8a9ac7ac707a35bc9984e44863913457027d2bc60c4db428c24e69e4f945e5f",
+        "bindings": {
+          "arg0": "[g[0], g[1], high]",
+          "arg1": "-1",
+          "arg7": "10",
+          "arg2": "0",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None",
+          "arg6": "None"
+        }
+      },
+      {
+        "path": [
+          2,
+          1,
+          18
+        ],
+        "group": 4,
+        "method": "move_to",
+        "source_ast_sha256": "31a9e23d1818df273c3d012508627e19296696b600e97cc86822a4b061c670e8",
+        "bindings": {
+          "arg0": "[p[0], p[1], high]",
+          "arg1": "-1",
+          "arg6": "0.8 * u",
+          "arg7": "10",
+          "arg2": "0",
+          "arg3": "None",
+          "arg4": "None",
+          "arg5": "None"
+        }
+      },
+      {
+        "path": [
+          2,
+          1,
+          "body",
+          3,
+          29
+        ],
+        "group": 5,
+        "method": "set_gripper",
+        "source_ast_sha256": "ae304c9e7f2c0191884a08b4913b49e26cb1e3b41bf3919079857ec322ea1b3e",
+        "bindings": {
+          "arg0": "False",
+          "arg2": "6",
+          "arg1": "0"
+        }
+      }
+    ],
+    "interfaces": {
+      "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a": {
+        "scope": "psm",
+        "interface_mode": "role_set",
+        "methods": [
+          "move_to"
+        ],
+        "roles": {
+          "move_to": [
+            "xyz",
+            "gripper",
+            "arm",
+            "target_yaw",
+            "target_pitch",
+            "tol",
+            "step_clip",
+            "max_steps"
+          ]
+        },
+        "action_count": 1,
+        "statement_count": 1,
+        "has_grip": false,
+        "has_both": false,
+        "key": "2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a"
+      },
+      "208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc": {
+        "scope": "psm",
+        "interface_mode": "role_set",
+        "methods": [
+          "set_gripper"
+        ],
+        "roles": {
+          "set_gripper": [
+            "close",
+            "arm",
+            "steps"
+          ]
+        },
+        "action_count": 1,
+        "statement_count": 1,
+        "has_grip": true,
+        "has_both": false,
+        "key": "208af203fd078384eecb60923c8672298dc96f3ae10492e92e3bc8fc270212fc"
+      }
+    },
+    "signatures": {
+      "move_to": {
+        "positional": [
+          "xyz",
+          "gripper"
+        ],
+        "roles": [
+          "xyz",
+          "gripper",
+          "arm",
+          "target_yaw",
+          "target_pitch",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "defaults": {
+          "arm": "0",
+          "target_yaw": "None",
+          "target_pitch": "None",
+          "tol": "None",
+          "step_clip": "None",
+          "max_steps": "40"
+        }
+      },
+      "move_to_both": {
+        "positional": [
+          "xyz0",
+          "gripper0",
+          "xyz1",
+          "gripper1"
+        ],
+        "roles": [
+          "xyz0",
+          "gripper0",
+          "xyz1",
+          "gripper1",
+          "target_angle0",
+          "target_angle1",
+          "tol",
+          "step_clip",
+          "max_steps"
+        ],
+        "defaults": {
+          "target_angle0": "None",
+          "target_angle1": "None",
+          "tol": "None",
+          "step_clip": "None",
+          "max_steps": "40"
+        }
+      },
+      "set_gripper": {
+        "positional": [
+          "close"
+        ],
+        "roles": [
+          "close",
+          "arm",
+          "steps"
+        ],
+        "defaults": {
+          "close": "True",
+          "arm": "0",
+          "steps": "4"
+        }
+      },
+      "home": {
+        "positional": [],
+        "roles": [
+          "arm",
+          "max_steps"
+        ],
+        "defaults": {
+          "arm": "0",
+          "max_steps": "40"
+        }
+      }
+    },
+    "barriers": [],
+    "static_groups": 6,
+    "static_calls": 6,
+    "unique_interfaces": 2,
+    "direct_native_actions": 6,
+    "unwrapped_native_actions": 0,
+    "adapter": {
+      "path": "repro/code_as_action/surrol_adapter.py",
+      "sha256": "61514ae567a7385020d13404955d3e3ee0c3ea90aab5ecad24c6830c9c67dde4"
+    },
+    "scope": "inline straight-line groups with explicit per-entry memory; structural sequence is not dynamic execution order; opaque statements remain native",
+    "sha256": "75763fcad7d5cebf3e0619d11010927d42f3745e3e3a90f1f806f9967703d691"
+  },
+  "versions": [
+    {
+      "id": "local_open_alignment_v1",
+      "parents": [],
+      "scope": "psm",
+      "rationale": "Use the current grasp link and the nearest equivalent requested yaw before an open approach. Unlike the contact-chain candidate, this performs no extra motion or cross-call repair and cannot spend a retry budget.",
+      "failure_boundary": "Only supplies a yaw when the source already supplied that channel. A near-contact target is refreshed only within a small neighborhood of the public grasp point. No rotation is imposed on the successful unaligned soft-object program, and paired-arm calls remain native.",
+      "applicability": "method == 'move_to' and args['gripper'] > 0",
+      "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\ntarget = np.array(args['xyz'], dtype=float)\ng = s.grasp_point\nif not s.holding and g is not None:\n    contact_target = float(np.linalg.norm(target - np.array(g))) <= 0.5*u\n    above_grasp = float(np.linalg.norm(target[:2] - np.array(g[:2]))) <= 0.5*u and target[2] >= g[2]\n    if args.get('target_yaw') is not None and s.object_yaw is not None and (contact_target or above_grasp):\n        yaw_error = (s.object_yaw - s.tip_euler[2] + math.pi/2) % math.pi - math.pi/2\n        values['target_yaw'] = s.tip_euler[2] + yaw_error\n        if contact_target:\n            values['xyz'] = list(g)\n            tolerance = args.get('tol')\n            values['tol'] = min(0.01*u, 0.02*u if tolerance is None else tolerance)\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.3*u, 0.4*u if clip is None else clip)\n    if not contact_target and above_grasp and target[2] >= s.tip_pos[2] and float(np.linalg.norm(target - np.array(s.tip_pos))) > 2*u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+    },
+    {
+      "id": "local_held_fixture_transport_v1",
+      "parents": [],
+      "scope": "psm",
+      "rationale": "A live held-object check distinguishes transport from a failed lift. For geometrically identified fixture placement, update only a nearby lateral placement target from the placing arm and moderate lateral carry speed. This addresses the documented dependence of placement offsets on object pose without modifying the verified non-fixture delivery.",
+      "failure_boundary": "Does not manufacture a grasp when holding is false, change release order, or insert a descent. Acts only on a held object with a nonzero public place-point versus desired-goal lateral offset. Current target height is preserved so a moving grasp point cannot cause a second lift.",
+      "applicability": "method == 'move_to' and args['gripper'] < 0",
+      "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\np = s.place_point\ntarget = np.array(args['xyz'], dtype=float)\nif s.holding and p is not None:\n    offset = float(np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])))\n    lateral = float(np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])))\n    near_place = float(np.linalg.norm(target[:2] - np.array(p[:2]))) <= 0.75*u\n    if offset > 0.02*u and lateral > u and near_place:\n        target[0] = p[0]\n        target[1] = p[1]\n        values['xyz'] = target.tolist()\n        clip = args.get('step_clip')\n        values['step_clip'] = min(0.7*u, 0.4*u if clip is None else clip)\nresult = original(values)\nreturn result"
+    }
+  ],
+  "policy": {
+    "kind": "fixed",
+    "version": "original"
+  },
+  "scope": "native method specialization with required suites, exit reachability, lexical binding retention and evaluated impossible guards; native validation unchanged"
+}

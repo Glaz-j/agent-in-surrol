@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o1_joint_s0_contact_chain",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release or length >= 4",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "contact_chain_live_recheck_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed episode transported with an empty jaw; the supplied tail does not identify when contact was lost. Keep descent, closure and lift together so a measured grasp-point displacement can be corrected before closing, and a pre-lift reference can be retained. This is a repair hypothesis, not a demonstrated success.",
+          "failure_boundary": "Corrects only small measured displacement following an open final approach. It does not retry an unreachable orientation, infer grasp failure from holding immediately after closure, or attempt a full regrasp after transport. Opaque barriers may prevent memory sharing.",
+          "applicability": "group['has_grip'] and (method == 'move_to' or method == 'set_gripper')",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nif method == 'set_gripper':\n    result = original(values)\n    if args['close']:\n        memory['closed_arm'] = arm\n        memory['closure_empty'] = result.jaw_opening_final < 0.04 and not result.grasp_constraint\n    else:\n        memory['closed_arm'] = -1\nelif method == 'move_to':\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    g = s.grasp_point\n    target = np.array(args['xyz'], dtype=float)\n    final_approach = args['gripper'] > 0 and not s.holding and g is not None and np.linalg.norm(target - np.array(g)) <= 0.6*u\n    lift = args['gripper'] < 0 and memory.get('closed_arm', -1) == arm and memory.get('contact_arm', -1) == arm and target[2] > s.tip_pos[2] + 0.5*u and np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])) <= 0.25*u\n    if lift:\n        target[2] = min(target[2], memory['contact_z'] + 3.5*u)\n        values['xyz'] = target.tolist()\n        if not memory.get('closure_empty', False):\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.5*u, max(0.4*u, 0.4*u if clip is None else clip))\n        memory['closed_arm'] = -1\n    result = original(values)\n    if final_approach and not result.terminated and not result.truncated:\n        live = robo.state(arm=arm)\n        gp = live.grasp_point\n        if gp is not None:\n            residual = float(np.linalg.norm(np.array(gp) - np.array(live.tip_pos)))\n            drift = float(np.linalg.norm(np.array(gp) - target))\n            if result.reached and result.angle_reached and not live.holding and live.steps_left >= 28 and 0.04*u < residual <= 0.5*u and drift > 0.04*u:\n                correction = dict(args)\n                correction['xyz'] = list(gp)\n                correction['step_clip'] = 0.3*u\n                correction['tol'] = 0.02*u\n                correction['max_steps'] = min(args['max_steps'], 3)\n                result = original(correction)\n                if not result.terminated and not result.truncated:\n                    live = robo.state(arm=arm)\n                    gp = live.grasp_point\n            if gp is not None:\n                memory['contact_arm'] = arm\n                memory['contact_z'] = gp[2]\nreturn result"
+        },
+        {
+          "id": "empty_high_transit_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Save budget on long empty-handed high traversals without accelerating the fine descent, closure or loaded motion. The public API explicitly permits full-speed empty travel.",
+          "failure_boundary": "Only changes a single-arm open move after a live holding check and geometric clearance check. It leaves descending contact approaches and all paired-arm calls unchanged.",
+          "applicability": "not group['has_grip'] and method == 'move_to' and args['gripper'] > 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\ntarget = np.array(args['xyz'], dtype=float)\ndistance = float(np.linalg.norm(target - np.array(s.tip_pos)))\nclear = target[2] >= s.tip_pos[2]\nif s.grasp_point is not None:\n    clear = clear and target[2] >= s.grasp_point[2] + u\nif not s.holding and clear and distance > 2*u:\n    values['step_clip'] = u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Retain the native descend-close-lift chain, separated from observations and release. A single bounded paid correction responds to observed contact-target drift rather than the misleading immediate post-close holding flag. Group memory freezes the contact height before lift and limits vertical acceleration to closures without an empty-jaw signal. The separate transit version addresses runtime cost. The successful delivery remains the regression reference; neither repair effectiveness nor the cause of the failed grasp is established by the truncated feedback."
+    },
+    {
+      "id": "o1_joint_s0_local_geometry",
+      "parents": [],
+      "structure": {
+        "cut_expression": "True",
+        "max_statements": 1,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "local_open_alignment_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Use the current grasp link and the nearest equivalent requested yaw before an open approach. Unlike the contact-chain candidate, this performs no extra motion or cross-call repair and cannot spend a retry budget.",
+          "failure_boundary": "Only supplies a yaw when the source already supplied that channel. A near-contact target is refreshed only within a small neighborhood of the public grasp point. No rotation is imposed on the successful unaligned soft-object program, and paired-arm calls remain native.",
+          "applicability": "method == 'move_to' and args['gripper'] > 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\ntarget = np.array(args['xyz'], dtype=float)\ng = s.grasp_point\nif not s.holding and g is not None:\n    contact_target = float(np.linalg.norm(target - np.array(g))) <= 0.5*u\n    above_grasp = float(np.linalg.norm(target[:2] - np.array(g[:2]))) <= 0.5*u and target[2] >= g[2]\n    if args.get('target_yaw') is not None and s.object_yaw is not None and (contact_target or above_grasp):\n        yaw_error = (s.object_yaw - s.tip_euler[2] + math.pi/2) % math.pi - math.pi/2\n        values['target_yaw'] = s.tip_euler[2] + yaw_error\n        if contact_target:\n            values['xyz'] = list(g)\n            tolerance = args.get('tol')\n            values['tol'] = min(0.01*u, 0.02*u if tolerance is None else tolerance)\n            clip = args.get('step_clip')\n            values['step_clip'] = min(0.3*u, 0.4*u if clip is None else clip)\n    if not contact_target and above_grasp and target[2] >= s.tip_pos[2] and float(np.linalg.norm(target - np.array(s.tip_pos))) > 2*u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "local_held_fixture_transport_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "A live held-object check distinguishes transport from a failed lift. For geometrically identified fixture placement, update only a nearby lateral placement target from the placing arm and moderate lateral carry speed. This addresses the documented dependence of placement offsets on object pose without modifying the verified non-fixture delivery.",
+          "failure_boundary": "Does not manufacture a grasp when holding is false, change release order, or insert a descent. Acts only on a held object with a nonzero public place-point versus desired-goal lateral offset. Current target height is preserved so a moving grasp point cannot cause a second lift.",
+          "applicability": "method == 'move_to' and args['gripper'] < 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\np = s.place_point\ntarget = np.array(args['xyz'], dtype=float)\nif s.holding and p is not None:\n    offset = float(np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])))\n    lateral = float(np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])))\n    near_place = float(np.linalg.norm(target[:2] - np.array(p[:2]))) <= 0.75*u\n    if offset > 0.02*u and lateral > u and near_place:\n        target[0] = p[0]\n        target[1] = p[1]\n        values['xyz'] = target.tolist()\n        clip = args.get('step_clip')\n        values['step_clip'] = min(0.7*u, 0.4*u if clip is None else clip)\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Action-local boundaries isolate approach optimization from loaded fixture transport. This candidate uses pre-action geometry and yaw symmetry, never the other candidate's post-descent correction or closure memory. Its loaded version requires actual holding and leaves equal-place/goal geometry unchanged, protecting the observed successful delivery. The failed episode motivates checking contact and attachment but does not prove that alignment or placement was its root cause."
+    }
+  ]
+}

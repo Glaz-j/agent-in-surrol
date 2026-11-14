@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o1_fixed_s0_live_contact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "live_yaw_contact_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The failed episode completed transport and release with an empty jaw and the object still near its source; successful transport alone therefore does not establish a successful grasp. This preventive hypothesis refreshes a nearby, explicitly yaw-controlled descent from public grasp geometry and gives a position-confirmed closure five steps. Group memory connects the actual descent result to closure without treating a missing pre-lift constraint as failure. The non-yaw grasp program is left unchanged.",
+          "failure_boundary": "Not yet validated. A live grasp point and longer closure cannot guarantee bilateral contact or repair an unreachable orientation. This version does not retry rotation, infer failure from grasp_constraint=False, or perform post-lift recovery. It is restricted to a single arm and an explicitly requested yaw channel; it does not invent a rotation channel for other calls.",
+          "applicability": "group.get('has_grip', False) and (method == 'move_to' or method == 'set_gripper') and (memory.get('live_contact_active', False) or (method == 'move_to' and args.get('gripper', -1) > 0 and args.get('target_yaw') != None))",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nif method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') != None:\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    if s.n_arms == 1 and not s.holding and s.grasp_point is not None:\n        distance = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.grasp_point)))\n        if distance <= 0.75 * u:\n            memory['live_contact_active'] = True\n            memory['live_contact_arm'] = arm\n            memory['live_contact_arrived'] = False\n            values['xyz'] = list(s.grasp_point)\n            if s.object_yaw is not None:\n                values['target_yaw'] = s.object_yaw\n            clip = args.get('step_clip')\n            values['step_clip'] = min(clip if clip is not None else 0.4 * u, 0.3 * u)\n            tolerance = args.get('tol')\n            values['tol'] = min(tolerance if tolerance is not None else 0.02 * u, 0.02 * u)\nelif method == 'set_gripper' and args['close'] and memory.get('live_contact_arrived', False) and memory.get('live_contact_arm') == arm:\n    s = robo.state(arm=arm)\n    if not s.holding and s.steps_left >= 15:\n        values['steps'] = max(args['steps'], 5)\nresult = original(values)\nif method == 'move_to' and args['gripper'] > 0 and memory.get('live_contact_active', False) and memory.get('live_contact_arm') == arm:\n    memory['live_contact_arrived'] = result.reached\nelif method == 'set_gripper' and memory.get('live_contact_arm') == arm:\n    memory['live_contact_arrived'] = False\nreturn result"
+        },
+        {
+          "id": "empty_high_traverse_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The successful source already uses the measured hover, descent, closure and lift recipe. Full-speed travel is documented for an empty tool, so shorten only a long, elevated approach outside a grip-containing group, retaining its orientation, tolerance and call budget. This provides a cost-focused version without rewriting the successful non-yaw grasp sequence.",
+          "failure_boundary": "Not yet validated. A high endpoint does not prove an obstacle-free path; this version is limited to the supplied single-arm elevated approach pattern. It does not accelerate held-object transport, a final grasp descent, bimanual motion, or moves without public grasp geometry.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) > 0 and not group.get('has_grip', False)",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nif s.n_arms == 1 and not s.holding and s.grasp_point is not None:\n    distance = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.tip_pos)))\n    if distance > 3.0 * u and args['xyz'][2] >= s.grasp_point[2] + 1.0 * u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Preventive contact repair plus a narrowly scoped empty-travel optimization, under the required fixed four-statement grouping. The observed failure motivates checking grasp preparation rather than changing a transport target that was reached. Descent-result memory gates the extra closure dwell; the successful non-yaw contact sequence is preserved. These are proposed interventions, not claimed development successes."
+    },
+    {
+      "id": "o1_fixed_s0_empty_jaw_retry",
+      "parents": [],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "bounded_empty_jaw_retry_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Unlike preventive retargeting, preserve the original yaw descent and closure until the returned Gripper reports an almost fully collapsed, unattached jaw. That is stronger evidence of an empty grasp than grasp_constraint=False alone. Use the same group's earlier explicit yaw call to establish the legal orientation channel, then attempt one short, live-geometry reseat before the source lift. Every reopening, correction and reclosure is paid.",
+          "failure_boundary": "Not yet validated. The failed final jaw was empty, but the evidence does not establish whether contact was absent at closure or lost later; this repair addresses only the former. It requires a single arm, at least 27 remaining steps, a live grasp point within 0.6 motion units of the tip, and one attempt per group. A two-step correction may not converge, and the remaining native plan can still exhaust its budget. It does not interpret an ordinary blocked, unconstrained closure as failure.",
+          "applicability": "group.get('has_grip', False) and (method == 'move_to' or method == 'set_gripper') and (memory.get('retry_yaw_contact', False) or (method == 'move_to' and args.get('gripper', -1) > 0 and args.get('target_yaw') != None))",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nif method == 'move_to' and args['gripper'] > 0 and args.get('target_yaw') != None:\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    if s.n_arms == 1 and not s.holding and s.grasp_point is not None:\n        distance = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.grasp_point)))\n        if distance <= 0.75 * u:\n            memory['retry_yaw_contact'] = True\n            memory['retry_contact_arm'] = arm\nresult = original(values)\nif method == 'set_gripper' and args['close'] and memory.get('retry_contact_arm') == arm and not memory.get('contact_retry_used', False):\n    if not result.terminated and not result.truncated and not result.grasp_constraint and result.jaw_opening_final < 0.05:\n        s = robo.state(arm=arm)\n        u = 0.01 * s.world_scale\n        if s.n_arms == 1 and not s.holding and s.steps_left >= 27 and s.grasp_point is not None:\n            distance = float(np.linalg.norm(np.array(s.tip_pos) - np.array(s.grasp_point)))\n            if distance <= 0.6 * u:\n                memory['contact_retry_used'] = True\n                opened = robo.set_gripper(False, arm=arm, steps=2)\n                if not opened.terminated and not opened.truncated:\n                    fresh = robo.state(arm=arm)\n                    if fresh.grasp_point is not None and not fresh.holding:\n                        correction = robo.move_to(list(fresh.grasp_point), gripper=1, arm=arm, target_yaw=fresh.object_yaw, tol=0.02 * u, step_clip=0.3 * u, max_steps=2)\n                        if not correction.terminated and not correction.truncated and correction.reached:\n                            values['steps'] = 3\n                            result = original(values)\nreturn result"
+        },
+        {
+          "id": "empty_high_traverse_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The successful source already uses the measured hover, descent, closure and lift recipe. Full-speed travel is documented for an empty tool, so shorten only a long, elevated approach outside a grip-containing group, retaining its orientation, tolerance and call budget. This provides a cost-focused version without rewriting the successful non-yaw grasp sequence.",
+          "failure_boundary": "Not yet validated. A high endpoint does not prove an obstacle-free path; this version is limited to the supplied single-arm elevated approach pattern. It does not accelerate held-object transport, a final grasp descent, bimanual motion, or moves without public grasp geometry.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) > 0 and not group.get('has_grip', False)",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nif s.n_arms == 1 and not s.holding and s.grasp_point is not None:\n    distance = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.tip_pos)))\n    if distance > 3.0 * u and args['xyz'][2] >= s.grasp_point[2] + 1.0 * u:\n        values['step_clip'] = u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Evidence-triggered local retry rather than unconditional preparation changes. The fixed group carries only an observed yaw-channel/arm association and a one-retry latch from approach to closure; no future source arguments or cross-group state are read. Native Gripper fields distinguish a collapsed jaw from the expected pre-lift absence of a constraint. The shared travel version preserves a controlled comparison while the contact intervention is behaviorally different."
+    }
+  ]
+}

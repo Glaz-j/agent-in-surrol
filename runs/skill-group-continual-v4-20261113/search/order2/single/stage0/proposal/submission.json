@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o2_single_s0_approach_local",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release or next_release",
+        "max_statements": 6,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "yaw_equivalent_approach",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "A local, low-cost alternative: choose the nearest equivalent grasp yaw on explicitly yaw-controlled approaches. The API documents pi-equivalent grasps and the cost and occasional failure of rotation. Leave the successful pitch-controlled program unchanged.",
+          "failure_boundary": "Does not repair stale descent coordinates, failed contact, or a tool pose that cannot rotate. No yaw channel is inferred from task identity or proprioception.",
+          "applicability": "method == 'move_to' and args.get('target_yaw') != None and args.get('gripper', -1) > 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif not s.holding and s.grasp_point is not None and s.object_yaw is not None:\n    delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n    values['target_yaw'] = s.tip_euler[2] + delta\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "live_receiver_approach",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Coordinate the yaw-bearing hover, subsequent descent and closure. The failed development rollout delivered with an empty recipient; operating evidence identifies lateral contact, sliding and stale handoff coordinates as repair dependencies. Refresh only a nearby recipient approach while another arm actually holds the object, and give closure the documented four-step duration.",
+          "failure_boundary": "Cannot recover a dropped object or an unreachable handoff. Target replacement is restricted to nearby geometry and an explicitly established yaw-mode group. A false holding signal immediately after closure is not treated as grasp failure.",
+          "applicability": "(method == 'move_to' and args.get('gripper', -1) > 0 and (args.get('target_yaw') != None or memory.get('yaw_arm', -1) == args.get('arm', 0))) or (method == 'set_gripper' and args.get('close', True) and memory.get('yaw_arm', -1) == args.get('arm', 0))",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\nif method == 'move_to':\n    if args.get('target_yaw') is not None:\n        memory['yaw_arm'] = arm\n    if not s.holding and s.grasp_point is not None and s.object_yaw is not None:\n        delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n        values['target_yaw'] = s.tip_euler[2] + delta\n        if s.n_arms == 2:\n            donor = robo.state(arm=1-arm)\n            target = list(args['xyz'])\n            g = s.grasp_point\n            horizontal = math.sqrt((target[0]-g[0])**2 + (target[1]-g[1])**2)\n            if donor.holding and horizontal <= u:\n                target[0] = g[0]\n                target[1] = g[1]\n                if abs(target[2]-g[2]) <= 0.5*u:\n                    target[2] = g[2]\n                    values['tol'] = 0.02*u\n                    values['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.4*u)\n                    memory['descent'] = True\n                values['xyz'] = target\n    result = original(values)\n    memory['position_reached'] = result.reached\n    memory['angle_reached'] = result.angle_reached\nelse:\n    if memory.get('descent', False) and memory.get('position_reached', False) and not s.holding and s.steps_left >= 8:\n        values['steps'] = max(args.get('steps', 4), 4)\n    result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Separate release from approach/closure so a local grasp repair cannot reinterpret an intentional donor opening. Straight-line hover, descent and closure share just enough memory to establish the rotation channel and descent outcome. The conservative version changes only yaw; the broader version refreshes moving receiver geometry. Neither changes the successful pitch handoff. Development evidence establishes one failed empty-recipient delivery, not the exact earlier failure point; these are alternatives for validation, not claimed verified repairs."
+    },
+    {
+      "id": "o2_single_s0_handoff_contact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or next_observe or release",
+        "max_statements": 8,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "contact_dwell_before_release",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Retain closure evidence through the immediately following donor release. When the receiver has plausible two-jaw contact but not yet a constraint, briefly maintain its closure while the donor still holds. This tests contact settling without changing approach geometry or repeating a rotation at a stalled pose.",
+          "failure_boundary": "Blocked jaws are only a hint. This version deliberately does not retry a fully collapsed empty jaw, infer failure solely from holding=False, or release a donor early. It cannot repair an already missed descent; extra dwell is used only with budget reserve.",
+          "applicability": "(method == 'move_to' and args.get('target_yaw') != None and args.get('gripper', -1) > 0) or (method == 'set_gripper' and memory.get('receiver', -1) >= 0)",
+          "body": "values = dict(args)\nif method == 'move_to':\n    memory['receiver'] = args.get('arm', 0)\n    result = original(values)\nelse:\n    receiver = memory['receiver']\n    arm = args.get('arm', 0)\n    if not args.get('close', True) and arm != receiver and memory.get('closed', False) and memory.get('blocked', False) and 0.05 < memory.get('jaw', 0.0) < 0.35 and not memory.get('settled', False):\n        donor = robo.state(arm=arm)\n        receiving = robo.state(arm=receiver)\n        if donor.n_arms == 2 and donor.holding and not receiving.holding and donor.steps_left >= 12:\n            memory['settled'] = True\n            settle = robo.set_gripper(True, arm=receiver, steps=2)\n            if settle.terminated or settle.truncated:\n                return settle\n    result = original(values)\n    if args.get('close', True) and arm == receiver:\n        memory['closed'] = True\n        memory['blocked'] = result.jaws_blocked\n        memory['jaw'] = result.jaw_opening_final\nreturn result"
+        },
+        {
+          "id": "tracked_contact_handoff",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "A stronger handoff alternative combines live receiver descent targeting, bounded position-only refinement and conditional contact settling before donor release. The public evidence supports correcting after carry-induced sliding, checking reached, and keeping close-new-before-open-old order. Unlike the approach-local candidate, the release action can use the actual closure result.",
+          "failure_boundary": "No repair is attempted without explicit yaw-mode evidence, a nearby grasp target and a live holding donor. Position refinement is attempted once only, never repeats an unreachable rotation, and requires spare steps. Contact settling is not a holding proof. Pitch-mode source behavior remains native.",
+          "applicability": "(method == 'move_to' and args.get('gripper', -1) > 0 and (args.get('target_yaw') != None or memory.get('receiver', -1) == args.get('arm', 0))) or (method == 'set_gripper' and memory.get('receiver', -1) >= 0)",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\nif method == 'move_to':\n    if args.get('target_yaw') is not None:\n        memory['receiver'] = arm\n    s = robo.state(arm=arm)\n    u = 0.01*s.world_scale\n    fine = False\n    if not s.holding and s.n_arms == 2 and s.grasp_point is not None and s.object_yaw is not None:\n        donor = robo.state(arm=1-arm)\n        g = s.grasp_point\n        target = list(args['xyz'])\n        horizontal = math.sqrt((target[0]-g[0])**2 + (target[1]-g[1])**2)\n        if donor.holding and horizontal <= u:\n            target[0] = g[0]\n            target[1] = g[1]\n            delta = (s.object_yaw-s.tip_euler[2]+math.pi/2) % math.pi-math.pi/2\n            values['target_yaw'] = s.tip_euler[2]+delta\n            if abs(target[2]-g[2]) <= 0.5*u:\n                target[2] = g[2]\n                values['tol'] = 0.02*u\n                values['step_clip'] = min(args.get('step_clip') or 0.4*u, 0.4*u)\n                fine = True\n            values['xyz'] = target\n    result = original(values)\n    if fine and not result.reached and not result.terminated and not result.truncated and result.final_dist <= 0.4*u and not memory.get('refined', False):\n        after = robo.state(arm=arm)\n        if after.steps_left >= 14:\n            memory['refined'] = True\n            values['target_yaw'] = None\n            values['max_steps'] = 2\n            result = original(values)\n    memory['fine_reached'] = fine and result.reached\nelse:\n    receiver = memory['receiver']\n    if args.get('close', True) and arm == receiver and memory.get('fine_reached', False):\n        s = robo.state(arm=arm)\n        if s.steps_left >= 10:\n            values['steps'] = max(args.get('steps', 4), 4)\n    if not args.get('close', True) and arm != receiver and memory.get('closed', False) and memory.get('blocked', False) and 0.05 < memory.get('jaw', 0.0) < 0.35 and not memory.get('settled', False):\n        donor = robo.state(arm=arm)\n        receiving = robo.state(arm=receiver)\n        if donor.n_arms == 2 and donor.holding and not receiving.holding and donor.steps_left >= 12:\n            memory['settled'] = True\n            settle = robo.set_gripper(True, arm=receiver, steps=2)\n            if settle.terminated or settle.truncated:\n                return settle\n    result = original(values)\n    if args.get('close', True) and arm == receiver:\n        memory['closed'] = True\n        memory['blocked'] = result.jaws_blocked\n        memory['jaw'] = result.jaw_opening_final\nreturn result"
+        }
+      ],
+      "rationale": "Include donor release in the straight-line handoff group because receiver contact quality matters before that irreversible action. Cut immediately after release and at observations; never carry evidence across cells or into later delivery. The contact-only version isolates a cheap settling hypothesis, while the tracked version also repairs nearby moving-target and incomplete-descent errors. The failed rollout's native state, rather than its contradictory success summary, motivates the contact boundary. Both alternatives preserve the already successful explicit-pitch path and require validation against the paid-step budget."
+    }
+  ]
+}

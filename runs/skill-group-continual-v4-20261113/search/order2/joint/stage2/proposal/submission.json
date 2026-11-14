@@ -1,0 +1,64 @@
+{
+  "candidates": [
+    {
+      "id": "o2_joint_s2_verified_contact",
+      "parents": [],
+      "structure": {
+        "cut_expression": "observe or release or length >= 8",
+        "max_statements": 8,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "contact_lift_repair_s2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Keep descent, closure and lift together so the native move establishes the rotation channel, closure records the pre-lift grasp point, and only a completed lift can trigger a missed-grasp repair. The failed release trace shows empty jaws and an object left behind, but does not establish exactly which earlier phase failed.",
+          "failure_boundary": "Single-arm contact groups only. A missing constraint immediately after closing is not failure. Recovery requires a nonterminal upward lift, a fresh negative holding observation, enough estimated budget for recovery and delivery, and no earlier retry in this invocation. This cannot repair a failure first discovered in a later source cell.",
+          "applicability": "features['arm_count'] == 0.5 and group['has_grip'] and (method == 'move_to' or method == 'set_gripper')",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\nif method == 'set_gripper':\n    if args['close'] and not s.holding and s.grasp_point is not None:\n        g = list(s.grasp_point)\n        gap = float(np.linalg.norm(np.array(s.tip_pos) - np.array(g)))\n        if 0.04*u < gap <= 0.75*u and s.steps_left >= 10:\n            yaw = s.object_yaw if memory.get('rot_kind') == 'yaw' else None\n            correction = robo.move_to(g, 1.0, arm=arm, target_yaw=yaw, step_clip=0.3*u, max_steps=4)\n            if correction.terminated or correction.truncated:\n                result = robo.set_gripper\n            memory['correction_reached'] = correction.reached\n        memory['anchor'] = g\n        memory['closed'] = True\n        values['steps'] = min(20, max(4, args['steps']))\n    elif not args['close']:\n        memory['closed'] = False\n    result = original(values)\n    return result\nif args['gripper'] >= 0 and not s.holding and s.grasp_point is not None:\n    gap = float(np.linalg.norm(np.array(args['xyz']) - np.array(s.grasp_point)))\n    if gap <= 0.2*u:\n        values['xyz'] = list(s.grasp_point)\n        if args.get('target_yaw') is not None:\n            values['target_yaw'] = s.object_yaw\nresult = original(values)\nmemory['rot_kind'] = result.rot_kind\nanchor = memory.get('anchor')\nif args['gripper'] < 0 and memory.get('closed', False) and anchor is not None and not memory.get('retried', False) and not result.terminated and not result.truncated:\n    upward = args['xyz'][2] > anchor[2] + 0.5*u\n    vertical = abs(args['xyz'][0]-anchor[0]) + abs(args['xyz'][1]-anchor[1]) <= 0.5*u\n    if upward and vertical:\n        after = robo.state(arm=arm)\n        memory['lift_holding'] = after.holding\n        if not after.holding and after.grasp_point is not None:\n            g = list(after.grasp_point)\n            down = float(np.linalg.norm(np.array(after.tip_pos)-np.array(g)))\n            up = float(np.linalg.norm(np.array(values['xyz'])-np.array(g)))\n            delivery = float(np.linalg.norm(np.array(values['xyz'])-np.array(after.desired_goal)))\n            need = int(math.ceil(down/(0.5*u))) + int(math.ceil(up/(0.4*u))) + int(math.ceil(delivery/(0.4*u))) + 12\n            if after.steps_left >= max(20, need) and down <= 4.0*u:\n                memory['retried'] = True\n                opened = robo.set_gripper(False, arm=arm, steps=1)\n                if not opened.terminated and not opened.truncated:\n                    fresh = robo.state(arm=arm)\n                    if fresh.grasp_point is not None:\n                        yaw = fresh.object_yaw if result.rot_kind == 'yaw' else None\n                        descent = robo.move_to(list(fresh.grasp_point), 1.0, arm=arm, target_yaw=yaw, step_clip=0.5*u, max_steps=10)\n                        if not descent.terminated and not descent.truncated and descent.reached:\n                            closed = robo.set_gripper(True, arm=arm, steps=4)\n                            if not closed.terminated and not closed.truncated:\n                                result = original(values)\nreturn result"
+        },
+        {
+          "id": "live_receiver_contact_s2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The old dual-arm failure also leaves the object at the handoff rather than the destination. Use live receiver geometry while the donor is still holding, and carry the documented rotation channel from approach to closure. The public operating evidence supports a small pitch-mode receiver offset and refreshing yaw-mode grasp geometry after sliding.",
+          "failure_boundary": "Only repairs a nearby empty receiver with a publicly verified holding donor. It does not infer ownership from the entry observation, alter donor release order, assume holding must be true immediately after receiver closure, or communicate across source cells. Far-away and already-held-arm actions stay native.",
+          "applicability": "features['arm_count'] == 1.0 and (method == 'move_to' or (method == 'set_gripper' and args['close']))",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\npeer = robo.state(arm=1-arm)\nu = 0.01*s.world_scale\nif not s.holding and peer.holding and s.grasp_point is not None:\n    g = list(s.grasp_point)\n    kind = memory.get('rot_kind')\n    if method == 'move_to':\n        if args.get('target_pitch') is not None:\n            kind = 'pitch'\n            memory['pitch'] = args['target_pitch']\n        elif args.get('target_yaw') is not None:\n            kind = 'yaw'\n    if kind == 'pitch':\n        g[0] += 0.0008*s.world_scale\n    if method == 'move_to' and args['gripper'] >= 0:\n        horizontal = abs(args['xyz'][0]-g[0]) + abs(args['xyz'][1]-g[1])\n        dz = args['xyz'][2]-s.grasp_point[2]\n        if horizontal <= 0.6*u and -0.2*u <= dz <= 0.6*u:\n            values['xyz'] = [g[0], g[1], g[2] + (dz if dz > 0.08*u else 0.0)]\n            if kind == 'yaw':\n                values['target_yaw'] = s.object_yaw\n            memory['receiver'] = arm\n    elif method == 'set_gripper':\n        gap = float(np.linalg.norm(np.array(s.tip_pos)-np.array(g)))\n        if gap <= 0.75*u:\n            values['steps'] = min(20, max(4, args['steps']))\n            memory['receiver'] = arm\nresult = original(values)\nif method == 'move_to':\n    memory['rot_kind'] = result.rot_kind\n    memory['approach_reached'] = result.reached\nelif method == 'set_gripper':\n    memory['receiver_blocked'] = result.jaws_blocked\nreturn result"
+        }
+      ],
+      "rationale": "A contact chain preserves the real close-to-lift dependency and allows one budget-gated recovery instead of declaring success from transport reachability. Release ends a chain; observations and native barriers prevent evidence from silently leaking across independent phases. Separate versions distinguish single-arm acquisition from a live dual-arm receiver."
+    },
+    {
+      "id": "o2_joint_s2_local_completion",
+      "parents": [],
+      "structure": {
+        "cut_expression": "1",
+        "max_statements": 1,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "single_close_dwell_s2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Test a cheaper preventive alternative to lift-triggered recovery: use the documented five-step closure dwell when a single empty arm is already at its live grasp point. This targets contact formation without perturbing approach paths, orientation channels or successful transport.",
+          "failure_boundary": "No recentering, orientation inference or retry. It cannot repair an off-target descent or a failed handoff. The extra dwell is restricted to near-contact closures with budget slack; a false grasp_constraint is not treated as failure.",
+          "applicability": "method == 'set_gripper' and args['close'] and features['arm_count'] == 0.5",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nif not s.holding and s.grasp_point is not None:\n    u = 0.01*s.world_scale\n    gap = float(np.linalg.norm(np.array(s.tip_pos)-np.array(s.grasp_point)))\n    if gap <= 0.12*u and s.steps_left >= 20:\n        values['steps'] = min(20, max(5, args['steps']))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "verified_empty_travel_s2",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Recover the preventive dwell cost on genuinely empty high traversals using the documented full-unit travel cap. Unlike a group-wide speed change, this rechecks physical ownership and excludes contact-height travel and a holding peer.",
+          "failure_boundary": "Only single-arm move_to calls with an open command are accelerated. Final descent, held transport, simultaneous motion and receiver travel next to a holding donor retain their native tuning. Native targets, tolerances and per-call step budgets are unchanged.",
+          "applicability": "method == 'move_to' and args['gripper'] >= 0 and not features['holding'] and features['incoming_target_distance'] > 3.0",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01*s.world_scale\nempty = not s.holding\nif s.n_arms == 2:\n    peer = robo.state(arm=1-arm)\n    empty = empty and not peer.holding\nsafe_height = s.grasp_point is None\nif s.grasp_point is not None:\n    safe_height = args['xyz'][2] >= s.grasp_point[2]+u and s.tip_pos[2] >= s.grasp_point[2]+0.5*u\nif empty and safe_height:\n    values['step_clip'] = u\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Singleton boundaries isolate a small contact-dwell intervention from a free-travel cost intervention. This is behaviorally distinct from chain recovery: no extra trajectories or closure retries are inserted, and no stale group memory is needed. The successful new object-retrieval trace argues for preserving its transport, while the failed fixture traces justify testing acquisition rather than changing the already-reached delivery target."
+    }
+  ]
+}

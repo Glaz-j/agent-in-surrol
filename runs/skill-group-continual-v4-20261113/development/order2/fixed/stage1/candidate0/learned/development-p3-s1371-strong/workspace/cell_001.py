@@ -1,0 +1,134 @@
+def hs_guard_0_move_to(method, args, memory, features, group):
+    return args.get('gripper', -1) > 0 and args.get('target_pitch') == None
+
+def hs_version_0_move_to(method, args, memory, features, group, original):
+    values = dict(args)
+    s = robo.state(arm=args.get('arm', 0))
+    if s.n_arms == 1 and (not s.holding) and (s.grasp_point is not None):
+        u = 0.01 * s.world_scale
+        g = s.grasp_point
+        target = np.array(args['xyz'])
+        lateral = float(np.linalg.norm(np.array(s.tip_pos[:2]) - np.array(g[:2])))
+        contact_target = float(np.linalg.norm(target - np.array(g))) <= 0.1 * u
+        clip = args.get('step_clip')
+        if clip is None:
+            clip = 0.4 * u
+        if contact_target and lateral <= 0.2 * u and (s.tip_pos[2] > g[2] + u) and (clip < 0.4 * u):
+            values['step_clip'] = 0.4 * u
+    result = original(values)
+    return result
+
+def hs_guard_1_move_to(method, args, memory, features, group):
+    return args.get('gripper', -1) > 0 and args.get('target_yaw') != None and (args.get('target_pitch') == None) or (memory.get('yaw_tracking', False) and True)
+
+def hs_version_1_move_to(method, args, memory, features, group, original):
+    values = dict(args)
+    tracked_move = False
+    if args.get('gripper', -1) > 0 and args.get('target_pitch') is None:
+        arm = args.get('arm', 0)
+        s = robo.state(arm=arm)
+        eligible = args.get('target_yaw') is not None or memory.get('receiver_arm', -1) == arm
+        if s.n_arms == 2 and (not s.holding) and (s.grasp_point is not None) and eligible:
+            donor = robo.state(arm=1 - arm)
+            if donor.holding and s.object_yaw is not None:
+                u = 0.01 * s.world_scale
+                g = s.grasp_point
+                descent = memory.get('receiver_arm', -1) == arm and args.get('target_yaw') is None
+                z = g[2] if descent else max(float(args['xyz'][2]), g[2])
+                yaw = s.object_yaw + math.pi * round((s.tip_euler[2] - s.object_yaw) / math.pi)
+                values['xyz'] = [g[0], g[1], z]
+                values['target_yaw'] = yaw
+                tolerance = args.get('tol')
+                values['tol'] = min(tolerance, 0.02 * u) if tolerance is not None else 0.02 * u
+                values['max_steps'] = min(max(args.get('max_steps', 40), 5), s.steps_left)
+                if descent:
+                    clip = args.get('step_clip')
+                    values['step_clip'] = min(clip, 0.4 * u) if clip is not None else 0.4 * u
+                memory['yaw_tracking'] = True
+                memory['receiver_arm'] = arm
+                memory['contact_ok'] = False
+                tracked_move = True
+    result = original(values)
+    if tracked_move:
+        memory['arrival_ok'] = result.reached
+        memory['rotation_ok'] = result.angle_reached
+    return result
+    if False:
+        receiver = None
+import json
+hs_policy = {'kind': 'learned', 'models': {'single_vertical_cadence_v1': {'scope': 'psm', 'coefficients': [0.00037856234281605553, 0.0009673186009325042, -0.001784898522411717, -0.0006008063100782547, -0.0005869991040675073, 8.475419524103673e-05, 0.0024034195065897744, 0.0, 0.001132631193385165, 3.785623387055561e-10, 0.0, 0.0, -0.0005098301901133143, -0.002039320949734428, 0.0, 0.0, -0.0003066214864569356], 'lower': [0.0, 0.34, 2.2853999999999997, 0.11805812127931516, -5.788400000000005, 0.0, 0.0, 0.5, 1.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.06], 'upper': [1.0, 1.0, 9.0722, 7.85915726779914, 0.5841999999999992, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.375, 1.0, 0.0, 0.0, 0.3], 'margins': [0.0, 0.15, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.15], 'samples': 14, 'scene_clusters': 8}, 'yaw_live_contact_chain_v1': {'scope': 'psm', 'coefficients': [-0.00012958862509670382, 0.0014281187222159937, -0.0010312923802953146, 1.6555582630668133e-06, -0.0014228542044349278, -0.0019077591803918893, 0.0019081468627077268, 0.0, 0.000568266368416736, 0.0002274019815580888, -0.0002274021111467086, 0.0, -5.690399042746824e-05, -0.00045501800806226886, 0.0, 0.0, -0.00012762742463117674], 'lower': [0.0, 0.2, 2.2853999999999997, 0.0, -5.788400000000005, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.06], 'upper': [1.0, 1.0, 9.0722, 7.85915726779914, 0.5841999999999992, 1.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.375, 1.0, 0.0, 0.0, 0.3], 'margins': [0.0, 0.15, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.15], 'samples': 14, 'scene_clusters': 8}}, 'threshold': 0.0}
+hs_version_scopes = {'single_vertical_cadence_v1': 'psm', 'yaw_live_contact_chain_v1': 'psm'}
+hs_counter = [0]
+
+def hs_choose(context, method, args):
+    if context['version'] is not None:
+        return context['version']
+    index = hs_counter[0]
+    hs_counter[0] += 1
+    context['index'] = index
+    group = context['group']
+    selected = 'original'
+    features = None
+    observed_step = None
+    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]
+    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))
+    if observe:
+        state = robo.state(arm=args.get('arm', 0))
+        scale = max(1e-06, state.world_scale)
+        tip = state.tip_pos
+        holding = float(state.holding)
+        arms = robo.n_arms / 2.0
+        observed_step = state.step
+        target = args.get('xyz', args.get('xyz0'))
+        target_distance = 0.0
+        target_height = 0.0
+        if target is not None:
+            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))
+            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))
+        goal = state.goal_dist if state.goal_dist is not None else 0.0
+        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 0.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]
+        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):
+            selected = hs_policy['version']
+        elif hs_policy['kind'] == 'learned':
+            best = hs_policy['threshold']
+            for version in sorted(hs_policy['models']):
+                model = hs_policy['models'][version]
+                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])
+                if supported:
+                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])
+                    if value > best:
+                        selected = version
+                        best = value
+    if hs_version_scopes.get(selected) != group['scope']:
+        selected = 'original'
+    context['features'] = features
+    context['version'] = selected
+    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))
+    return selected
+
+def hs_native_move_to(values):
+    return robo.move_to(xyz=values['xyz'], gripper=values['gripper'], arm=values['arm'], target_yaw=values['target_yaw'], target_pitch=values['target_pitch'], tol=values['tol'], step_clip=values['step_clip'], max_steps=values['max_steps'])
+
+def hs_call_move_to(context, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):
+    args = {'xyz': arg0, 'gripper': arg1, 'arm': arg2, 'target_yaw': arg3, 'target_pitch': arg4, 'tol': arg5, 'step_clip': arg6, 'max_steps': arg7}
+    selected = hs_choose(context, 'move_to', args)
+    features = list(context['features']) if context['features'] is not None else None
+    group = json.loads(json.dumps(context['group']))
+    if selected == 'single_vertical_cadence_v1' and hs_guard_0_move_to('move_to', args, context['memory'], features, group):
+        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))
+        result = hs_version_0_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)
+        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))
+        return result
+    if selected == 'yaw_live_contact_chain_v1' and hs_guard_1_move_to('move_to', args, context['memory'], features, group):
+        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))
+        result = hs_version_1_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)
+        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))
+        return result
+    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': False}, sort_keys=True))
+    return hs_native_move_to(args)
+
+hs_context_0 = {'group': {'scope': 'psm', 'interface_mode': 'sequence', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 4, 'has_grip': False, 'has_both': False, 'key': '2b375a1e5ef1c766fa6aa8f59f6ea97bc342fc360df384873dc183746051469a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}
+s = robo.state()
+print(s)
+print(hs_call_move_to(hs_context_0, arg0=s.desired_goal, arg1=1.0, arg6=0.05, arg7=15, arg2=0, arg3=None, arg4=None, arg5=None))
+print(robo.state())
