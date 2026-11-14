@@ -1,0 +1,139 @@
+"""Bind the nine final main/API audits to the already published cost ledger."""
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DEST = ROOT/'results/program-learning-costs-v1-20261113'
+LEDGER = DEST/'main-and-api-ledgers-001.json'
+INDEX = DEST/'campaign-cost-index-002.json'
+COUNT_KEYS = ('physical_attempts', 'model_attempts', 'known_tokens', 'unknown_token_attempts')
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def report_paths(name):
+    directory = ROOT/'results'/name
+    if 'skill-group-factorial-' in name:
+        return directory/'calibration-closure-audit-001.json', directory/'calibration-closure-analysis-001.json'
+    if 'skill-group-continual-v3-' in name:
+        return directory/'calibration-closure-audit-001.json', directory/'calibration-closure-analysis-001.json'
+    if 'skill-group-continual-v4-' in name:
+        return directory/'calibration-closure-audit-001.json', directory/'calibration-closure-analysis-002.json'
+    if 'monitor-api-contract-' in name:
+        return directory/'final-audit.json', None
+    return directory/'final-audit.json', directory/'final-analysis.json'
+
+
+def main():
+    ledger, index = read(LEDGER), read(INDEX)
+    assert ledger['ledger_integrity_verified'] and index['study_count'] == 33
+    selected = ledger['selected_studies']
+    expected = {row['study']: row for row in index['new_9_studies']}
+    assert len(selected) == len(expected) == 9
+    assert {row['study'] for row in selected} == set(expected)
+    required = [p for row in selected for p in report_paths(Path(row['study']).name) if p is not None]
+    missing = [p.relative_to(ROOT).as_posix() for p in required if not p.is_file()]
+    inputs = {p.relative_to(ROOT).as_posix(): sha(p) for p in (LEDGER, INDEX)}
+    rows, totals = [], Counter()
+    for study in selected:
+        path = study['study']
+        run = ROOT/path
+        audit_path, analysis_path = report_paths(run.name)
+        if not audit_path.is_file() or (analysis_path is not None and not analysis_path.is_file()):
+            continue
+        audit = read(audit_path)
+        assert audit['audit_valid'] is True
+        assert audit['manifest_sha256'] == study['manifest_sha256']
+        assert sha(run/'manifest.json') == study['manifest_file_sha256']
+        terminal = (run/'results.json').relative_to(ROOT).as_posix()
+        assert sha(ROOT/terminal) == ledger['terminal_results_sha256'][terminal]
+        assert read(ROOT/terminal)['status'] == 'finished'
+        inputs[terminal] = sha(ROOT/terminal)
+        inputs[(run/'manifest.json').relative_to(ROOT).as_posix()] = sha(run/'manifest.json')
+        inputs[audit_path.relative_to(ROOT).as_posix()] = sha(audit_path)
+        if 'adaptive-monitor-factorial-' in run.name:
+            assert audit['complete_valid'] is True
+        elif 'skill-group-factorial-' in run.name:
+            assert audit['factorial_complete'] is True
+        elif 'skill-group-continual-' in run.name:
+            assert audit['continual_complete'] is True
+        if analysis_path is not None:
+            analysis = read(analysis_path)
+            assert analysis['audit_sha256'] == sha(audit_path)
+            inputs[analysis_path.relative_to(ROOT).as_posix()] = sha(analysis_path)
+        if 'monitor-api-contract-preflight-' in run.name:
+            assert audit['physical_query_and_intervention_parity'] and audit['invalid_executions'] == 0
+            assert len(audit['episodes']) == audit['native_executions'] == 18
+            assert audit['new_model_requests'] == 0
+            counts = dict(zip(COUNT_KEYS, (18, 0, 0, 0)))
+        else:
+            execution = audit.get('execution', audit.get('execution_snapshot'))
+            assert execution['snapshot_verified'] and execution['invalid_executions'] == 0
+            counts = dict(zip(COUNT_KEYS, (execution['physical_attempts_verified'],
+                                         execution['model_attempts_verified'], execution['known_tokens'],
+                                         execution['unknown_token_attempts'])))
+            if 'monitor-api-contract-pilot-' in run.name:
+                assert len(audit['episodes']) == counts['physical_attempts'] == 36
+                assert counts['model_attempts'] == 24
+        assert counts == {key: expected[path][key] for key in COUNT_KEYS}
+        for kind, count in (('rollout', counts['physical_attempts']), ('model_call', counts['model_attempts'])):
+            cost = study['summary'][kind]
+            assert cost['pending_attempts'] == 0
+            assert cost['reserved_attempts'] == cost['settled_attempts'] == count
+        tokens = study['summary']['model_call']['costs']['tokens']
+        assert tokens['known_sum'] == counts['known_tokens']
+        assert tokens['unknown_attempts'] == counts['unknown_token_attempts']
+        totals.update(counts)
+        rows.append({'study': path, 'audit': audit_path.relative_to(ROOT).as_posix(),
+                     'analysis': analysis_path.relative_to(ROOT).as_posix() if analysis_path else None,
+                     **counts})
+    if missing:
+        print(json.dumps({'status': 'awaiting_complete_reports', 'missing': missing,
+                          'verified_available_studies': len(rows),
+                          'verified_available_counts': dict(totals), 'outputs_written': False}))
+        raise SystemExit(2)
+    assert dict(totals) == {key: sum(row[key] for row in expected.values()) for key in COUNT_KEYS}
+    report = {'schema': 'complete-main-study-cost-binding-v1', 'complete_main_and_api_studies': 9,
+              'rows': rows, 'verified_main_and_api_counts': dict(totals),
+              'unchanged_33_root_campaign_counts': index['total_counts'], 'inputs_sha256': inputs,
+              'builder_sha256': sha(Path(__file__)), 'new_native_attempts': 0, 'new_model_requests': 0,
+              'notes': [
+                  'This binds all nine previously terminal main/API studies to their complete semantic audits and the unchanged published ledger counts.',
+                  'The other twenty-four study roots retain the provenance and scope in the campaign index; this supplement does not rerun or reclassify their audits.',
+                  'Unknown token usage remains unknown. Native validity is not task success, and accepted auditing is not algorithmic benefit.',
+                  'Historical construction of the three source banks remains a separate supplement. Shared references are not charged again.',
+                  'No study outcomes, budgets, costs or original failure artifacts are modified.'
+              ]}
+    output_paths = [DEST/'complete-main-cost-binding-001.json', DEST/'complete-main-cost-binding-001.md',
+                    DEST/'bind_complete_main_costs_20261115.py.txt']
+    assert not any(p.exists() for p in output_paths)
+    with output_paths[0].open('x', encoding='utf-8', newline='\n') as handle:
+        json.dump(report, handle, indent=2, ensure_ascii=False, allow_nan=False)
+        handle.write('\n')
+    lines = ['# Final main-study audits reconcile with the cost ledger', '',
+             'All nine main/API studies now have complete semantic audits. Their counts agree with the previously published ledger and campaign cost index.', '',
+             '| Study | Native attempts | Model attempts | Known tokens | Unknown-token attempts |',
+             '|---|---:|---:|---:|---:|']
+    for row in rows:
+        link = '../'+row['audit'].removeprefix('results/')
+        lines.append(f"| [{Path(row['study']).name}]({link}) | {row['physical_attempts']:,} | {row['model_attempts']} | {row['known_tokens']:,} | {row['unknown_token_attempts']} |")
+    lines += [f"| Total across these nine roots | {totals['physical_attempts']:,} | {totals['model_attempts']} | {totals['known_tokens']:,} | {totals['unknown_token_attempts']} |", '',
+              'The [33-root campaign totals](campaign-cost-index-002.md) remain unchanged. [Historical source-bank costs](historical-source-costs-001.md) remain separate. Full file bindings are in the [JSON record](complete-main-cost-binding-001.json).', '']
+    lines += ['- '+note for note in report['notes']]
+    with output_paths[1].open('x', encoding='utf-8', newline='\n') as handle:
+        handle.write('\n'.join(lines)+'\n')
+    with output_paths[2].open('xb') as handle:
+        handle.write(Path(__file__).read_bytes())
+    print(json.dumps({'status': 'complete_cost_binding', 'counts': dict(totals)}))
+
+
+if __name__ == '__main__':
+    main()

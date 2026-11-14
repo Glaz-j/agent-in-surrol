@@ -83,7 +83,14 @@ completed prior audit was supplied. The [V3 complete reconstruction](../results/
 has now passed, covering 5,840 native attempts and 27 model requests. Its
 [analysis](../results/skill-group-continual-v3-20261113/calibration-closure-analysis-001.md)
 and [checkpoint rejection explanation](../results/skill-group-continual-v3-20261113/rejection-explanation-001.md)
-show no accepted skill update. V4's complete reconstruction remains pending.
+show no accepted skill update. The [V4 complete reconstruction](../results/skill-group-continual-v4-20261113/calibration-closure-audit-001.json)
+has also passed: 6,822 native attempts, 27 model requests, 27 checkpoints and
+32 reconstructed calibration episodes. Its [final analysis](../results/skill-group-continual-v4-20261113/calibration-closure-analysis-002.md)
+and [rejection explanation](../results/skill-group-continual-v4-20261113/rejection-explanation-001.md)
+show no accepted update. The original finalizer selected a generic analyzer
+that does not support V4; the [dispatch amendment](../results/skill-group-continual-v4-20261113/analysis-dispatch-amendment-001.md)
+preserves that traceback and binds the successful V4-specific analysis to the
+same complete audit. No model or simulator execution was repeated.
 
 The two test files pass 13 tests in the native environment, including inherited
 receipt integrity tests and checks that unverified episodes, unreconstructed

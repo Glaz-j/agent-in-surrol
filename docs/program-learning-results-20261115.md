@@ -1,4 +1,4 @@
-# Three-method research: audited results and remaining closure
+# Three-method research: audited results
 
 The current evidence does not establish an advantage for the proposed joint
 A+B algorithms over the strongest simple controls. The three studies remain
@@ -10,6 +10,11 @@ maps the original proposals to exercised code and evidence. The [campaign cost
 index](../results/program-learning-costs-v1-20261113/campaign-cost-index-002.md)
 counts 38,570 physical attempts, 462 model requests and 4,666,073 known tokens
 across 33 disjoint study roots; ten requests have unknown token usage.
+
+The [final audit-to-cost reconciliation](../results/program-learning-costs-v1-20261113/complete-main-cost-binding-001.md)
+binds all nine main/API studies to their complete audits and the unchanged
+ledger: 32,014 native attempts, 353 model requests, 3,509,918 known tokens and
+ten unknown-token requests within that subset.
 
 The separate [historical source-bank supplement](../results/program-learning-costs-v1-20261113/historical-source-costs-001.md)
 authenticates 30 original code-policy episodes across three source banks:
@@ -30,9 +35,10 @@ whole-project total or a per-method incremental cost.
 | Skill structure / version routing V5 | 163/220 | 163/220 | A and fixed seed: 165/220; A uses 60 fewer queries than fixed seed | [Full analysis](../results/skill-group-factorial-v5-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v5-20261113/calibration-closure-audit-001.json) |
 | Sequential skill learning V2 | 140/160 | 140/160 at every checkpoint | Fixed structure and single version: also 140/160 throughout | [All 27 checkpoints](../results/skill-group-continual-v2-20261113/final-analysis.md); [audit](../results/skill-group-continual-v2-20261113/final-audit.json) |
 | Sequential skill learning V3 | 140/160 | 140/160 at every checkpoint | Fixed structure and single version: also 140/160 throughout | [All 27 checkpoints](../results/skill-group-continual-v3-20261113/calibration-closure-analysis-001.md); [audit](../results/skill-group-continual-v3-20261113/calibration-closure-audit-001.json) |
+| Sequential skill learning V4 | 140/160 | 140/160 at every checkpoint | Fixed structure and single version: also 140/160 throughout | [All 27 checkpoints](../results/skill-group-continual-v4-20261113/calibration-closure-analysis-002.md); [audit](../results/skill-group-continual-v4-20261113/calibration-closure-audit-001.json) |
 
 The 220-case evaluations contain 100 clean scenes across ten tasks and two
-60-case disturbance sets across six manipulation tasks. The continual V2
+60-case disturbance sets across six manipulation tasks. The continual V2–V4
 checkpoints contain 100 clean and 60 strong-disturbance cases. Repeated scene
 seeds and checkpoints are paired observations, not independent replicates.
 
@@ -74,6 +80,16 @@ All checkpoints retain the original plan at 140/160, with no measured old-task
 regressions or future-task repairs. Costs are 5,840 native attempts and 27 model
 requests, including 540,305 known tokens and one unknown-usage request.
 
+Continual V4's [complete rejection reconstruction](../results/skill-group-continual-v4-20261113/rejection-explanation-001.md)
+finds no accepted update across all 27 stages: 25 stages have no eligible
+improved development candidate, and two single-version candidates fail
+calibration with unchanged completion and higher resource cost (2.505 to
+3.475 and 0.935 to 1.325). Twenty-two proposals are valid, one is invalid and
+four are provider errors. All checkpoints retain the original plan at 140/160,
+with no old-task regressions or future-task repairs. Costs are 6,822 native
+attempts and 27 model requests, including 478,842 known tokens and four
+unknown-usage requests. More valid proposals did not produce skill accumulation.
+
 V4's complete reconstruction covers 3,264 native attempts and eight model
 requests (257,373 recorded tokens; no unknown usage). A deploys a learned
 role-based grouping and executes skill bodies in 150 evaluation episodes,
@@ -111,17 +127,16 @@ The sole failed native-documentation task is a different BiPegTransfer case
 that reaches the 50-step horizon. This is a small engineering experiment on
 familiar task families, not a confirmed new joint algorithm or transfer result.
 
-## Remaining work and publication scope
+## Audit and publication scope
 
-All four later skill studies have terminal execution results: factorial V4/V5
-and continual V3/V4. Their complete supplemental audits started on November 15;
-factorial V4 and V5 have now passed and their final analyses are linked above.
-Continual V3 has also passed; continual V4 remains pending. The first three preserve the original
-calibration-inventory failure; continual V4 preserves its interrupted audit
-attempt and has no completed original audit.
-The [amendment note](skill-factorial-calibration-audit-amendment.md) describes the
-strict receipt-backed accounting and its tests. Outcome claims for continual
-V4 await its full reconstruction.
+All four later skill studies—factorial V4/V5 and continual V3/V4—have passed
+their complete supplemental audits. The first three preserve their original
+calibration-inventory failures; continual V4 preserves its interrupted audit
+attempt, which produced no completed original report. The
+[amendment note](skill-factorial-calibration-audit-amendment.md) describes the
+receipt-backed accounting and its tests. V4's subsequent
+[analysis-dispatch correction](../results/skill-group-continual-v4-20261113/analysis-dispatch-amendment-001.md)
+preserves a separate schema-mismatch error and the successful V4 analysis.
 
 Completed reports, audits and terminal result records are published alongside
 the raw evidence. Skill factorial V3's full run evidence is published in commit
@@ -145,10 +160,16 @@ Continual V3's complete raw evidence is published in `2d3239666`, adding
 study files are indexed. The [publication verification](../results/skill-group-continual-v3-20261113/raw-publication-verification-001.json)
 records that the committed Git tree equals the tree captured before and
 after those checks, with the expected parent and complete file inventory.
-Full raw evidence for continual V4 is still being packaged;
-learning-prefix publications are not substitutes for full evaluation traces.
+Continual V4's complete raw evidence is committed in `eedf5d68a`, adding
+190,967 files and retaining 203,283 original study files in total. Its
+[publication verification](../results/skill-group-continual-v4-20261113/raw-publication-verification-001.json)
+binds 22,698,064,344 newly added uncompressed bytes to the exact checked Git
+tree, with no unresolved credential matches. Earlier learning-prefix
+publications remain historical records; they are not used as substitutes
+for these complete evaluation traces.
 The API pilot has already been published with its raw evidence. Disjoint
 campaign-cost aggregation and a source/evidence
-comparison with the original three proposals are now linked above; final
-semantic closure still requires the pending continual V4 audit and analysis.
+comparison with the original three proposals are linked above. All main-study
+semantic audits and their final cost reconciliation are complete. The evidence
+does not establish a joint-algorithm advantage in any of the three studies.
 The archived ICLR-format paper is unchanged by these research updates.

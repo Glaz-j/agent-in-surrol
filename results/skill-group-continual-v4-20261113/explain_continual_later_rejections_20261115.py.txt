@@ -1,0 +1,96 @@
+"""Reconstruct V3/V4 update rejection only after their complete audits exist."""
+import argparse
+from collections import Counter, defaultdict
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.program_learning.artifacts import read, sha, write_new, verify_seal
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('version', type=int, choices=(3, 4))
+    args = parser.parse_args()
+    name = f'skill-group-continual-v{args.version}-20261113'
+    dest, run = ROOT/'results'/name, ROOT/'runs'/name
+    audit_path = dest/'calibration-closure-audit-001.json'
+    analysis_path = dest/f'calibration-closure-analysis-{2 if args.version == 4 else 1:03d}.json'
+    audit, analysis = read(audit_path), read(analysis_path)
+    assert audit['audit_valid'] and audit['continual_complete']
+    assert analysis['audit_sha256'] == sha(audit_path)
+    assert audit['manifest_sha256'] == verify_seal(read(run/'manifest.json'))['sha256']
+    assert audit['results_sha256'] == sha(run/'results.json')
+    inputs = {p.relative_to(ROOT).as_posix(): sha(p) for p in (audit_path, analysis_path, run/'manifest.json', run/'results.json')}
+    models = {r['path']: r for r in audit['execution']['model_results']}
+    assert len(models) == len(audit['stages']) == 27
+    rows, branches = [], defaultdict(list)
+    for stage in audit['stages']:
+        label = stage['label']
+        path = run/'stages'/label/'checkpoint.json'
+        assert sha(path) == audit['checkpoint_sha256'][path.relative_to(run).as_posix()]
+        inputs[path.relative_to(ROOT).as_posix()] = sha(path)
+        checkpoint = read(path)['result']
+        assert checkpoint['accepted'] == stage['accepted']
+        assert checkpoint['development_selection'] == stage['development_selection']
+        model = models['search/'+label+'/proposal']
+        calibration = checkpoint.get('calibration')
+        if calibration is not None:
+            assert calibration['accepted'] == checkpoint['accepted']
+        row = {'stage': label, 'branch': label.split('/')[1], 'accepted': checkpoint['accepted'],
+               'original_plan_retained': checkpoint['plan'] == {'candidate': None, 'policy': None, 'ref': None},
+               'development_selection': checkpoint['development_selection'],
+               'decision': ('calibration_accepted' if checkpoint['accepted'] else 'calibration_rejected') if calibration is not None else checkpoint.get('reason'),
+               'calibration': calibration, 'proposal_status': model['status'],
+               'known_tokens': (model.get('tokens') or {}).get('total_tokens'),
+               'proposal_rejection': stage['proposal_rejection']}
+        rows.append(row)
+        branches[row['branch']].append(row)
+    assert set(branches) == {'joint', 'fixed', 'single'} and all(len(v) == 9 for v in branches.values())
+    # This report explains the observed no-update result; fail rather than
+    # silently applying that interpretation to a future successful study.
+    assert all(not row['accepted'] and row['original_plan_retained'] for row in rows)
+    summary = {key: {'stages': len(values), 'accepted_updates': sum(r['accepted'] for r in values),
+                    'proposal_statuses': dict(Counter(r['proposal_status'] for r in values)),
+                    'decisions': dict(Counter(r['decision'] for r in values)),
+                    'known_tokens': sum(r['known_tokens'] or 0 for r in values),
+                    'unknown_token_requests': sum(r['known_tokens'] is None for r in values)}
+               for key, values in branches.items()}
+    assert sum(s['known_tokens'] for s in summary.values()) == analysis['model_costs']['known_tokens']
+    assert sum(s['unknown_token_requests'] for s in summary.values()) == analysis['model_costs']['unknown_token_attempts']
+    decisions = dict(Counter(r['decision'] for r in rows))
+    result = {'schema': 'complete-continual-later-rejection-explanation-v1', 'version': args.version,
+              'input_file_sha256': inputs, 'checker_sha256': sha(__file__), 'branches': summary,
+              'stages': rows, 'decision_counts': decisions, 'new_native_attempts': 0, 'new_model_requests': 0,
+              'scope': 'Audited update decisions, including development rejection and separate calibration rejection. Preserving the original plan is not capability accumulation. Rejections do not identify a unique cause of failed learning.'}
+    lines = [f'# Continual V{args.version}: why no skill update was retained', '',
+             'All 27 audited stage checkpoints retain the original deployment plan; no update is accepted. The table distinguishes proposal validity from selection and calibration.', '',
+             '| Branch | Valid proposals | Invalid proposals | Provider errors | Calibration rejections | Known tokens | Unknown-token requests |',
+             '|---|---:|---:|---:|---:|---:|---:|']
+    for branch, s in summary.items():
+        statuses = s['proposal_statuses']
+        lines.append(f"| {branch} | {statuses.get('valid_proposal', 0)} | {statuses.get('invalid_proposal', 0)} | {statuses.get('provider_error', 0)} | {s['decisions'].get('calibration_rejected', 0)} | {s['known_tokens']:,} | {s['unknown_token_requests']} |")
+    lines += ['', 'Calibration decisions:', '',
+              '| Stage | Incumbent successes | Proposed successes | Incumbent cost | Proposed cost | Old-task regressions | New-task regressions |',
+              '|---|---:|---:|---:|---:|---:|---:|']
+    for row in rows:
+        c = row['calibration']
+        if c is not None:
+            lines.append(f"| {row['stage']} | {c['incumbent']['successes']}/{c['incumbent']['episodes']} | {c['proposed']['successes']}/{c['proposed']['episodes']} | {c['incumbent']['resource_cost']:.6g} | {c['proposed']['resource_cost']:.6g} | {c['old_regressions']} | {c['new_regressions']} |")
+    lines += ['', 'Cost is the frozen selection rule\'s resource-cost score, not currency. These paired calibration observations are not a population safety guarantee.', '',
+              f"All checkpoint hashes are bound to the [complete audit]({audit_path.name}); model costs reconcile with the [final analysis]({analysis_path.with_suffix('.md').name}). [The JSON explanation](rejection-explanation-001.json) retains the full validation feedback, stage decisions and calibration records.", '',
+              'Failed and invalid requests remain charged. This explanation adds no simulator or model executions.']
+    paths = [dest/'rejection-explanation-001.json', dest/'rejection-explanation-001.md', dest/'explain_continual_later_rejections_20261115.py.txt']
+    assert not any(p.exists() for p in paths)
+    write_new(paths[0], result)
+    with paths[1].open('x', encoding='utf-8', newline='\n') as handle:
+        handle.write('\n'.join(lines)+'\n')
+    with paths[2].open('xb') as handle:
+        handle.write(Path(__file__).read_bytes())
+    print(json.dumps({'version': args.version, 'branches': summary, 'decisions': decisions}))
+
+
+if __name__ == '__main__':
+    main()

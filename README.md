@@ -26,19 +26,19 @@
 
 ## Program-learning research: three A+B studies
 
-三套方案均按 A 单独、B 单独、独立组合和联合方法推进，并加入各自的简单或结构对照。**11 月 15 日：主实验执行已结束，部分后续版本仍在完成审计。已核验结果没有显示联合算法超过最强简单对照。** 见[最新结果与剩余工作](docs/program-learning-results-20261115.md)；完整算法、历史尝试与成本范围见[研究工作计划](docs/program-learning-workplan-v1.md)。第五版论文的主张未更新。
+三套方案均按 A 单独、B 单独、独立组合和联合方法推进，并加入各自的简单或结构对照。**11 月 15 日：三套方案的主实验、完整审计和成本核对已完成。结果没有显示联合算法超过最强简单对照。** 见[完整结果与实验范围](docs/program-learning-results-20261115.md)；完整算法、历史尝试与成本范围见[研究工作计划](docs/program-learning-workplan-v1.md)。第五版论文的主张未更新。
 
 | 方案 | 已完成的证据 | 尚待完成 |
 |---|---|---|
 | 主动诊断＋可迁移修复算子 | [七组完整对照](results/diagnosis-operator-factorial-v1-20261112/final-analysis.md)，每组 160 场；[直接修复、文字与代码检索对照](results/repair-transfer-controls-v2-20261112/final-analysis.md)已完成。本批没有主动诊断或联合方法的额外收益 | 与其余方案汇总比较并明确适用范围；不将有限检索对照称为完整复现外部方法 |
 | 执行／监测共同进化＋资源分配 | [完整自适应实验](results/adaptive-monitor-factorial-v1-20261112/final-analysis.md)已通过审计：原程序 160/220、联合 180/220、随机搜索 210/220；[完整原始证据](results/adaptive-monitor-factorial-v1-20261112/native-evidence-publication.md)、机制分析和成本汇总均已公开 | 与剩余技能版本一起完成研究收尾 |
-| 技能结构学习＋条件化版本选择 | [V3](results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md)、[V4](results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md) 和 [V5 完整消融](results/skill-group-factorial-v5-20261113/calibration-closure-analysis-001.md)：联合均为 163/220，A 均为 165/220；V4/V5 的 A 在 BiPegTransfer 上各比固定初始技能少 60 次查询。[V2](results/skill-group-continual-v2-20261113/final-analysis.md) 和 [V3 持续学习](results/skill-group-continual-v3-20261113/calibration-closure-analysis-001.md)：各自 27 个检查点均为 140/160，未接受技能更新 | 消融 V3–V5 和持续学习 V2/V3 的完整审计及原始记录均已公开；持续学习 V4 待完整审计及发布 |
+| 技能结构学习＋条件化版本选择 | [V3](results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md)、[V4](results/skill-group-factorial-v4-20261113/calibration-closure-analysis-001.md) 和 [V5 完整消融](results/skill-group-factorial-v5-20261113/calibration-closure-analysis-001.md)：联合均为 163/220，A 均为 165/220；V4/V5 的 A 在 BiPegTransfer 上各比固定初始技能少 60 次查询。[V2](results/skill-group-continual-v2-20261113/final-analysis.md) 、[V3](results/skill-group-continual-v3-20261113/calibration-closure-analysis-001.md) 和 [V4 持续学习](results/skill-group-continual-v4-20261113/calibration-closure-analysis-002.md)：各自 27 个检查点均为 140/160，未接受技能更新 | 消融 V3–V5 和持续学习 V2–V4 的完整审计及原始记录均已提交；[最终原始记录校验](results/skill-group-continual-v4-20261113/raw-publication-verification-001.json) |
 
 方案一原程序与联合方法均为 138/160，被动算子学习与文字／代码检索均为 142/160。四个新增成功来自另一份 PegTransfer 源程序，未见任务没有成功率提升；文字经验与算子方法成功结果相同，少用 560 次查询。方案二扩展对照为直接修复 158/220、文字与代码检索各 162/220；完整分析同时保留直接在线重规划 193/220 及其运行时模型成本。
 
 技能实验的最新修订使用[通过 90 场原生审计的可达性编译器](results/skill-reachability-preflight-v1-20261113/report.md)，修复不可达代码触发错误类型检查的问题，保留原生检查器。V5 消融和 V4 持续学习沿用各自此前的场景库，属于公开开发过程中的修订研究。旧版本、失败请求和验证成本全部保留；它们不是新的独立确认数据。
 
-历史 [V5 执行快照](results/skill-group-factorial-v5-20261113/execution-snapshot-001.json)和 [V4 持续学习阶段审计](results/skill-group-continual-v4-20261113/learning-prefix-audit-002.json)继续保留，不能替代待完成的最终审计。开发、验证、失败与历史模型成本分别记录，共享数据和实际消耗不等同于全流程等成本比较。另有已公开原始证据的 [API 文档配对小实验](results/monitor-api-contract-pilot-v1-20261113/summary.md)：完整文档恢复为 11/12，简略文档为 7/12，token 消耗接近翻倍；尚未进行完整确认实验。
+历史 [V5 执行快照](results/skill-group-factorial-v5-20261113/execution-snapshot-001.json)和 [V4 持续学习阶段审计](results/skill-group-continual-v4-20261113/learning-prefix-audit-002.json)继续保留；现在已有对应的完整最终审计。全部 9 组主实验／API 实验也已完成[审计与成本账本核对](results/program-learning-costs-v1-20261113/complete-main-cost-binding-001.md)。开发、验证、失败与历史模型成本分别记录，共享数据和实际消耗不等同于全流程等成本比较。另有已公开原始证据的 [API 文档配对小实验](results/monitor-api-contract-pilot-v1-20261113/summary.md)：完整文档恢复为 11/12，简略文档为 7/12，token 消耗接近翻倍；尚未进行完整确认实验。
 
 ## Full-task normal benchmark: 100 scenes per source and method
 
