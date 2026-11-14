@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "id": "action_local_budget_repairs_r1",
+      "parents": [
+        "bootstrap_budgeted_phases"
+      ],
+      "structure": {
+        "cut_expression": "1",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_delivery_budget_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Two supplied failures retain holding=True but exhaust a five-step delivery with 0.042–0.050 world units still to travel, then release short of the fixture. Allocate enough iterations to the existing delivery, reserving six steps for settling. No success claim is inferred from the finish summaries.",
+          "failure_boundary": "Does not repair an absent grasp, unreachable target, substantial object slip, or a delivery without enough remaining steps. Only modifies held, elevated moves already aimed near the public fixture place point; ordinary reaching, handoff travel and non-fixture delivery remain unchanged.",
+          "applicability": "'move_to' in group['methods'] and (method == 'state' or (method == 'move_to' and args.get('gripper', 1) < 0))",
+          "body": "values = dict(args)\nif method == 'move_to':\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "local_final_approach_budget_v3",
+          "parents": [
+            "grasp_phase_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "Extract the arrival-budget portion into an independently selectable final-descent repair. A short, downward, open-jaw entry is checked against live grasp geometry before extending its iteration allowance. Atomic groups expose this call's own arm and target rather than an earlier hover or other-arm retreat. Unlike the regressing hover-speed intervention, this version preserves speed, rotation, tolerance and target.",
+          "failure_boundary": "Only budgets a nearly vertical approach already aimed at the public grasp point. The four-unit entry-distance limit is a conservative applicability restriction, not a success threshold. Does not infer contact, modify closure, repair a subsequent lift, or rescue wrong orientation or a lost object. Twelve downstream steps are reserved heuristically. There is no verified positive local intervention for this revision; the original holding=False delivery does not identify an approach failure.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and features[0] == 0 and features[3] <= 4 and features[4] <= 0",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\ntarget = np.array(args['xyz'], dtype=float)\nif not s.holding and s.grasp_point is not None and s.steps_left > 12:\n    at_grasp = np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u\n    vertical = np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])) <= 0.3 * u\n    if at_grasp and vertical:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 1\n        budget = args.get('max_steps', 40)\n        if needed > budget:\n            values['max_steps'] = max(budget, min(needed, s.steps_left - 12))\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Test repair locality rather than broader commitment: every straight-line statement is isolated, so an open retreat cannot determine the retained version for a later held delivery. The retained fixture repair had 10/12 fixed-version successes and zero regressions, but its earlier paired probes made zero body attempts and learned routing did not improve the failing deliveries. Atomic boundaries directly address that entry mismatch without claiming a new success result. The complementary version handles observable empty-handed final approaches, not task identities. No hover acceleration is retained because the supplied intervention evidence includes a native regression. This structure sacrifices approach/closure/lift memory and may increase group count; compare those costs against the observation-bounded alternative."
+    },
+    {
+      "id": "observation_bounded_phases_r1",
+      "parents": [
+        "coupled_phase_repairs",
+        "bootstrap_budgeted_phases"
+      ],
+      "structure": {
+        "cut_expression": "observe or next_observe or release",
+        "max_statements": 4,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "fixture_delivery_dispatch_v2",
+          "parents": [
+            "fixture_delivery_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "The original delivery group entered on an open retreat with holding=False for that arm, yet a later call transported a held object with the other arm. Broaden current-call eligibility to open moves so a committed version can survive that prefix; open moves execute unchanged without a query. Apply the supported delivery-budget adjustment only after querying the arm actually named by the current closed move.",
+          "failure_boundary": "Structural membership does not imply future argument values or a future release. The six-step reserve is a conservative policy, not lookahead. This version does not repair missing grasps, significant slip, unreachable targets or insufficient remaining budget. Wider-group selection and regression behavior remain unverified.",
+          "applicability": "'move_to' in group['methods'] and method == 'move_to'",
+          "body": "values = dict(args)\nif args['gripper'] < 0:\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "arrival_gated_grasp_phase_v3",
+          "parents": [
+            "hover_grasp_phase_v2",
+            "grasp_phase_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "Remove the hover-acceleration branch associated with the verified native regression and restrict eligibility to structural groups containing both motion and gripper actions. Preserve only the approach-arrival, same-arm closure, and subsequent vertical-lift dependency. A measured approach result, not holding=False after closure or the static method set, supplies the evidence that permits lift budgeting.",
+          "failure_boundary": "No memory crosses observation cuts, cells, branches, helper calls or loop iterations. No prediction of future arm arguments or future closure is used. This cannot repair bad contact, stale targets, rotation failure, handoff ordering or slip. It never speeds up a hover or changes move_to_both. The twelve-step reserve remains heuristic; neither the old zero-attempt probes nor the holding=False delivery establishes this phase repair's effectiveness.",
+          "applicability": "'move_to' in group['methods'] and group['has_grip'] and method in ('move_to', 'set_gripper')",
+          "body": "values = dict(args)\nphase = ''\nif method == 'move_to' and (args['gripper'] >= 0 or memory.get('closed', False)):\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    if args['gripper'] >= 0:\n        memory['closed'] = False\n        memory['arrived'] = False\n        if not s.holding and s.grasp_point is not None:\n            if np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u:\n                memory['anchor'] = list(args['xyz'])\n                memory['arm'] = arm\n                phase = 'approach'\n    else:\n        if memory.get('arm') == arm:\n            anchor = memory['anchor']\n            if np.linalg.norm(target[:2] - np.array(anchor[:2])) <= 0.2 * u and target[2] > anchor[2] + u:\n                phase = 'lift'\n        memory['closed'] = False\n    if phase and s.steps_left > 12:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 1\n        budget = args.get('max_steps', 40)\n        if needed > budget:\n            values['max_steps'] = max(budget, min(needed, s.steps_left - 12))\nresult = original(values)\nif phase == 'approach':\n    memory['arrived'] = result.reached\nif method == 'set_gripper' and memory.get('arm') == args.get('arm', 0):\n    memory['closed'] = bool(args['close'] and memory.get('arrived', False))\nreturn result"
+        }
+      ],
+      "rationale": "Use public observation statements as explicit repair boundaries and cap groups at four statements instead of eight. The supplied final cell reads the placing arm's place_point between the other arm's retreat and delivery; cutting around that observation lets delivery receive a fresh group-entry observation rather than committing at an empty-arm retreat. Within uninterrupted descent/closure/lift sequences, keep the real arrival-to-closure-to-lift dependency and frozen pre-lift anchor. Release ends a group without reordering close-new/open-old calls. Role-set interfaces express membership only, and native barriers still apply. Retain the exact dispatch version with 10/12 fixed-version successes and zero regressions; remove the hover speedup that had 7/12 successes and one regression. Routing effectiveness under these new cuts, memory locality, regressions and validation cost remain to be measured."
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "candidates": [
+    {
+      "id": "fixed_local_budget_dispatch",
+      "parents": [
+        "bootstrap_budgeted_phases"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_delivery_entry_v2",
+          "parents": [
+            "fixture_delivery_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "The observed delivery group begins with an open-jaw retreat of the other arm, followed by the held delivery. The previous guard cannot enter through that first move. Admit open moves without changing them, then evaluate the current arm's live holding and fixture geometry on each closed move. Preserve the delivery-budget repair associated with 10/12 fixed successes and zero reported regressions; the zero-attempt group probes do not establish routed improvement.",
+          "failure_boundary": "Does not repair missing grasps, handoff failures, unreachable targets or substantial slip. It only changes an elevated held move already aimed near the live place point, reserving six steps for release. Broader entry eligibility does not imply that the entry arm is holding or that a later move will qualify.",
+          "applicability": "'move_to' in group['methods'] and method in ('state', 'move_to')",
+          "body": "values = dict(args)\nif method == 'move_to' and args['gripper'] < 0:\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "grasp_phase_budget_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The public API requires arrival before closure and a closed vertical lift before holding can be judged. The supplied short descent/closure/lift sequences expose those dependencies in a four-statement group. Budget the final approach from measured distance, and use only an actually executed closure to enable a same-group lift adjustment. This is a conditional prevention hypothesis for the evidence with holding=False, not a diagnosis of its unseen earlier failure.",
+          "failure_boundary": "Cannot correct wrong orientation, missed contact, stale grasp geometry, or a lost object during handoff. Memory never crosses cells or group boundaries. Keeps twelve remaining steps as a conservative downstream reserve; insufficient-budget cases and nonlocal targets are left alone.",
+          "applicability": "'move_to' in group['methods'] and group['has_grip'] and method in ('state', 'move_to', 'set_gripper')",
+          "body": "values = dict(args)\nphase = ''\nif method == 'move_to':\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    if args['gripper'] >= 0 and not s.holding and s.grasp_point is not None:\n        if np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u:\n            memory['anchor'] = list(args['xyz'])\n            memory['arm'] = arm\n            memory['closed'] = False\n            phase = 'approach'\n    elif args['gripper'] < 0 and memory.get('closed', False) and memory.get('arm') == arm:\n        anchor = memory['anchor']\n        if np.linalg.norm(target[:2] - np.array(anchor[:2])) <= 0.2 * u and target[2] > anchor[2] + u:\n            phase = 'lift'\n            memory['closed'] = False\n    if phase and s.steps_left > 12:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 1\n        if needed > args.get('max_steps', 40):\n            values['max_steps'] = max(args.get('max_steps', 40), min(needed, s.steps_left - 12))\nresult = original(values)\nif phase == 'approach':\n    memory['arrived'] = result.reached\nif method == 'set_gripper' and memory.get('arm') == args.get('arm', 0):\n    memory['closed'] = bool(args['close'] and memory.get('arrived', False))\nreturn result"
+        }
+      ],
+      "rationale": "Keep the required four-statement sequence boundary and preserve the existing grasp version exactly. Revise delivery entry eligibility to accommodate the verified open-retreat-to-closed-delivery dependency without querying the unrelated retreat arm. This is the small-change proposal: separate approach/closure/lift repair from fixture-delivery repair, retain native results, and add no motion calls. Fixed episode scores support keeping the delivery hypothesis, but the supplied paired probes and learned execution show no demonstrated routing gain."
+    },
+    {
+      "id": "fixed_phase_fusion_and_hover_symmetry",
+      "parents": [
+        "bootstrap_budgeted_phases"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "manipulation_budget_union_v2",
+          "parents": [
+            "fixture_delivery_budget_v1",
+            "grasp_phase_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "Combine the two budget repairs into one executable version so selection at group entry need not choose between final-approach evidence, closure-enabled lift and later held delivery. Open entry moves remain eligible, addressing the observed other-arm retreat preceding delivery. A single live query per relevant move supplies geometry for both checks; closure memory is created only by executed same-arm calls.",
+          "failure_boundary": "Memory is local to the four-statement group and cannot bridge opaque barriers or cells. No repair of failed contact, yaw, stale targets, handoff loss or unreachable poses is attempted. Six steps are reserved for fixture settling and twelve for downstream work after grasp-phase extensions. Fusion is unvalidated and may cost more than isolated versions when a group needs only one repair.",
+          "applicability": "'move_to' in group['methods'] and method in ('state', 'move_to', 'set_gripper')",
+          "body": "values = dict(args)\nphase = ''\nif method == 'move_to' and (args['gripper'] < 0 or group['has_grip']):\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    clip = args.get('step_clip')\n    if clip is None:\n        clip = 0.4 * u\n    distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n    if group['has_grip']:\n        if args['gripper'] >= 0 and not s.holding and s.grasp_point is not None:\n            if np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u:\n                memory['anchor'] = list(args['xyz'])\n                memory['arm'] = arm\n                memory['closed'] = False\n                phase = 'approach'\n        elif args['gripper'] < 0 and memory.get('closed', False) and memory.get('arm') == arm:\n            anchor = memory['anchor']\n            if np.linalg.norm(target[:2] - np.array(anchor[:2])) <= 0.2 * u and target[2] > anchor[2] + u:\n                phase = 'lift'\n                memory['closed'] = False\n        if phase and s.steps_left > 12:\n            needed = int(math.ceil(distance / clip)) + 1\n            if needed > args.get('max_steps', 40):\n                values['max_steps'] = max(args.get('max_steps', 40), min(needed, s.steps_left - 12))\n    p = s.place_point\n    if not phase and args['gripper'] < 0 and s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nif phase == 'approach':\n    memory['arrived'] = result.reached\nif method == 'set_gripper' and memory.get('arm') == args.get('arm', 0):\n    memory['closed'] = bool(args['close'] and memory.get('arrived', False))\nreturn result"
+        },
+        {
+          "id": "empty_hover_yaw_symmetry_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The supplied single-arm programs rotate during isolated empty hover moves, including an explicit object_yaw plus pi target. The public API states that these two yaw orientations are grasp-equivalent and rotation consumes steps. Choose the nearer equivalent orientation only for a declared yaw target already aligned modulo pi with the live object. Unlike the budget versions, this can make a real intervention at the isolated open-hover entries represented by the otherwise zero-attempt probes. No success improvement has yet been measured.",
+          "failure_boundary": "Only isolated one-action open hover groups qualify. Excludes grip-containing groups, pitch commands, simultaneous-arm commands, held objects, near-contact descent and targets not above the current grasp point. A shorter yaw turn is not proof of IK reachability; no stalled rotation is retried. The orientation change still requires native regression validation.",
+          "applicability": "group['action_count'] == 1 and not group['has_grip'] and method == 'move_to' and args.get('gripper', -1) >= 0 and args.get('target_yaw') is not None and args.get('target_pitch') is None",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\ng = s.grasp_point\nif not s.holding and g is not None and s.object_yaw is not None:\n    target = np.array(args['xyz'], dtype=float)\n    above = target[2] >= g[2] + u\n    centered = np.linalg.norm(target[:2] - np.array(g[:2])) <= 0.3 * u\n    yaw = args['target_yaw']\n    alignment = 0.5 * math.atan2(math.sin(2 * (yaw - s.object_yaw)), math.cos(2 * (yaw - s.object_yaw)))\n    if above and centered and abs(alignment) <= 0.04:\n        current = s.tip_euler[2]\n        delta = yaw - current\n        turn = math.atan2(math.sin(delta), math.cos(delta))\n        symmetric_turn = 0.5 * math.atan2(math.sin(2 * delta), math.cos(2 * delta))\n        if abs(turn) > abs(symmetric_turn) + 0.04:\n            values['target_yaw'] = current + symmetric_turn\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Use the required structure unchanged but test a different version boundary: one combined contact-to-carry budget policy and one narrowly scoped empty-hover orientation policy. The former reduces competition between repairs under group-locked selection; the latter addresses rotation cost at observable entry conditions not affected by the earlier budget guards. Neither infers holding from another arm or from stale entry features. These are new hypotheses, not claims of transfer from the zero-value paired interventions."
+    }
+  ]
+}

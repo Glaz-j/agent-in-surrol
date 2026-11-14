@@ -1,0 +1,77 @@
+{
+  "candidates": [
+    {
+      "id": "atomic_delivery_and_residual_approach_r1",
+      "parents": [
+        "atomic_proactive_completion"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_delivery_budget_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Two supplied failures retain holding=True but exhaust a five-step delivery with 0.042–0.050 world units still to travel, then release short of the fixture. Allocate enough iterations to the existing delivery, reserving six steps for settling. No success claim is inferred from the finish summaries.",
+          "failure_boundary": "Does not repair an absent grasp, unreachable target, substantial object slip, or a delivery without enough remaining steps. Only modifies held, elevated moves already aimed near the public fixture place point; ordinary reaching, handoff travel and non-fixture delivery remain unchanged.",
+          "applicability": "'move_to' in group['methods'] and (method == 'state' or (method == 'move_to' and args.get('gripper', 1) < 0))",
+          "body": "values = dict(args)\nif method == 'move_to':\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "atomic_residual_approach_completion_v3",
+          "parents": [
+            "atomic_final_approach_budget_v2",
+            "fixture_progress_completion_v2"
+          ],
+          "scope": "psm",
+          "rationale": "The proactive approach version produced no measured success improvement and added paid queries on initial hover moves. Execute the native approach first, then inspect live grasp geometry only after a nonterminal positional shortfall with substantial measured progress. One bounded continuation can complete an underbudgeted descent before the later native closure, without requiring cross-group memory. This remains an unverified prevention hypothesis for the missing-grasp evidence.",
+          "failure_boundary": "No repair follows arrival, termination, truncation, failed angular alignment, or less than twenty percent positional progress. Continuation requires an empty arm, a still-descending target within 0.2 scaled centimetres of the live grasp point, and enough budget for completion plus twelve downstream steps. Does not chase displaced objects, retry closure, or fix an already lost handoff. Returns the final native Move; its steps_used describes only that call, not both paid calls.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and features[0] < 0.5 and features[4] < 0 and features[3] > 0.02",
+          "body": "result = original(args)\nif not result.reached and result.angle_reached and not result.terminated and not result.truncated:\n    start_distance = float(np.linalg.norm(np.array(result.target_xyz) - np.array(result.start_xyz)))\n    if result.final_dist < 0.8 * start_distance:\n        s = robo.state(arm=args.get('arm', 0))\n        u = 0.01 * s.world_scale\n        target = np.array(args['xyz'], dtype=float)\n        if not s.terminated and not s.truncated and not s.holding and s.grasp_point is not None and s.steps_left > 12:\n            near_grasp = np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u\n            if near_grasp and target[2] < s.tip_pos[2]:\n                clip = args.get('step_clip')\n                if clip is None:\n                    clip = 0.4 * u\n                residual = float(np.linalg.norm(target - np.array(s.tip_pos)))\n                needed = int(math.ceil(residual / clip)) + 1\n                if needed <= s.steps_left - 12:\n                    values = dict(args)\n                    values['max_steps'] = needed\n                    result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Keep the required atomic structure and the exact delivery version with 10/12 fixed-version successes and no measured regressions. Replace the approach version that added cost without measured benefit with result-gated completion: successful native moves incur no added state query. Held fixture delivery and open final approach remain separate observable conditions. No memory crosses atomic boundaries, and the supplied zero paired improvements do not establish learned reuse."
+    },
+    {
+      "id": "atomic_residual_completion_pair_r1",
+      "parents": [
+        "atomic_progress_gated_completion",
+        "atomic_proactive_completion"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_progress_completion_v2",
+          "parents": [
+            "fixture_delivery_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "The public failures show elevated fixture delivery returning reached=False while still holding, followed by an irreversible short release. Instead of extending every eligible delivery in advance, execute its original allowance, inspect actual progress and current holding, then permit one bounded continuation of the same native target. The repair remains inside the atomic motion so it does not depend on a later release sharing memory.",
+          "failure_boundary": "Only held elevated moves already aimed near a fixture place point qualify. No continuation follows termination, truncation, lost holding, arrival, negligible progress, or insufficient settling reserve. The continuation can still stall or fail through slip; it is not a grasp recovery. It returns the last native Move, whose steps_used describes that call rather than the sum of both paid calls.",
+          "applicability": "method == 'move_to' and args.get('gripper', 1) < 0 and features[0] > 0.5 and features[1] > 0.12",
+          "body": "values = dict(args)\narm = args.get('arm', 0)\ns = robo.state(arm=arm)\nu = 0.01 * s.world_scale\ntarget = np.array(args['xyz'], dtype=float)\np = s.place_point\neligible = False\nstart_distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\nif s.holding and p is not None and s.steps_left > 6:\n    fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n    destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n    eligible = bool(fixture and destination and target[2] >= p[2] + u)\n    if eligible:\n        values['max_steps'] = min(args.get('max_steps', 40), s.steps_left - 6)\nresult = original(values)\nif eligible and not result.reached and not result.terminated and not result.truncated:\n    live = robo.state(arm=arm)\n    residual = float(np.linalg.norm(target - np.array(live.tip_pos)))\n    if live.holding and not live.terminated and not live.truncated and live.steps_left > 6 and start_distance - residual > 0.1 * u:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        needed = int(math.ceil(residual / clip)) + 2\n        values['max_steps'] = min(needed, live.steps_left - 6)\n        result = original(values)\nreturn result"
+        },
+        {
+          "id": "atomic_residual_approach_completion_v3",
+          "parents": [
+            "atomic_final_approach_budget_v2",
+            "fixture_progress_completion_v2"
+          ],
+          "scope": "psm",
+          "rationale": "The proactive approach version produced no measured success improvement and added paid queries on initial hover moves. Execute the native approach first, then inspect live grasp geometry only after a nonterminal positional shortfall with substantial measured progress. One bounded continuation can complete an underbudgeted descent before the later native closure, without requiring cross-group memory. This remains an unverified prevention hypothesis for the missing-grasp evidence.",
+          "failure_boundary": "No repair follows arrival, termination, truncation, failed angular alignment, or less than twenty percent positional progress. Continuation requires an empty arm, a still-descending target within 0.2 scaled centimetres of the live grasp point, and enough budget for completion plus twelve downstream steps. Does not chase displaced objects, retry closure, or fix an already lost handoff. Returns the final native Move; its steps_used describes only that call, not both paid calls.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and features[0] < 0.5 and features[4] < 0 and features[3] > 0.02",
+          "body": "result = original(args)\nif not result.reached and result.angle_reached and not result.terminated and not result.truncated:\n    start_distance = float(np.linalg.norm(np.array(result.target_xyz) - np.array(result.start_xyz)))\n    if result.final_dist < 0.8 * start_distance:\n        s = robo.state(arm=args.get('arm', 0))\n        u = 0.01 * s.world_scale\n        target = np.array(args['xyz'], dtype=float)\n        if not s.terminated and not s.truncated and not s.holding and s.grasp_point is not None and s.steps_left > 12:\n            near_grasp = np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u\n            if near_grasp and target[2] < s.tip_pos[2]:\n                clip = args.get('step_clip')\n                if clip is None:\n                    clip = 0.4 * u\n                residual = float(np.linalg.norm(target - np.array(s.tip_pos)))\n                needed = int(math.ceil(residual / clip)) + 1\n                if needed <= s.steps_left - 12:\n                    values = dict(args)\n                    values['max_steps'] = needed\n                    result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Use the same mandatory atomic structure and the same revised approach version to isolate the delivery-policy comparison. Retain the exact progress-gated delivery version rather than claiming unreported validation results. Both repairs finish within the current motion: delivery must precede irreversible release, and approach must precede closure. Progress checks trade extra public observation and a possible second native call against unnecessary budget extension; this tradeoff requires complete paid-episode validation, including regression and return-object use."
+    }
+  ]
+}
