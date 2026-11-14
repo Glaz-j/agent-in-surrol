@@ -1,0 +1,76 @@
+{
+  "candidates": [
+    {
+      "id": "atomic_tight_arrival_and_delivery_v3",
+      "parents": [
+        "atomic_arrival_and_delivery",
+        "atomic_live_handoff_and_guarded_delivery"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "atomic_fixture_delivery_budget_v2",
+          "parents": [
+            "fixture_delivery_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "Preserve the verified delivery-budget calculation but restrict dispatch to an atomic closed move whose entry observation actually reports holding. Empty-handed traces cannot benefit from extending delivery, and the previous guard queries them anyway. The atomic boundary makes entry holding current at dispatch; the body still checks paid live state before editing arguments. This guard revision requires validation despite inheriting the successful calculation.",
+          "failure_boundary": "Cannot recover a missing grasp, repair slip, redirect a wrong destination or overcome workspace limits. Only held elevated targets near the live fixture place point are adjusted, reserving six settling steps. The entry-holding guard is appropriate to the required atomic structure, not to a larger group in which holding could change before delivery.",
+          "applicability": "method == 'move_to' and args.get('gripper', 1) < 0 and features[0] > 0.5",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\np = s.place_point\ntarget = np.array(args['xyz'], dtype=float)\nif s.holding and p is not None and s.steps_left > 6:\n    fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n    destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n    if fixture and destination and target[2] >= p[2] + u:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 2\n        values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "atomic_tight_vertical_arrival_budget_v3",
+          "parents": [
+            "atomic_grasp_arrival_budget_v2"
+          ],
+          "scope": "psm",
+          "rationale": "The arrival version produced no positive paired values, and the supplied probes paid for unchanged long hover calls and a five-step initial descent. Restrict this hypothesis to nearly vertical open descents with at most three declared iterations, such as the short final approach present in the sources. Verify live grasp proximity before increasing the allowance. Unlike the parent, extend only when the entire estimated arrival allowance fits with twelve steps reserved, rather than spending a partial extension on an approach still expected to be incomplete. This is a cost/locality revision, not a demonstrated success improvement.",
+          "failure_boundary": "Cannot fix missing contact, lateral misalignment, stale targets beyond the proximity gate, orientation errors or unreachable geometry. Longer approaches are deliberately native. The distance estimate is not a guarantee of convergence; only the native Move reports arrival. No closure evidence or memory is inferred across atomic calls, and a failed approach does not itself suppress the subsequent source closure.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and features[0] < 0.5 and features[4] < -0.9 * features[3] and args.get('max_steps', 40) <= 3",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nif not s.holding and s.grasp_point is not None:\n    target = np.array(args['xyz'], dtype=float)\n    g = np.array(s.grasp_point, dtype=float)\n    tip = np.array(s.tip_pos, dtype=float)\n    if np.linalg.norm(target - g) <= 0.2 * u and np.linalg.norm(tip[:2] - g[:2]) <= 0.2 * u:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        needed = int(math.ceil(float(np.linalg.norm(target - tip)) / clip)) + 1\n        if args.get('max_steps', 40) < needed <= s.steps_left - 12:\n            values['max_steps'] = needed\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Use the required atomic descriptor exactly. Retain the exact guarded delivery version: its fixed evaluation achieved 10/12 successes with zero regressions, while the broader arrival and receiver repairs achieved 8/12 and had no positive paired values. Keep delivery repair local to the closed move that runs out of iterations before release. Replace broad approach dispatch with a narrowly budgeted vertical-arrival hypothesis to avoid the demonstrated unproductive hover and initial-descent queries. No extra motion calls, trajectory changes, cross-cell memory or inference from finish summaries are introduced. The revised version and combined routing still require validation."
+    },
+    {
+      "id": "atomic_hover_symmetry_and_delivery_v3",
+      "parents": [
+        "atomic_live_handoff_and_guarded_delivery",
+        "atomic_arrival_and_delivery"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "atomic_fixture_delivery_budget_v2",
+          "parents": [
+            "fixture_delivery_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "Preserve the verified delivery-budget calculation but restrict dispatch to an atomic closed move whose entry observation actually reports holding. Empty-handed traces cannot benefit from extending delivery, and the previous guard queries them anyway. The atomic boundary makes entry holding current at dispatch; the body still checks paid live state before editing arguments. This guard revision requires validation despite inheriting the successful calculation.",
+          "failure_boundary": "Cannot recover a missing grasp, repair slip, redirect a wrong destination or overcome workspace limits. Only held elevated targets near the live fixture place point are adjusted, reserving six settling steps. The entry-holding guard is appropriate to the required atomic structure, not to a larger group in which holding could change before delivery.",
+          "applicability": "method == 'move_to' and args.get('gripper', 1) < 0 and features[0] > 0.5",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\np = s.place_point\ntarget = np.array(args['xyz'], dtype=float)\nif s.holding and p is not None and s.steps_left > 6:\n    fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n    destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n    if fixture and destination and target[2] >= p[2] + u:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 2\n        values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "atomic_symmetric_hover_yaw_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "The public operating evidence establishes that object_yaw and object_yaw + pi give the same jaw alignment, that rotation consumes steps, and that it should occur during elevated approach. The sources explicitly use both yaw representatives. Choose the nearer equivalent yaw only for an empty, open, elevated approach near the live grasp point, and only when the incoming yaw already matches the object's grasp axis modulo pi. This explores rotation-budget savings rather than retaining the receiver-descent repair whose paired values showed only query cost. It has not been validated.",
+          "failure_boundary": "Applies only to explicit yaw-mode single-arm move_to calls; paired moves and pitch-mode calls remain native. Does not change subsequent source yaw arguments or guarantee net episode savings: a later explicit yaw can undo the choice. Different yaw representatives can encounter different kinematic limits despite equivalent jaw alignment, so regressions must be checked. Excludes final grasp-height descent, holding, nonlocal targets and requested orientations inconsistent with the live grasp axis. Does not retry a stalled rotation or repair lost objects.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and args.get('target_yaw') != None and args.get('target_pitch') == None and features[0] < 0.5",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\nif not s.holding and s.grasp_point is not None and s.object_yaw is not None:\n    target = np.array(args['xyz'], dtype=float)\n    g = np.array(s.grasp_point, dtype=float)\n    if target[2] >= g[2] + u and np.linalg.norm(target[:2] - g[:2]) <= 0.3 * u:\n        requested = float(args['target_yaw'])\n        axis_error = 0.5 * math.atan2(math.sin(2 * (requested - s.object_yaw)), math.cos(2 * (requested - s.object_yaw)))\n        if abs(axis_error) <= 0.05:\n            yaw = s.tip_euler[2]\n            delta = requested - yaw\n            native_turn = math.atan2(math.sin(delta), math.cos(delta))\n            symmetric_turn = 0.5 * math.atan2(math.sin(2 * delta), math.cos(2 * delta))\n            if abs(symmetric_turn) + 0.05 < abs(native_turn):\n                values['target_yaw'] = yaw + symmetric_turn\nresult = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Use the same mandatory atomic structure but a different executable portfolio: retain the verified delivery repair unchanged and replace non-beneficial approach-budget/receiver probes with a small symmetry-based hover hypothesis supported by the documented yaw geometry. Open elevated alignment and closed held delivery are disjoint observable conditions, not task labels. Atomic boundaries isolate their interventions and preserve native results, but prevent coordinating later yaw commands; that limitation is explicit and must be measured rather than assumed away. Validation should compare independent success and regressions first, then whether rotation savings outweigh paid queries and later reorientation."
+    }
+  ]
+}

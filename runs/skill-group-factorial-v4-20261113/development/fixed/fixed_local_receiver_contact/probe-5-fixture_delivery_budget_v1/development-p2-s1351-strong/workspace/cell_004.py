@@ -1,0 +1,4 @@
+hs_context_2 = {'group': {'scope': 'psm', 'interface_mode': 'sequence', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 3, 'has_grip': False, 'has_both': False, 'key': '0b52577398ad718270417bbf824ee0af6d3b1a6e3c97c340ef826f4e9e34840f'}, 'memory': {}, 'version': None, 'features': None, 'index': None}
+print(hs_call_move_to(hs_context_2, arg0=handoff1.tolist(), arg1=-1, arg2=1, arg6=0.035, arg7=8, arg3=None, arg4=None, arg5=None))
+print(robo.state(0))
+print(robo.state(1))
