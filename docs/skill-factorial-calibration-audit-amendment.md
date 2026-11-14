@@ -3,7 +3,9 @@
 The frozen V3 factorial auditor completed its reconstruction steps but returned
 `audit_valid: false` at the terminal directory check, with
 `unaccounted calibration artifact`. The [failed audit](../results/skill-group-factorial-v3-20261113/final-audit.json)
-is retained. This note does not establish a passing complete factorial audit.
+is retained. The subsequent [complete supplemental V3 audit](../results/skill-group-factorial-v3-20261113/calibration-closure-audit-001.json)
+passed; its [analysis](../results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md)
+reports all eight arms, including the negative joint result.
 
 The calibration directory stores both selection/model metadata and physical
 episode outputs. The frozen audit reconstructs those episodes through `matrix()`
@@ -18,7 +20,7 @@ reconciles all 1,951 calibration JSON files: seven selection/model records and
 1,944 receipt-backed execution/job files from 108 episodes in nine matrices.
 There are no unexplained files. Its [read-only checker](../results/skill-group-factorial-v3-20261113/calibration-inventory-diagnosis-001.py.txt)
 records the input hashes. This directory-level diagnosis is separate from the
-complete semantic reconstruction still running below.
+complete semantic reconstruction, which subsequently passed.
 
 The independent [supplemental auditor](../scripts/report_skill_group_factorial_closure.py)
 inherits the frozen auditor and retains all its original semantic checks. For
@@ -41,11 +43,11 @@ native environment: unrelated JSON remains unaccounted; changed authenticated
 evidence is rejected; a correctly hashed path outside the episode is rejected;
 and a changed paid-job link is rejected.
 
-The V3 full supplemental reconstruction is running separately. Its result must
-pass before the factorial outcomes are described as fully audited. V4 and V5
-have the same final inventory check; their active audits are left intact. The
-supplement can be used only after a preserved matching failure, with the
-corresponding version explicitly selected.
+The V3 full supplemental reconstruction passed. V4 and V5 subsequently returned
+the same inventory failure; their original reports remain unchanged. Their
+supplemental reconstructions started on November 15 and are pending. The
+factorial supplement requires a preserved matching failure and an explicitly
+selected version.
 
 ```sh
 python scripts/report_skill_group_factorial_closure.py \
@@ -56,3 +58,22 @@ python scripts/report_skill_group_factorial_closure.py \
 
 This amendment addresses evidence accounting. It provides no new algorithmic
 contribution or task-performance improvement.
+
+## Continual study extension, November 15
+
+The continual V3 auditor returned the same inventory failure. The V4 study
+finished, but its original audit process stopped without a final report. These
+are distinct states: no completed V4 audit failure is invented or substituted.
+
+The [continual supplement](../scripts/report_skill_group_continual_closure.py)
+inherits the original auditor's complete `run()` implementation. After each
+calibration episode passes the inherited `episode()` reconstruction, it admits
+the reconstructed job and receipt-authenticated files through the same helper.
+The original terminal directory predicate still rejects unexplained files.
+The supplement records its own and the helper's hashes, all admitted files,
+and the prior failed audit where one exists. V4 explicitly records that no
+completed prior audit was supplied. Both complete reconstructions are pending.
+
+The two test files pass 13 tests in the native environment, including inherited
+receipt integrity tests and checks that unverified episodes, unreconstructed
+episodes/jobs, foreign paths and unexplained JSON cannot bypass the inventory.

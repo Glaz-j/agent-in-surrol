@@ -1,0 +1,65 @@
+# Three-method research: audited results and remaining closure
+
+The current evidence does not establish an advantage for the proposed joint
+A+B algorithms over the strongest simple controls. The three studies remain
+distinct experiments with different source programs and evaluation protocols;
+their scores must not be pooled into a single benchmark success rate.
+
+## Completed comparisons
+
+| Study | Original | Joint | Relevant stronger or equal control | Evidence |
+|---|---:|---:|---|---|
+| Active diagnosis / repair operators | 138/160 | 138/160 | B and text/code retrieval: 142/160 | [Combined comparison](../results/diagnosis-operator-factorial-v1-20261112/final-analysis.md); [retrieval controls](../results/repair-transfer-controls-v2-20261112/final-analysis.md) |
+| Adaptive execution / monitor search | 160/220 | 180/220 | Random search: 210/220; direct replanning: 193/220 | [Full analysis](../results/adaptive-monitor-factorial-v1-20261112/final-analysis.md); [audit](../results/adaptive-monitor-factorial-v1-20261112/final-audit.json) |
+| Skill structure / version routing V3 | 163/220 | 163/220 | A and fixed seed: 165/220 | [Full analysis](../results/skill-group-factorial-v3-20261113/calibration-closure-analysis-001.md); [supplemental audit](../results/skill-group-factorial-v3-20261113/calibration-closure-audit-001.json) |
+| Sequential skill learning V2 | 140/160 | 140/160 at every checkpoint | Fixed structure and single version: also 140/160 throughout | [All 27 checkpoints](../results/skill-group-continual-v2-20261113/final-analysis.md); [audit](../results/skill-group-continual-v2-20261113/final-audit.json) |
+
+The 220-case evaluations contain 100 clean scenes across ten tasks and two
+60-case disturbance sets across six manipulation tasks. The continual V2
+checkpoints contain 100 clean and 60 strong-disturbance cases. Repeated scene
+seeds and checkpoints are paired observations, not independent replicates.
+
+The monitor joint arm has exactly the same physical trajectories as A, B,
+stack, fixed threshold and periodic monitoring on all 220 paired cases. Joint
+uses 1,662 state queries; B uses 1,127. Random search uses 1,778 queries and
+completes 30 more cases. These are evaluation costs; the accompanying JSON
+separately includes development, calibration and historical costs. Runtime
+zero-token arms still have paid program-construction costs. No equal total
+learning expenditure or statistically established dominance is claimed.
+
+Skill V3 joint uses no learned skill body in its evaluation episodes and
+matches the original trajectories on all 220 cases. A executes skill bodies in
+150 episodes and gains two clean successes, with 2,160 queries versus the
+original's 1,080. This does not establish a useful conditional-routing benefit.
+Continual V2 shows neither old-task regressions nor future-task repairs in
+the reported checkpoint comparisons; unchanged completion alone does not
+demonstrate capability accumulation.
+
+## API documentation pilot
+
+The separate [paired pilot](../results/monitor-api-contract-pilot-v1-20261113/summary.md)
+reports control 6/12, abbreviated-API repair 7/12 and native-API-documentation
+repair 11/12. The latter consumes 93,939 tokens versus 48,658 for abbreviated
+documentation. One native-documentation proposal is rejected for undeclared
+globals; its task nevertheless succeeds by continuing the original program.
+The sole failed native-documentation task is a different BiPegTransfer case
+that reaches the 50-step horizon. This is a small engineering experiment on
+familiar task families, not a confirmed new joint algorithm or transfer result.
+
+## Remaining work and publication scope
+
+All four later skill studies have terminal execution results: factorial V4/V5
+and continual V3/V4. Their complete supplemental audits started on November 15.
+The first three preserve the original calibration-inventory failure; continual
+V4 preserves its interrupted audit attempt and has no completed original audit.
+The [amendment note](skill-factorial-calibration-audit-amendment.md) describes the
+strict receipt-backed accounting and its tests. Outcome claims for these
+versions await full reconstruction.
+
+This update publishes the three completed reports, audits and terminal result
+records. Full raw evidence for these large main studies is still being packaged
+for publication; existing learning-prefix publications are not substitutes for
+their full evaluation traces. The API pilot has already been published with
+its raw evidence. Final work also includes disjoint campaign-cost aggregation
+and a requirement-by-requirement comparison with the original three proposals.
+The archived ICLR-format paper is unchanged by these research updates.

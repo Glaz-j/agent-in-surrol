@@ -4,6 +4,13 @@ User authorization: attempt **all three** proposed A+B methods. This workplan
 keeps that scope; infrastructure, unit tests, or one successful repair do not
 constitute completion. The existing effect-recovery study stays frozen.
 
+November 15 update: the adaptive-monitor main study, skill factorial V3 and
+continual V2 now have passing complete audits and final analyses. Later
+factorial V4/V5 and continual V3/V4 executions are finished; their supplemental
+audits are pending. See the [current findings and remaining closure](program-learning-results-20261115.md).
+Full raw publication, combined costs and the final mechanism coverage audit
+remain required; completed execution alone does not close this workplan.
+
 ## Research requirements and completion evidence
 
 | Study | A: required mechanism | B: required mechanism | Evidence required before closing the study |
