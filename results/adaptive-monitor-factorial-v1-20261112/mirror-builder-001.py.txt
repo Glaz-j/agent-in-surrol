@@ -1,0 +1,159 @@
+"""Run a closed study's unchanged final auditor on byte-identical local inputs."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+STUDY = 'runs/adaptive-monitor-factorial-v1-20261112'
+PUBLIC = ROOT/'results/adaptive-monitor-factorial-v1-20261112'
+BASE = ROOT/'_internal/adaptive-monitor-final-mirror-20261113'
+TARGET = Path.home()/'audit-mirror-adaptive-monitor-final-20261113-001'
+
+
+def digest(raw):
+    return hashlib.sha256(raw).hexdigest()
+
+
+def new_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open('x', encoding='utf-8') as handle:
+        json.dump(value, handle, ensure_ascii=False, indent=2, allow_nan=False)
+
+
+def main():
+    BASE.mkdir(exist_ok=False)
+    TARGET.mkdir(exist_ok=False)
+    terminal = json.loads((ROOT/STUDY/'results.json').read_bytes())
+    assert terminal['status'] == 'finished'
+    manifest = json.loads((ROOT/STUDY/'manifest.json').read_bytes())
+    assert terminal['manifest_sha256'] == manifest['sha256']
+    auditor = 'scripts/report_adaptive_monitor_factorial.py'
+    pins = {}
+
+    def status(phase, **fields):
+        value = {'builder_pid': os.getpid(), 'phase': phase, 'target': str(TARGET), **fields}
+        temporary = BASE/'status.tmp'
+        temporary.write_text(json.dumps(value, indent=2), encoding='utf-8')
+        temporary.replace(BASE/'status.json')
+        print(json.dumps(value), flush=True)
+
+    def add(relative, expected=None):
+        path = Path(relative)
+        assert not path.is_absolute() and '..' not in path.parts and (ROOT/path).is_file(), relative
+        if relative in pins and expected is not None and pins[relative] is not None:
+            assert pins[relative] == expected, relative
+        pins[relative] = expected if expected is not None else pins.get(relative)
+
+    def nested(value):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if isinstance(item, str) and len(item) == 64 and (ROOT/key).is_file():
+                    add(key, item)
+                else:
+                    nested(item)
+        elif isinstance(value, list):
+            for item in value:
+                nested(item)
+
+    def study_inventory():
+        return {p.relative_to(ROOT).as_posix() for p in (ROOT/STUDY).rglob('*')
+                if p.is_file() and p.name != '.suite.lock'}
+
+    status('discovering_closed_inputs')
+    inventory = study_inventory()
+    for relative in inventory:
+        add(relative)
+    for relative, expected in manifest['inputs'].items():
+        add(STUDY+'/'+relative, expected)
+    for relative, expected in manifest['external_inputs'].items():
+        add(relative, expected)
+    nested(manifest['implementation'])
+    for relative in ('results/offline-source-20261107/fixed-cells-seed0.json',
+                     'results/efficiency-recovery-20261112/sources/native-seed1.json',
+                     'results/efficiency-recovery-20261112/sources/native-seed2.json'):
+        add(relative)
+    tracked = subprocess.check_output(['git', 'ls-files', '-z', '--', 'repro/', 'scripts/'], cwd=ROOT)
+    for raw in tracked.split(b'\0'):
+        if raw:
+            relative = raw.decode('utf-8')
+            if Path(relative).suffix in ('.py', '.md'):
+                add(relative)
+    status('copying', input_files=len(pins))
+    started = time.perf_counter()
+    size = 0
+    for index, relative in enumerate(sorted(pins), 1):
+        raw = (ROOT/relative).read_bytes()
+        observed = digest(raw)
+        assert pins[relative] in (None, observed), relative
+        pins[relative] = observed
+        dest = TARGET/relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        with dest.open('xb') as handle:
+            handle.write(raw)
+        size += len(raw)
+        if index % 10000 == 0:
+            status('copying', copied_files=index, input_files=len(pins), copied_bytes=size)
+    copy_seconds = time.perf_counter()-started
+    assert study_inventory() == inventory, 'closed study file inventory changed during copy'
+    assert digest((ROOT/STUDY/'manifest.json').read_bytes()) == pins[STUDY+'/manifest.json']
+    input_map = {'schema': 'closed-study-audit-mirror-inputs-v1', 'study': STUDY,
+                 'manifest_sha256': manifest['sha256'], 'file_sha256': pins,
+                 'files': len(pins), 'bytes': size, 'copy_seconds': copy_seconds,
+                 'builder_sha256': digest(Path(__file__).read_bytes()),
+                 'excluded_study_files': ['.suite.lock'],
+                 'scope': 'Whole closed study plus pinned implementation, external inputs and tracked Python/Markdown dependencies. No native or model calls.'}
+    new_json(TARGET/'mirror-inputs.json', input_map)
+    new_json(BASE/'inputs.json', input_map)
+    command = [sys.executable, auditor, STUDY, '--out', '_mirror/final-audit.json']
+    started = time.perf_counter()
+    with (TARGET/'audit-process.log').open('xb') as log:
+        child = subprocess.Popen(command, cwd=TARGET, stdout=log, stderr=subprocess.STDOUT)
+        status('audit_running', child_pid=child.pid, input_files=len(pins), input_bytes=size)
+        code = child.wait()
+    audit_seconds = time.perf_counter()-started
+    audit_path = TARGET/'_mirror/final-audit.json'
+    observed_audit = json.loads(audit_path.read_bytes()) if audit_path.exists() else None
+    status('verifying_source_and_mirror', audit_exit_code=code)
+    assert study_inventory() == inventory, 'closed study file inventory changed during audit'
+    for index, (relative, expected) in enumerate(sorted(pins.items()), 1):
+        assert digest((ROOT/relative).read_bytes()) == expected, 'source drift: '+relative
+        assert digest((TARGET/relative).read_bytes()) == expected, 'mirror drift: '+relative
+        if index % 10000 == 0:
+            status('verifying_source_and_mirror', checked_files=index, input_files=len(pins))
+    report = {'schema': 'closed-study-final-audit-mirror-verification-v1',
+              'study': STUDY, 'manifest_sha256': manifest['sha256'],
+              'audit_valid': bool(code == 0 and observed_audit and observed_audit.get('audit_valid') and observed_audit.get('complete_valid')),
+              'exit_code': code, 'input_files': len(pins), 'input_bytes': size,
+              'copy_seconds': copy_seconds, 'audit_seconds': audit_seconds,
+              'source_and_mirror_unchanged': True, 'study_inventory_unchanged': True,
+              'auditor_sha256': pins[auditor], 'builder_sha256': digest(Path(__file__).read_bytes()),
+              'input_map_sha256': digest((TARGET/'mirror-inputs.json').read_bytes()),
+              'audit_sha256': digest(audit_path.read_bytes()) if audit_path.exists() else None,
+              'scope': 'Unchanged final auditor on a complete hash-verified local mirror. Existing queued finalizers remain unchanged. No speedup claim or new model/native attempts.'}
+    if report['audit_valid']:
+        assert observed_audit['manifest_sha256'] == manifest['sha256']
+        assert observed_audit['results_sha256'] == pins[STUDY+'/results.json']
+        assert observed_audit['auditor_sha256'] == pins[auditor]
+    new_json(BASE/'verification.json', report)
+    for path, raw in ((PUBLIC/'mirror-inputs-001.json', (TARGET/'mirror-inputs.json').read_bytes()),
+                      (PUBLIC/'mirror-verification-001.json', (BASE/'verification.json').read_bytes()),
+                      (PUBLIC/'mirror-builder-001.py.txt', Path(__file__).read_bytes())):
+        with path.open('xb') as handle:
+            handle.write(raw)
+    if audit_path.exists():
+        with (PUBLIC/'mirror-audit-001.json').open('xb') as handle:
+            handle.write(audit_path.read_bytes())
+    status('ready_for_review' if report['audit_valid'] else 'needs_review', verification=report)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except Exception as exc:
+        if BASE.exists():
+            new_json(BASE/'failure.json', {'error_type': type(exc).__name__, 'message': str(exc)})
+        raise

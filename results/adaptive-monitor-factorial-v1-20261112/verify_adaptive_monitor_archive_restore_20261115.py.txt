@@ -1,0 +1,43 @@
+"""Exercise fresh and repeat restoration on an isolated native filesystem."""
+import json
+from pathlib import Path
+import shutil
+import sys
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from scripts import package_adaptive_monitor_factorial as package
+from repro.program_learning.artifacts import read, sha, write_new, verify_seal
+
+
+def main():
+    dest = ROOT/'results/adaptive-monitor-factorial-v1-20261112'
+    source = dest/'native-aux-final-001.tar.gz.json'
+    manifest = verify_seal(read(source))
+    archive = ROOT/manifest['archive']
+    assert sha(archive) == manifest['archive_sha256']
+    target = Path('/home/robotics/portable-monitor-restore-20261115-001')
+    target.mkdir(exist_ok=False)
+    copied_archive = target/manifest['archive']
+    copied_archive.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(archive, copied_archive)
+    copied_manifest = target/source.relative_to(ROOT)
+    shutil.copyfile(source, copied_manifest)
+    package.ROOT = target
+    first = package.restore(copied_manifest)
+    repeated = package.restore(copied_manifest)
+    assert first == {'verified_files': len(manifest['files']), 'restored_files': len(manifest['files'])}
+    assert repeated == {'verified_files': len(manifest['files']), 'restored_files': 0}
+    assert sha(source) == sha(copied_manifest) and sha(archive) == sha(copied_archive)
+    result = {'schema': 'portable-adaptive-monitor-restore-verification-v1',
+        'archive_sha256': sha(archive), 'archive_manifest_sha256': sha(source),
+        'restorer_sha256': sha(ROOT/'scripts/package_adaptive_monitor_factorial.py'),
+        'checker_sha256': sha(__file__), 'fresh_restore': first, 'repeat_restore': repeated,
+        'new_native_attempts': 0, 'new_model_requests': 0,
+        'scope': 'Actual fresh extraction of every archived file into an isolated native directory, followed by idempotent verification; original study files untouched.'}
+    write_new(dest/'archive-restore-verification-001.json', result)
+    with (dest/'verify_adaptive_monitor_archive_restore_20261115.py.txt').open('xb') as handle:
+        handle.write(Path(__file__).read_bytes())
+    print(json.dumps(result), flush=True)
+
+
+if __name__ == '__main__': main()

@@ -1,0 +1,734 @@
+# How you control the robot
+
+You control a dVRK patient-side manipulator (PSM) with a two-jaw tool, inside the SurRoL surgical-robot simulator through ONE tool,
+`python(code)`.  Each call executes your code in a persistent Python session
+(like a notebook): `robo` (a `SurrolRobot` bound to the live simulator), `np`, `math`, `time`,
+`log(value)` and `display(image)` are predefined, and every variable,
+function or import you create stays
+available in later calls: helpers you define once can be called directly in
+any later call, without re-defining or re-importing them.  The tool returns exactly what your code produced: stdout, stderr, the exception if any, and the value of a trailing expression.  Nothing else is added: print what you want to know (for example `print(robo.state())` or the result of a motion call).
+
+The session is sandboxed: you may import `numpy`, `math`, `time`, `json`,
+`re`, `PIL` and other pure-computation modules, but not `os`, `sys`,
+`subprocess`, `pathlib` or networking, and `open` only works inside your
+workspace; code that reaches for Python internals (`__globals__`,
+`__subclasses__`, ...) is refused.
+
+# Shared task scoring and termination
+Success is the existing SurRoL task predicate, latched when the simulator reports it. The backend verdict is authoritative; your finish summary cannot change it. A model-reply, wall-clock or simulator-step limit ends further work; if the native success predicate has not fired, the episode is unsuccessful.
+Call finish with your status and summary when done. After an episode stop, further motion is refused. No reset or new episode is allowed.
+
+# Shared image transport
+There are no automatic camera images. show requests attach the selected camera; explicit display remains enabled. In cells, display(image) displays a returned image; direct image/artifact tools display that same return value. Thus images=none is not a strict no-image ablation. Available cameras: none. This image contract governs the public image/show methods if legacy prose conflicts.
+
+# Shared experiment budget
+At most 1 model replies, 120 seconds and 50 simulator steps. All calls in the final allowed model reply execute in sequence; subsequent replies are refused. A reply may contain multiple tools. `finish` and replies without tool calls consume a model reply. Provider retries are recorded separately. There is no separate interface-call ceiling.
+Every model request uses tool_choice=required; no continuation nudges are injected.
+
+# API reference (the `robo` object)
+
+class SurrolRobot
+    A dVRK patient-side manipulator (PSM) in the SurRoL simulator.
+
+    Every arm carries ONE tool with two jaws.  ``move_to`` servos a tool TIP
+    (the point between the jaws) to a world position while holding the tool
+    orientation; ``set_gripper`` opens or closes that arm's jaws.  There is no
+    image: every geometric fact you need is a number in ``state()``.
+
+    A task has ``state().n_arms`` arms: 1 for the single-arm tasks, 2 for
+    ``NeedleRegrasp`` and ``BiPegTransfer``.  On a bimanual task every tool
+    takes ``arm=`` (0 or 1) and ``state(arm=1)`` reads the other arm;
+    ``move_to_both`` drives both arms in the same simulator steps.  The arm you
+    do not name keeps its pose and its grip, so you can work one arm at a time.
+
+    All positions are in WORLD UNITS, not metres: SurRoL scales the whole
+    scene by ``state().world_scale`` (e.g. 5).  One action step moves the tip at
+    most ``0.01 * world_scale`` world units.  The episode ends either when the
+    simulator's success predicate fires (``terminated``) or when the step
+    budget runs out (``truncated``); after that every motion call raises
+    ``EpisodeFinished``.
+
+Methods and attributes of `robo`:
+
+robo.task -> str  (read-only attribute)
+    The task instruction given by the simulator (authoritative).
+
+robo.done -> bool  (read-only attribute)
+    True once the benchmark's success predicate has fired (sticky).
+
+robo.state(arm: int = 0, step: int = -1) -> State
+    Read the proprioceptive state of one arm at ``step`` (``-1`` = latest).
+
+    Cheap and always allowed, even after the episode has ended.  On a
+    single-arm task only ``arm=0`` exists; on a bimanual task ``arm=1``
+    reports the other arm's tip, jaw, grasp point and ``holding`` flag,
+    while the object and the goals are shared.
+
+robo.world_scale -> float  (read-only attribute)
+    How many world units make one metre (SurRoL's ``SCALING``).
+
+robo.n_arms -> int  (read-only attribute)
+    How many arms this task has: 1, or 2 for the bimanual tasks.
+
+robo.move_to(
+    xyz: list[float],
+    gripper: float,
+    *,
+    arm: int = 0,
+    target_yaw: float | None = None,
+    target_pitch: float | None = None,
+    tol: float | None = None,
+    step_clip: float | None = None,
+    max_steps: int = 40,
+) -> Move
+    Servo one arm's tool tip to a world position, optionally turning the tool.
+
+    The tool's ROLL is fixed by the kinematics and ONE of pitch / yaw is
+    controllable, depending on the task: pass ``target_yaw=`` on the
+    yaw-mode tasks and ``target_pitch=`` on ``NeedleRegrasp``.  Passing the
+    channel the task does not have is an error, not a silent no-op.
+
+    A proportional servo: each simulator step moves the tip by at most
+    ``step_clip`` (world units) toward ``xyz`` and stops inside ``tol``.
+    It is closed-loop on the measured tip pose, so it converges even
+    though the arm lags; no need to split long moves by hand.  Position and
+    rotation are servoed together; ``reached`` reports the position and
+    ``angle_reached`` the rotation.
+
+    Args:
+        xyz: target [x, y, z] in WORLD UNITS (same frame as
+            ``state().tip_pos``).  The arm cannot leave the task
+            workspace; targets outside it stall, they do not drift.
+        gripper: REQUIRED.  -1 closes the jaws, +1 opens them; the command
+            is re-issued on every simulator step of the move.  SurRoL has
+            no "hold" action, so a move that must keep an object in the
+            jaws ALWAYS needs ``gripper=-1``: passing +1 releases it at
+            once.  Pass +1 for approach moves.  On a bimanual task the
+            other arm's jaw is left alone either way.
+        arm: which arm moves (0, or 1 on a bimanual task).  The other arm
+            holds its pose and its grip.
+        tol: stop when within this distance (world units).  Default
+            ``0.02 * 0.01 * world_scale`` (1 mm): the jaw clearance is only a
+            couple of millimetres, so loosening this makes grasps miss.
+        step_clip: per-step travel cap (world units), in
+            ``(0, 0.01 * world_scale]``.  The default
+            ``0.4 * 0.01 * world_scale`` is the speed the official scripted
+            expert uses: fast enough, and slow enough that a grasped object
+            does not slip.  Raise it (up to the single-step limit) only for
+            long empty-handed traversals; lower it for a fine approach.
+        target_yaw: desired tool yaw, radians (yaw-mode tasks).  Use
+            ``state().object_yaw`` to align the jaws with the object; the
+            servo takes the shortest way round (``object_yaw + pi`` is the
+            same grasp) and costs steps, so turn while you are still far
+            away rather than at the grasp point.  At some arm poses the
+            simulator cannot turn the tool at all; the move then returns
+            with ``angle_reached=False`` instead of burning steps.
+        target_pitch: same, for the tool PITCH on a pitch-mode task.
+        max_steps: simulator step budget for this call.
+    Returns:
+        Move; check ``reached`` - a stalled servo returns normally.
+
+robo.move_to_both(
+    xyz0: list[float],
+    gripper0: float,
+    xyz1: list[float],
+    gripper1: float,
+    *,
+    target_angle0: float | None = None,
+    target_angle1: float | None = None,
+    tol: float | None = None,
+    step_clip: float | None = None,
+    max_steps: int = 40,
+) -> MovePair
+    Move BOTH arms at once (bimanual tasks only).
+
+    One simulator step drives both arms in SurRoL, so this is the only way
+    to make two long traversals cost one traversal's worth of budget - and
+    on these tasks the 50-step budget does not survive serialising two
+    arms per waypoint.  Both arms stop independently: each stops when its
+    own target is within ``tol``, and the call ends when both are there (or
+    the budget runs out).  Check ``first.reached`` and ``second.reached``.
+
+    Args:
+        xyz0 / xyz1: target [x, y, z] of arm 0 / arm 1, world units.
+        gripper0 / gripper1: -1 closes that arm, +1 opens it, for the whole
+            move (same semantics as ``move_to``).  Required: there is no
+            "do not touch" value.
+        target_angle0 / target_angle1: optional rotation target for each
+            arm, radians - yaw on a yaw-mode task, pitch on a pitch-mode
+            task (the same channel ``move_to`` takes).
+        tol / step_clip / max_steps: as in ``move_to``; shared by both arms.
+    Returns:
+        MovePair (``first`` = arm 0, ``second`` = arm 1).
+
+robo.set_gripper(close: bool = True, *, arm: int = 0, steps: int = 4) -> Gripper
+    Close or open one arm's jaws, holding the command for ``steps`` steps.
+
+    Closing takes a few simulator steps: the jaws have to travel and find
+    the object.  4-5 steps is enough for a normal grasp.  A closed jaw does
+    NOT hold anything by itself: SurRoL locks the object to the tool only
+    once a closed grip has LIFTED it clear of the tray.  So the recipe is
+    close -> ``move_to(..., gripper=-1)`` upward -> ``state().holding``.
+
+    Args:
+        close: True to close, False to open.
+        arm: which arm's jaws (0, or 1 on a bimanual task).
+        steps: simulator steps to hold the command (1..20).
+    Returns:
+        Gripper; ``grasp_constraint`` is the "this arm is holding it" signal.
+
+robo.home(*, arm: int = 0, max_steps: int = 40) -> Move
+    Return one arm's tool tip to the pose it had at the start of the episode.
+
+    The jaws are opened and held open.  Useful after a failed grasp.
+
+Result types (frozen dataclasses; access fields as attributes):
+
+class State(
+    step: int,
+    steps_left: int,
+    tip_pos: tuple[float, float, float],
+    tip_euler: tuple[float, float, float],
+    jaw_opening: float,
+    object_pos: tuple[float, float, float] | None,
+    object_yaw: float | None,
+    grasp_point: tuple[float, float, float] | None,
+    achieved_goal: tuple[float, float, float],
+    desired_goal: tuple[float, float, float],
+    goal_dist: float,
+    holding: bool,
+    success: bool,
+    terminated: bool,
+    truncated: bool,
+    world_scale: float,
+    place_point: tuple[float, float, float] | None,
+    arm: int,
+    n_arms: int,
+)
+    Proprioceptive snapshot of the simulator at the latest step.
+
+    step: simulator steps consumed in this episode so far (0 = untouched scene).
+    steps_left: steps remaining before the episode is truncated.
+    tip_pos: [x, y, z] of the TIP of arm ``arm`` (the point between the jaws,
+        i.e. what grasps) in world units.  This is the point ``move_to`` servos.
+    tip_euler: [roll, pitch, yaw] of that arm's TOOL frame, radians.  Roll is
+        fixed by the kinematics.  Exactly ONE of pitch / yaw is controllable
+        per task: yaw (``tip_euler[2]``) via ``move_to(..., target_yaw=...)``,
+        or pitch (``tip_euler[1]``) via ``move_to(..., target_pitch=...)``.
+        Measured channel gains: 0.52 rad of yaw, or 0.26 rad of pitch, per
+        full-scale action unit.
+    jaw_opening: jaw angle in radians: 0.0 = fully closed, 0.698 = the standard
+        open command.  It stays near 0.698 while the jaws hold nothing and
+        freezes at whatever it closed to when they grip an object.
+    object_pos: [x, y, z] base position of the movable object, world units, or
+        None for a task without a movable object.
+    object_yaw: yaw of arm ``arm``'s GRASP LINK about the world z axis, radians.
+        Pass it as ``move_to(..., target_yaw=state.object_yaw)`` before closing
+        the jaws so the jaw axis lines up with the object.  This decides the
+        grasp on long thin objects (the needle): approach it with the jaws
+        across its axis and they close on air or slip off.  ``object_yaw +
+        pi`` is the same grasp.  A flat pad (gauze) needs no alignment.
+    grasp_point: [x, y, z] the point to drive the tip THROUGH in order to grip
+        the object, world units, or None for a task without a movable object.
+        This is the only z you should descend to; it already accounts for how
+        the task's tool has to straddle the object (on some tasks the grip is a
+        few millimetres above ``achieved_goal``).  Close the jaws there, then
+        lift straight up.
+    achieved_goal: [x, y, z] the point the task predicate tracks.  For tasks
+        with a movable object this is the object's GRASP POINT (its link 1) -
+        drive the tip to exactly this point to grasp it.  For reach tasks it is
+        the tool tip itself.
+    desired_goal: [x, y, z] where ``achieved_goal`` has to end up.
+    place_point: [x, y, z] where to put the object.  Equal to ``desired_goal``
+        on most tasks.  It differs when the goal is a fixture (a peg) rather
+        than the object's own grasp link: PegTransfer's goal is the target
+        peg, so aiming the tip there leaves the object one constant offset
+        short (measured 0.025, exactly the success tolerance).  Aim at
+        ``place_point`` and, because such a task wants the object to settle
+        onto the fixture, release it at transport height instead of
+        descending onto the goal - descending knocks it off the peg.
+        Read it from the arm that will do the placing.
+    arm: which arm this snapshot describes, 0-based.  Single-arm tasks only
+        have arm 0; bimanual tasks have 0 and 1, and ``state(arm=1)`` reports
+        the other arm's tip, jaw, grasp point and holding flag.
+    n_arms: 1 for a single-arm task, 2 for a bimanual one.  A bimanual task
+        still drives both arms with every action step: the arm you did not
+        name keeps its pose and its jaw.
+    goal_dist: ``|achieved_goal - desired_goal|``, world units.  Success fires
+        when it drops below the task's distance threshold.
+    holding: the object is rigidly attached to the tool (the simulator's grasp
+        constraint exists).  SurRoL creates that constraint only AFTER a closed
+        grip has lifted the object clear of the tray, so it is False right after
+        ``set_gripper`` even when the grasp worked; lift first, then check.
+    success: the simulator's own success predicate has fired (sticky).
+    terminated: alias of ``success`` (the episode is over when it is True).
+    truncated: the step budget is exhausted (the episode is over).
+    world_scale: how many world units make one metre (SurRoL's ``SCALING``).
+    .tip_to_goal -> tuple[float, float, float]: Vector from the tool tip to ``desired_goal`` (add it to ``tip_pos``).
+    .tip_to_achieved -> tuple[float, float, float]: Vector from the tool tip to ``achieved_goal`` (the point to grasp).
+
+class Move(
+    target_xyz: tuple[float, float, float],
+    start_xyz: tuple[float, float, float],
+    final_xyz: tuple[float, float, float],
+    final_dist: float,
+    reached: bool,
+    steps_used: int,
+    max_steps: int,
+    terminated: bool,
+    truncated: bool,
+    final_angle: float,
+    angle_error: float,
+    angle_reached: bool,
+    rot_kind: str,
+)
+    Outcome of ``move_to``.
+
+    target_xyz: the commanded target.
+    start_xyz / final_xyz: tool-tip position before / after the servo.
+    final_dist: residual ``|target_xyz - final_xyz|``, world units.
+    reached: ``final_dist <= tol``.  False means the servo stalled (IK or
+        joint limit, workspace clip, or the step budget) - re-plan instead of
+        assuming you arrived.
+    steps_used / max_steps: simulator steps consumed / allowed.
+    final_angle: the controllable rotation after the move, radians: the tool
+        YAW (``rot_kind="yaw"``) or its PITCH (``rot_kind="pitch"``).
+        ``state().tip_euler`` carries both (index 2 = yaw, index 1 = pitch).
+    angle_error: residual ``target - final_angle`` wrapped to [-pi, pi]; 0.0
+        when no rotation was requested for this move.
+    angle_reached: the rotation servo converged.  False means this arm pose
+        cannot turn the tool (the inverse kinematics solves position only for
+        some workspace corners); the move still returns, it just did not turn.
+    rot_kind: which channel ``final_angle`` is: "yaw" or "pitch".
+    reached: the POSITION converged (independent of the rotation).
+    terminated / truncated: episode flags after the move.
+    .final_yaw -> float: 
+    .yaw_error -> float: 
+    .yaw_reached -> bool: 
+
+class MovePair(first: Move, second: Move)
+    Outcome of ``move_to_both``: one ``Move`` per arm.
+
+    first: arm 0.  second: arm 1.  Both moves share the same step budget, so
+        their ``steps_used`` are equal; check ``reached`` on each separately.
+
+class Gripper(
+    close: bool,
+    steps_used: int,
+    jaw_opening_start: float,
+    jaw_opening_final: float,
+    jaws_blocked: bool,
+    grasp_constraint: bool,
+    terminated: bool,
+    truncated: bool,
+)
+    Outcome of ``set_gripper``.
+
+    close: the command that was held (True = close, False = open).
+    steps_used: simulator steps consumed.
+    jaw_opening_start / jaw_opening_final: jaw angle before / after, radians.
+    jaws_blocked: the jaws stopped well before fully shut, i.e. something solid
+        is between them.  A hint, not proof: it is also True when the jaws
+        close on the tray or on the object from the outside.
+    grasp_constraint: the simulator's rigid grasp constraint exists.  SurRoL
+        only creates it AFTER a closed grip has LIFTED the object clear of the
+        tray, so False here does NOT mean the grasp failed.  Close, lift with
+        ``gripper=-1``, then read ``state().holding``.
+    terminated / truncated: episode flags after the call.
+
+Exceptions:
+    ToolError(RuntimeError): a call was rejected or a service failed; catch it if you have a fallback.
+    ValueError: an argument was invalid (e.g. a planar move over 0.30 m) - nothing was executed.
+    EpisodeFinished(BaseException): the episode is over (reason: terminated | truncated | timeout | cancelled); return.
+
+# Operating knowledge: SurRoL PSM (single patient-side manipulator)
+
+SurRoL is a surgical-robot simulator built on PyBullet. You drive **one dVRK
+PSM**: a long rigid shaft with a two-jaw tool on the end. The camera, the
+endoscope arm and the second arm do not exist in these tasks — do not look for
+them.
+
+This document is the distilled result of instrumenting the simulator. Every
+number here was measured, not guessed.
+
+## 1. Geometry and units
+
+Everything in `state()` is in **world units**, which are metres times
+`state().world_scale` (5 for every task here: 1 world unit = 0.2 m). So a
+workspace of 0.5 m across is 2.5 world units across.
+
+Two offsets matter and both are already baked into `state()`:
+
+* `tip_pos` is link 8, the point between the jaws. `move_to` servos **this**
+  point. It is `0.0102 * world_scale` below the wrist (link 5), which is where
+  SurRoL's own oracle waypoints live. `grasp_point` is already converted to
+  tip coordinates — do not add or subtract a correction yourself.
+* `object_pos` is the object's base link; `grasp_point` is the object's own
+  grasp link, which on some tasks is 2 mm away from the base. **Always use
+  `grasp_point`, never `object_pos`, as the place to grip.**
+
+## 2. Cost model — read this before planning
+
+Each `move_to` iteration is exactly **one simulator step**, and `state().step`
+counts them. `state().steps_left` is the remaining budget; the task truncates at
+50 steps for all three Stage-1 tasks. There is no way to get steps back.
+
+`move_to` clips the commanded Cartesian step to `step_clip` world units per
+iteration (default `0.4 * 0.01 * world_scale`, i.e. 0.02 = 0.4 unit):
+
+| `step_clip` | speed per step | use it for |
+|---|---|---|
+| default (`0.4*unit`) | 0.4 unit | lifting a held object, the final descent |
+| `0.8*unit` | 0.8 unit | travelling in free space (no object held) |
+| `0.3*unit` | 0.3 unit (slow) | the last millimetres of a grasp descent |
+
+So a 6-unit trip in free space costs ~8 steps at `0.8*unit`, not 1. **Plan the
+whole trajectory in units before you write the first call.** Rotation is not
+free either: the tool turns at up to 30° per step, so a quarter turn costs ~3
+steps and a half turn ~6 (see §5).
+
+A useful budget for the four single-arm tasks (measured over 10 seeds,
+min/median/max of a correct hand-written policy):
+
+| task | steps | what it does |
+|---|---|---|
+| NeedleReach | 7 / 7 / 8 | hover above the goal, descend onto it |
+| NeedlePick | 30 / 33 / 35 | turn to the needle, pick it, carry it to the goal |
+| GauzeRetrieve | 33 / 36 / 38 | pick the gauze, carry it to the goal |
+| PegTransfer | 34 / 43 / 47 | pick the block off a peg, carry it over the target peg, release there |
+
+The simulator's own scripted oracle needs 19 / 38 / 34 / 28-43 steps on the same
+seeds. 50 is the cap, so GauzeRetrieve and PegTransfer each have ~10 steps of
+slack — enough for one retry, not two. Do not add speculative probes.
+
+## 3. The grasp is two-phase — this is the part that fails
+
+SurRoL does not model a gripper that "holds" as soon as it closes. It does this:
+
+1. `set_gripper(True)` closes the jaws. If both jaws touch the object, the
+   simulator latches `_activated`; `jaw_opening_final` stops around
+   **0.13–0.22** instead of collapsing to ~0.0. That is your first signal.
+2. **Nothing is holding yet.** The rigid contact constraint is created by the
+   simulator's step callback only once the object has been *lifted* clear of its
+   resting height (NeedlePick needs +0.025 world units, GauzeRetrieve +0.0125).
+   Only then does `state().holding` become `True`.
+
+Consequences, all of which bite:
+
+* **Every motion call made while holding must pass `gripper=-1.0`.** SurRoL has
+  no "hold" action: an action with a non-negative gripper command *opens* the
+  jaws and *releases* the object. `move_to` defaults the gripper to whatever
+  was last commanded, so a plain `move_to(...)` after closing usually drops the
+  object. Pass `gripper=-1.0` explicitly on the lift, the transport and the
+  descent.
+* **`holding == False` right after `set_gripper` is expected** and does not mean
+  the grasp failed. Lift first, then read `state().holding`.
+* **`jaw_opening_final` near 0.0 means the jaws closed on air.** `set_gripper`
+  returns `jaws_blocked` as a shortcut for "something was between them".
+
+### The measured grasp recipe
+
+Given `s = state()`, `g = s.grasp_point`, `u = 0.01 * s.world_scale`:
+
+```python
+robo.move_to([g[0], g[1], g[2] + 2.5*u], gripper=1.0,
+             target_yaw=s.object_yaw, step_clip=0.8*u)   # hover AND turn
+robo.move_to([g[0], g[1], g[2]], gripper=1.0,
+             target_yaw=s.object_yaw, step_clip=0.3*u)   # slow descent
+grip = robo.set_gripper(True, steps=4)                   # close
+robo.move_to([g[0], g[1], g[2] + 3.5*u], gripper=-1.0)   # LIFT, gripper held
+```
+
+Turning during the hover is free: the tip is travelling anyway, and the yaw
+servo runs on the same steps. Turning at the grasp point costs 3–6 extra steps.
+
+Three failure modes, all measured:
+
+* **Descending below `grasp_point`** (even by 2 mm) pushes the object out from
+  between the jaws and the grasp collapses. Do not "go a little deeper to be
+  safe". The grasp point is exact.
+* **A ~90° yaw error** closes the jaws on empty air: they come down across a
+  long thin object instead of straddling it. On NeedlePick this is worth 4 of
+  10 seeds. `target_yaw=object_yaw` fixes it; `object_yaw + pi` is the same
+  grasp.
+* **Closing while still descending from far above** also works, but only if the
+  last approach leg is short. Use the hover-then-slow-descent above.
+* **A held object's `grasp_point` rises with it.** It tracks the object's link 1,
+  not the table, so re-reading `state()` after the lift gives you a z that is
+  already `3.5*u` higher. Adding `3.5*u` to *that* overshoots: on PegTransfer it
+  produced z = 3.888 against a reachable ceiling of about 3.725, and the arm
+  stalled at the limit for the remaining 21 steps (seed 4, the one failure in
+  10). **Read `grasp_point` once, before the grasp, and carry that number.**
+
+## 4. Transport
+
+Lift straight up first, translate at that height, then descend vertically:
+
+```python
+high = g[2] + 3.5*u          # g is the PRE-grasp reading; do not re-read
+robo.move_to([g[0], g[1], high], gripper=-1.0)                 # lift
+dx, dy, dz = robo.state().place_point or robo.state().desired_goal
+robo.move_to([dx, dy, high], gripper=-1.0, step_clip=0.8*u)     # translate high
+robo.move_to([dx, dy, dz], gripper=-1.0, step_clip=0.4*u)       # descend
+robo.set_gripper(False, steps=4)                               # release
+```
+
+Moving diagonally from the grasp point straight to the goal drags the object
+through the tool shaft and the tray; the tip stalls, the servo spends its whole
+`max_steps` budget, and the object is left behind. The three-leg route above is
+what the simulator's own oracle does.
+
+### `place_point` — when the goal is a fixture, not the object
+
+`state().place_point` is where the object has to end up. On NeedlePick and
+GauzeRetrieve it equals `desired_goal`. On **PegTransfer it does not**: there the
+goal is the target *peg*, while the success test reads the block's link 1, so the
+two differ by a constant `link1 - base` offset of 0.025 world units — exactly the
+success tolerance. Aiming at `desired_goal` misses every time (measured 0/10).
+
+Whenever `place_point` differs from `desired_goal` in x/y, the goal is a fixture
+and the object has to **settle onto it**: skip the final descend and release at
+transport height, letting it drop the last 3-4 units on its own. Descending onto
+the peg knocks the block off (0/10); releasing above it works (10/10, 34-47
+steps). Use `set_gripper(False, steps=6)` there so the fall can settle.
+
+Release at the end. Success is judged on the **object**, not on the tool, and a
+released object stays where it was put; one still pinched between the jaws can
+be judged on the tool's residual error.
+
+## 5. `move_to` semantics you need to rely on
+
+* It is closed-loop: it iterates until `|target - tip| <= tol` (default
+  `0.02 * 0.01 * world_scale` = 0.001, one millimetre) or `max_steps` runs out.
+  The return value `Move` has `reached`, `final_dist`, `final_xyz`,
+  `steps_used`. **Check `reached`** when the exact position matters; if it is
+  `False`, the servo ran out of iterations (usually it was blocked by the
+  object).
+* `tol` can be loosened to save steps on long free-space legs and should be left
+  alone for the final approach.
+* `target_yaw` turns the tool about its own shaft at up to **30° per step**
+  (0.52 rad, measured). The servo takes the shortest way round, values beyond
+  ±pi are wrapped for you, and it stops inside 2°. It runs **at the same time as
+  the position servo**, so the step cost is `max(position steps, yaw steps)` —
+  not the sum.
+* **At some arm poses the tool cannot be turned at all.** The simulator's
+  inverse kinematics then solves position only, and the yaw makes no progress.
+  `move_to` detects that after 3 steps and returns with `yaw_reached=False`
+  rather than burning the budget. Do not retry a rotation that came back
+  `yaw_reached=False`: the pose, not your code, is the problem. Move somewhere
+  else and turn there, or accept the orientation you have.
+* Once the task succeeds, **every further motion call raises
+  `EpisodeFinished`**, which derives from `BaseException` and is not caught by
+  `except Exception`. Let it propagate, or catch it and return — the episode is
+  already won.
+* `move_to` is refused (`ToolError`) before the episode starts and after it ends.
+
+## 6. Reading `state()` — which number means what
+
+* `achieved_goal` / `desired_goal` / `goal_dist`: the task's own success metric.
+  On NeedlePick and GauzeRetrieve `achieved_goal` is the object's grasp link, so
+  it differs from `grasp_point` by only the tool offset — do not use it as a
+  grasp target if `grasp_point` is available.
+* `success` / `terminated`: the simulator's predicate fired. Sticky.
+* `steps_left` reaching 0 is a **failure**, not a draw.
+* `tip_euler[2]` is the tool yaw. Compare it with `object_yaw` to confirm the
+  jaws straddle the object. Roll and pitch are fixed by the mount.
+* `holding` is the only trustworthy "I have it" signal, and only after a lift.
+
+## 7. What a good program looks like here
+
+1. Read `state()` once, compute `u`, `grasp_point`, `desired_goal`, and write
+   down the step cost of the plan before issuing any call.
+2. If `grasp_point` is `None` the task is pure reaching: one or two `move_to`
+   calls at the goal, nothing else.
+3. Otherwise: hover + turn → slow descent → close → **lift and verify
+   `state().holding`** → high translate → descend → release. If
+   `place_point` differs from `desired_goal` in x/y, replace the last two steps
+   with "release at transport height" (see §4).
+4. If `holding` is `False` after the lift, the grasp missed. You have the
+   budget for **one** retry on NeedlePick (reopen, hover back over
+   `grasp_point`, descend, close again) — and on GauzeRetrieve only if at least
+   20 steps remain.
+5. `print()` a line per phase. The episode log is all you will see afterwards.
+
+---
+
+# Operating knowledge: SurRoL dual PSM (two patient-side manipulators)
+
+Read `surrol.md` first — units, the two-phase grasp and `move_to` semantics are
+identical here. This document only covers what changes when there are **two
+arms**: `NeedleRegrasp` (pitch mode) and `BiPegTransfer` (yaw mode).
+
+Everything below was measured against the official oracle on the same seeds.
+
+## 1. One action drives both arms
+
+`state(arm)`, `move_to(..., arm=)`, `set_gripper(..., arm=)` take `arm=0`
+(psm1, the `+y` side) or `arm=1` (psm2, the `-y` side). A single simulator step
+sends a 10-dim action: the first 5 numbers to psm1, the last 5 to psm2. So a
+step you "spend" on one arm is spent for both — free arms should do something
+useful. `move_to_both(xyz0, grip0, xyz1, grip1, ...)` moves both at once and
+ends when **both** are there; use it for the long traversals, there is no
+budget for serialising them.
+
+`gripper0/1` are **not optional** in `move_to_both`: there is no "do not touch"
+value. `+1` means *open and release*, so passing `+1` for an arm that is
+holding something drops it.
+
+## 2. Only one arm can be attached to the object at a time
+
+The simulator keeps a single `_activated` index and a single rigid constraint.
+
+* `_activate(i)` is a no-op unless no arm is currently activated.
+* Closing an empty jaw on the object only *sets a flag*; the rigid constraint
+  that makes `holding` true is created on the next step, and only if the
+  object is above `goal.z + 0.01 * world_scale`.
+* The constraint is dropped as soon as **either** jaw link loses contact with
+  the object — grabbing the object away from the other arm will silently
+  release it.
+
+Consequences, in order of importance:
+
+1. **Close the new jaw first, open the old one second.** The reverse order
+   never activates the new arm and the object falls.
+2. **The new jaw must straddle the object**, i.e. both finger links must have
+   contact points. A jaw that touches on one side only never activates, and
+   the failure is silent — `holding` just stays `False` and the object drops
+   when the other arm lets go.
+3. Lifting is what turns "touching" into "holding". Do not treat
+   `holding == False` right after closing as an error.
+
+## 3. Align the jaw yaw with the object before closing (biggest single lever)
+
+The tool's jaws open across one axis. If the object is a bar rotated by 30°
+and the jaws are not rotated to match, the fingers close on a corner and the
+object **slides 1–4 cm inside the grip** under any lateral motion.
+
+`state(arm).object_yaw` is the yaw of *that arm's grasp link*. Pass it:
+
+```python
+robo.move_to(point, +1, arm=1, target_yaw=robo.state(1).object_yaw)
+robo.set_gripper(True, arm=1, steps=3)
+```
+
+Measured on `BiPegTransfer`: without `target_yaw` **0/10**, with it **7/10**,
+everything else unchanged. Do the rotation during a free-space traversal
+(while the arm is far from the object), not during the final descent.
+
+## 4. Workspace boundaries — plan the handoff around them
+
+Each arm's tip cannot cross the midline far:
+
+| arm | reachable `y` (world) | note |
+|---|---|---|
+| psm1 | `0.00 … 0.25` | measured limit `y = -0.02` including the tip offset |
+| psm2 | `-0.25 … 0.00` | |
+| both | `z <= 3.725` | `0.745 * world_scale` |
+
+A `move_to` target outside these is not clamped — the arm pushes against its
+limit and burns the whole `max_steps` without reaching. If a target is
+unreachable, cap it yourself; a wrong-but-reachable target is much cheaper.
+
+The source peg of `BiPegTransfer` sits at `y ≈ -0.23` (inside psm2 only) and
+the goal peg at `y > 0` (inside psm1 only). That is the whole point of the
+task: **the object has to be handed over at the midline**, at `y ≈ 0`.
+
+## 5. Speed
+
+Lateral motion is what makes a held object slide. Vertical motion is safe.
+
+| situation | `step_clip` |
+|---|---|
+| free-space travel (nothing held) | `1.0 * unit` |
+| approach descent onto an object | `0.5 * unit` |
+| final grasp descent | `0.3–0.4 * unit` |
+| carrying a held object | `0.7 * unit` |
+| `NeedleRegrasp` (a needle in the jaws) | `0.5 * unit` |
+
+## 6. `NeedleRegrasp` recipe (measured 59/60; official oracle 18/20)
+
+psm1 starts already holding one end of the needle; psm2 is empty. The handoff
+line is `y = 0`: psm1 drags the needle until `link2.y = +span/2`, psm2 grips
+the other end at `-span/2`.
+
+* pitch mode: `action[3]` is the tool **pitch**; pass `target_pitch=`, never
+  `target_yaw=`. The official waypoints use -30°.
+* psm2 must approach **from above** (`+0.16 * unit`) and then descend: a
+  lateral insert pushes the needle ~1 cm and the jaws close on air.
+* psm2's grasp point needs a **small** x offset (`+0.0008 * world_scale`).
+  With `+0.002` the needle rests against a single finger, `_activate` never
+  fires, and the handoff fails silently.
+* after psm2 closes, psm1 must retreat **along -x only**. Retreating `+z`
+  sweeps the shaft across the needle and throws it half a metre; retreating
+  `+y` drags the needle out of psm2's jaws.
+
+## 7. `BiPegTransfer` recipe (measured 39/40; official oracle 18/20)
+
+A 4.3 cm bar on the source peg has to end on the goal peg. Six phases:
+
+1. **Both arms travel at once.** psm1 → the handoff hover point
+   (`link1` after the carry, `+0.043 * world_scale` up), rot to
+   `state(0).object_yaw`; psm2 → directly above the bar, rot to
+   `state(1).object_yaw`.
+2. psm2 descends vertically (`0.5 * unit`) and closes for 3 steps.
+3. psm2 lifts `3.0 * unit`. That is the tip-space equivalent of the official
+   `0.043 * SCALING` (EEF space) — it clears `goal.z + 0.01 * S`, which is
+   what makes the constraint appear.
+4. psm2 carries the bar to the midline at `0.7 * unit`. The bar **slides in
+   the grip by 1–4 cm**, so read `state(0).grasp_point` again afterwards and
+   correct once; do not trust an offset computed at reset.
+5. psm1 moves laterally **at hover height** to the bar's *current* position,
+   then descends vertically onto it and closes. Never move psm1 laterally at
+   the bar's height — the open jaws shove the bar out of psm2's grip.
+6. psm2 releases and retreats **upward**, then psm1 carries the bar to
+   `place_point` and opens.
+
+Two failure modes worth memorising:
+
+* psm1 lateral at bar height → bar pushed out of psm2 → it drops.
+* psm2 retreats **downward** → the open jaws sit at the bar's height and
+  psm1 drags the bar across them: delivery lands 5–30 cm off. Upward is the
+  only direction that works.
+
+`place_point` for this task adds `link1 - base` to `desired_goal` as an adapter
+targeting heuristic; the native success predicate measures the tracked object's base position. Drop the bar from
+carry height — lowering it onto the peg knocks it off.
+
+## 8. What a good bimanual program looks like
+
+```
+1. read state(0) and state(1) once; freeze the numbers you need
+2. move_to_both(...)            # both arms travel together, yaw aligned
+3. descend / close / lift       # the grasp, on the arm that can reach
+4. carry + re-read grasp_point  # the object slides; correct with live data
+5. move_to_both(...)            # the other arm arrives at hover height
+6. descend / close (new arm), then open (old arm)   # in that order, always
+7. retreat the old arm upward, deliver with place_point, open
+```
+
+Budget: 50 steps. The measured experts use 33–39 (`NeedleRegrasp`) and
+35–50 (`BiPegTransfer`). Anything above `1.0 * unit` per step while holding
+something costs accuracy, not just time.
+
+# Task card
+- robot: surrol
+- task: PegTransfer
+- variant: surrol
+- seed: 1317
+- task instruction (authoritative): 'PegTransfer: drive the tool tip so the tracked point reaches the goal'
+- objects named by the benchmark: block, peg board
+- action space: 5-D: [dx, dy, dz, rotation, jaw]
+- world scale: 1 m = 5 world units; every position on this card is in world units
+- tool tip position [x, y, z]: [2.5000, 0.2500, 3.7250]
+- tool tip euler [roll, pitch, yaw] rad: [-1.5708, -0.0000, 1.5709]
+- jaw opening: 0.0000 rad (0 = closed, 0.698 = fully open)
+- object position [x, y, z]: [2.5850, -0.1350, 3.5230]
+- object yaw (rad): -2.0032
+- grasp point (aim the tip here to grab): [2.5955, -0.1123, 3.5380]
+- place point (aim the tip here to release onto the goal): [2.6105, 0.0877, 3.5405]
+- goal (desired_goal): [2.6000, 0.0650, 3.5405]
+- achieved_goal at step 0: [2.5850, -0.1350, 3.5230]
+- initial distance to goal: 0.20132 world units
+- holding an object at step 0: False
+- success means: the block is on the target peg
+- simulator step budget: 50

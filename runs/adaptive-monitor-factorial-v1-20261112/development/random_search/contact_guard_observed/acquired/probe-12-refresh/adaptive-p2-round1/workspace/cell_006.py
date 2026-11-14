@@ -1,0 +1,2 @@
+print(pl_move([g1[0], g1[1], high], -1, arm=1, step_clip=0.025, max_steps=7))
+ev_snapshot(4)

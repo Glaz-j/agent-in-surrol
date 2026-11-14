@@ -1,0 +1,84 @@
+"""Compare every indexed study blob with the completed audit mirror's SHA map.
+
+This works for Linux-created paths such as aux without reopening them through
+Windows path semantics. It checks audited bytes, not just present worktree bytes.
+"""
+import hashlib
+import io
+import json
+from pathlib import Path, PurePosixPath
+import subprocess
+import sys
+import tarfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from repro.program_learning.artifacts import read, sha, write_new, verify_seal
+
+
+def main():
+    dest = ROOT/'results/adaptive-monitor-factorial-v1-20261112'
+    map_path, proof_path = dest/'mirror-inputs-001.json', dest/'mirror-verification-001.json'
+    assert sha(map_path) == '42f57ac13b85107f7a0f4c804173b73580fe988d6e50c0e8e7da0009ad7819d2'
+    proof, inventory = read(proof_path), read(map_path)
+    assert proof['audit_valid'] and proof['exit_code'] == 0
+    assert proof['source_and_mirror_unchanged'] and proof['study_inventory_unchanged']
+    assert proof['input_map_sha256'] == sha(map_path)
+    assert proof['audit_sha256'] == sha(dest/'final-audit.json') == sha(dest/'mirror-audit-001.json')
+    assert proof['builder_sha256'] == inventory['builder_sha256'] == sha(dest/'mirror-builder-001.py.txt')
+    assert proof['auditor_sha256'] == sha(ROOT/'scripts/report_adaptive_monitor_factorial.py')
+    prefix = 'runs/adaptive-monitor-factorial-v1-20261112/'
+    expected = {p: h for p, h in inventory['file_sha256'].items() if p.startswith(prefix)}
+    archive_manifest_path = dest/'native-aux-final-001.tar.gz.json'
+    archive_manifest_raw = subprocess.check_output(['git', 'show', ':'+archive_manifest_path.relative_to(ROOT).as_posix()], cwd=ROOT)
+    assert hashlib.sha256(archive_manifest_raw).hexdigest() == sha(archive_manifest_path)
+    archive_manifest = verify_seal(json.loads(archive_manifest_raw))
+    archived = set(archive_manifest['files'])
+    assert archived <= set(expected)
+    for name, spec in archive_manifest['files'].items():
+        assert spec['sha256'] == expected[name], name
+    archive_raw = subprocess.check_output(['git', 'show', ':'+archive_manifest['archive']], cwd=ROOT)
+    assert hashlib.sha256(archive_raw).hexdigest() == archive_manifest['archive_sha256']
+    seen, archive_bytes = set(), 0
+    with tarfile.open(fileobj=io.BytesIO(archive_raw), mode='r:gz') as bundle:
+        for member in bundle:
+            path = PurePosixPath(member.name)
+            assert member.isfile() and not path.is_absolute() and '..' not in path.parts
+            assert member.name in archived and member.name not in seen
+            data = bundle.extractfile(member).read()
+            spec = archive_manifest['files'][member.name]
+            assert len(data) == spec['bytes'] and hashlib.sha256(data).hexdigest() == expected[member.name]
+            seen.add(member.name); archive_bytes += len(data)
+    assert seen == archived
+    indexed = [p.decode('utf-8') for p in subprocess.check_output(['git', 'ls-files', '-z', '--', prefix], cwd=ROOT).split(b'\0') if p]
+    assert not set(indexed)&archived
+    assert set(indexed)|archived == set(expected), {'missing': len(set(expected)-set(indexed)-archived), 'extra': len(set(indexed)-set(expected))}
+    count = total = 0
+    with subprocess.Popen(['git', 'cat-file', '--batch'], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        for name in sorted(indexed):
+            child.stdin.write((':'+name+'\n').encode('utf-8')); child.stdin.flush()
+            header = child.stdout.readline().split()
+            assert len(header) == 3 and header[1] == b'blob', name
+            size = int(header[2]); raw = child.stdout.read(size)
+            assert len(raw) == size and child.stdout.read(1) == b'\n', name
+            assert hashlib.sha256(raw).hexdigest() == expected[name], name
+            count += 1; total += size
+        child.stdin.close()
+        assert child.wait() == 0
+    result = {'schema': 'full-monitor-index-audited-byte-coverage-v1',
+        'study': prefix.rstrip('/'), 'indexed_study_files': count, 'indexed_study_bytes': total,
+        'archived_study_files': len(archived), 'archived_study_bytes': archive_bytes,
+        'archive_sha256': archive_manifest['archive_sha256'],
+        'archive_manifest_sha256': sha(archive_manifest_path),
+        'every_indexed_study_blob_matches_completed_audit_input': True,
+        'exact_study_file_coverage': True, 'input_map_sha256': sha(map_path),
+        'mirror_proof_sha256': sha(proof_path), 'final_audit_sha256': sha(dest/'final-audit.json'),
+        'checker_sha256': sha(__file__),
+        'scope': 'Every study file in the immutable complete-audit input map is indexed directly or in the hashed native-name archive with identical bytes; the sole excluded suite lock is not evidence. No experiment or semantic-audit replacement.'}
+    write_new(dest/'full-index-byte-coverage-001.json', result)
+    with (dest/'verify_monitor_index_against_audited_mirror.py.txt').open('xb') as handle:
+        handle.write(Path(__file__).read_bytes())
+    print(json.dumps(result), flush=True)
+
+
+if __name__ == '__main__': main()
