@@ -1,0 +1,75 @@
+{
+  "candidates": [
+    {
+      "id": "joint_r1_outcome_locality",
+      "parents": [
+        "bootstrap_budgeted_phases",
+        "joint_r0_local_completion"
+      ],
+      "structure": {
+        "cut_expression": "release or (observe and next_move)",
+        "max_statements": 4,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_delivery_budget_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Two supplied failures retain holding=True but exhaust a five-step delivery with 0.042–0.050 world units still to travel, then release short of the fixture. Allocate enough iterations to the existing delivery, reserving six steps for settling. No success claim is inferred from the finish summaries.",
+          "failure_boundary": "Does not repair an absent grasp, unreachable target, substantial object slip, or a delivery without enough remaining steps. Only modifies held, elevated moves already aimed near the public fixture place point; ordinary reaching, handoff travel and non-fixture delivery remain unchanged.",
+          "applicability": "'move_to' in group['methods'] and (method == 'state' or (method == 'move_to' and args.get('gripper', 1) < 0))",
+          "body": "values = dict(args)\nif method == 'move_to':\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "descent_completion_on_exhaustion_v2",
+          "parents": [
+            "grasp_phase_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "The old grasp budget version had no positive paired effects and paid for queries even on successful approaches. This revision first executes the native move and intervenes only on an exhausted, progressing, position-incomplete approach to the live grasp point. The closure dependency justifies restricting it to groups containing a grip. It is a bounded completion hypothesis, not a claim that the unseen grasp failure was caused by a short descent.",
+          "failure_boundary": "At most one continuation of three steps, with twelve steps reserved downstream. Does not retry rotation failure, no-progress stalls, stale targets, or a missing grasp after lift. A repeated move returns its own native Move; steps_used describes that final call, not the combined cost. No continuation occurs after termination or truncation.",
+          "applicability": "method == 'move_to' and group['has_grip'] and args.get('gripper', -1) >= 0",
+          "body": "result = original(args)\nif not result.terminated and not result.truncated and not result.reached and result.angle_reached:\n    progress = float(np.linalg.norm(np.array(result.final_xyz) - np.array(result.start_xyz)))\n    if result.steps_used >= result.max_steps and progress > 0:\n        s = robo.state(arm=args.get('arm', 0))\n        u = 0.01 * s.world_scale\n        target = np.array(args['xyz'], dtype=float)\n        if not s.holding and s.grasp_point is not None and s.steps_left > 12 and progress > 0.1 * u:\n            if np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u:\n                clip = args.get('step_clip')\n                if clip is None:\n                    clip = 0.4 * u\n                needed = int(math.ceil(float(np.linalg.norm(target - np.array(s.tip_pos))) / clip)) + 1\n                values = dict(args)\n                values['max_steps'] = min(3, needed, s.steps_left - 12)\n                result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Preserves the delivery repair with two positive paired effects and 10/12 fixed-version successes without regressions. Replaces unconditional grasp-phase probing with the existing outcome-gated continuation, whose benefit is not established by the supplied feedback. Four-statement sequence groups preserve the local arrival-before-closure dependency; the observation-to-move cut separates delivery selection from the preceding empty-arm retreat when a live place-point read intervenes. Release ends the group. This deliberately tests narrower locality than the eight-statement role-set proposal without adding a new motion algorithm or claiming that delivery repair can recover a missing grasp."
+    },
+    {
+      "id": "joint_r1_pickup_contact_boundary",
+      "parents": [
+        "joint_r0_live_receiver_alignment",
+        "bootstrap_budgeted_phases"
+      ],
+      "structure": {
+        "cut_expression": "grip or release or (observe and next_move)",
+        "max_statements": 4,
+        "interface_mode": "role_set"
+      },
+      "versions": [
+        {
+          "id": "fixture_delivery_budget_v1",
+          "parents": [],
+          "scope": "psm",
+          "rationale": "Two supplied failures retain holding=True but exhaust a five-step delivery with 0.042–0.050 world units still to travel, then release short of the fixture. Allocate enough iterations to the existing delivery, reserving six steps for settling. No success claim is inferred from the finish summaries.",
+          "failure_boundary": "Does not repair an absent grasp, unreachable target, substantial object slip, or a delivery without enough remaining steps. Only modifies held, elevated moves already aimed near the public fixture place point; ordinary reaching, handoff travel and non-fixture delivery remain unchanged.",
+          "applicability": "'move_to' in group['methods'] and (method == 'state' or (method == 'move_to' and args.get('gripper', 1) < 0))",
+          "body": "values = dict(args)\nif method == 'move_to':\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        if fixture and destination and target[2] >= p[2] + u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n            needed = int(math.ceil(distance / clip)) + 2\n            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "unheld_pickup_contact_v3",
+          "parents": [
+            "receiver_live_yaw_descent_v2",
+            "grasp_phase_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "The generic grasp budget and donor-confirmed receiver rewrite had no positive paired effects; some remaining episodes end with no held object. The public API identifies exact grasp height, aligned jaws, a fine final descent and four-step closure as contact dependencies. This revision targets a different observable condition: both arms are unheld and the current yaw-declared open move is a short, nearly vertical final approach. It refreshes only a nearby grasp endpoint, uses the nearest equivalent yaw and a fine descent, then increases a short closure to four steps only after confirmed position and angle arrival. This is a prevention hypothesis, not a verified diagnosis of the earlier missing-grasp failures.",
+          "failure_boundary": "Only two-arm yaw-declared final approaches with neither arm holding are changed. Single-arm approaches, pitch moves, donor-held handoffs, lateral insertions, distant or stale targets and insufficient-budget cases remain native. No recovery is attempted after lift, no holding inference is made from closure, and no failed rotation is retried. An extra closure step and slower descent can reduce downstream slack; twelve reserved steps are not a guarantee that the remaining program fits. Approach evidence is scoped to the same group and arm.",
+          "applicability": "'move_to' in group['methods'] and group['has_grip'] and features[7] == 1 and (method == 'state' or (method == 'move_to' and args.get('gripper', -1) >= 0 and args.get('target_yaw') != None and args.get('target_pitch') == None) or (method == 'set_gripper' and args.get('close', False)))",
+          "body": "values = dict(args)\nprepared = False\nif method == 'move_to':\n    memory['ready'] = False\n    arm = args.get('arm', 0)\n    s = robo.state(arm=arm)\n    u = 0.01 * s.world_scale\n    if not s.holding and s.grasp_point is not None and s.object_yaw is not None and s.steps_left > 16:\n        g = np.array(s.grasp_point, dtype=float)\n        target = np.array(args['xyz'], dtype=float)\n        near = np.linalg.norm(target - g) <= 0.2 * u\n        centered = np.linalg.norm(np.array(s.tip_pos[:2]) - g[:2]) <= 0.2 * u\n        above = 0 <= s.tip_pos[2] - g[2] <= 3 * u\n        if near and centered and above:\n            other = robo.state(arm=1 - arm)\n            if not other.holding:\n                clip = args.get('step_clip')\n                if clip is None:\n                    clip = 0.4 * u\n                clip = min(clip, 0.4 * u)\n                delta = (s.object_yaw - s.tip_euler[2] + math.pi / 2) % math.pi - math.pi / 2\n                travel = int(math.ceil(float(np.linalg.norm(g - np.array(s.tip_pos))) / clip))\n                turning = int(math.ceil(abs(delta) / 0.52))\n                needed = max(travel, turning) + 1\n                if needed <= s.steps_left - 16:\n                    values['xyz'] = g.tolist()\n                    values['target_yaw'] = s.tip_euler[2] + delta\n                    values['step_clip'] = clip\n                    values['max_steps'] = min(s.steps_left - 16, max(args.get('max_steps', 40), needed))\n                    prepared = True\nelif method == 'set_gripper' and memory.get('ready', False) and memory.get('arm') == args.get('arm', 0):\n    dwell = max(4, args.get('steps', 4))\n    if dwell <= memory.get('closure_budget', 0):\n        values['steps'] = dwell\n    memory['ready'] = False\nresult = original(values)\nif method == 'move_to' and prepared:\n    memory['arm'] = arm\n    memory['ready'] = bool(result.reached and result.angle_reached and not result.terminated and not result.truncated)\n    memory['closure_budget'] = s.steps_left - result.steps_used - 12\nreturn result"
+        }
+      ],
+      "rationale": "Retains the independently supported delivery version exactly, but replaces the zero-benefit receiver-side hypothesis with contact preparation for a paid-observation-confirmed unheld pickup. Unlike the first candidate, this changes the approach before execution and coordinates a four-step closure rather than extending only an exhausted move. Cutting immediately after a grip keeps approach and closure evidence together while separating lift and subsequent transport from this version's selection and memory. The role-set interface permits reuse across equivalent approach/closure layouts without predicting argument order. Both the new contact behavior and these narrower boundaries need complete native validation; finish summaries are not treated as success evidence."
+    }
+  ]
+}

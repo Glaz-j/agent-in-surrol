@@ -1,0 +1,78 @@
+{
+  "candidates": [
+    {
+      "id": "atomic_r1_reactive_local",
+      "parents": [
+        "atomic_r0_residual_arrival"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_residual_completion_v2",
+          "parents": [
+            "fixture_delivery_budget_v1"
+          ],
+          "scope": "psm",
+          "rationale": "The verified delivery failures report a progressing but unfinished Move followed by release while holding, with residuals of about one unit. Instead of estimating a larger budget before every closed move, first execute the native call and continue only a short, still-held fixture delivery that demonstrably made progress. Successful original calls incur no body state query. This is a reactive alternative to the validated predictive version, not a claim of measured improvement.",
+          "failure_boundary": "Only repairs a near-horizontal held delivery ending within two scaled centimeters of its original fixture target. Does not repair absent grasps, handoff failures, unreachable stalled targets, rotation failures, or large slip. At most one continuation of four steps, reserving six steps for settling. The returned Move describes the last executed native call. New behavior requires validation.",
+          "applicability": "method == 'move_to' and args.get('gripper', 1) < 0 and features[0] > 0.5 and abs(features[4]) <= 0.5 and features[1] > 0.12",
+          "body": "result = original(args)\nif not result.terminated and not result.truncated and not result.reached and result.angle_reached:\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    p = s.place_point\n    target = np.array(args['xyz'], dtype=float)\n    if s.holding and p is not None and s.steps_left > 6:\n        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        progress = float(np.linalg.norm(target - np.array(result.start_xyz))) - result.final_dist\n        if fixture and destination and target[2] >= p[2] + u and distance <= 2 * u and progress > 0.1 * u:\n            clip = args.get('step_clip')\n            if clip is None:\n                clip = 0.4 * u\n            values = dict(args)\n            values['max_steps'] = min(4, s.steps_left - 6, int(math.ceil(distance / clip)) + 1)\n            result = original(values)\nreturn result"
+        },
+        {
+          "id": "atomic_descent_residual_v3",
+          "parents": [
+            "atomic_descent_budget_v2"
+          ],
+          "scope": "psm",
+          "rationale": "The supplied descent version has no positive paired values, and the displayed hover interventions pay a query without improving success. Require near-vertical entry geometry and execute the original descent first. Only an unfinished, budget-exhausted move that made progress can trigger a live grasp-point check and a two-step continuation. This preserves the arrival-before-closure dependency locally without assuming cross-statement memory. The revision is unvalidated.",
+          "failure_boundary": "Repairs only a short residual on an open-jaw vertical descent still targeting the live grasp neighborhood. Does not repair orientation failure, stale distant targets, a failed lift, or handoff contact loss. At most two extra steps, leaving twelve steps; this reserve is not a guarantee of downstream completion. Returns the last native Move, whose step fields describe that call rather than the aggregate intervention.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and features[0] < 0.5 and features[4] < -0.02 and features[3] * features[3] - features[4] * features[4] <= 0.04 and features[1] > 0.24",
+          "body": "result = original(args)\nif not result.terminated and not result.truncated and not result.reached and result.angle_reached and result.steps_used >= args.get('max_steps', 40):\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    clip = args.get('step_clip')\n    if clip is None:\n        clip = 0.4 * u\n    if not s.holding and s.grasp_point is not None and s.steps_left >= 14:\n        local = np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u\n        vertical = np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])) <= 0.2 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        progress = float(np.linalg.norm(target - np.array(result.start_xyz))) - result.final_dist\n        if local and vertical and s.tip_pos[2] > target[2] and distance <= 2 * clip and progress > 0.1 * u:\n            values = dict(args)\n            values['max_steps'] = 2\n            result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Keep the exact delivery version supported by 10/12 native successes, zero observed regressions and two positive paired interventions. Replace the query-heavy, unsupported predictive descent repair with a tightly gated result-driven continuation. Both repairs remain inside individual motion statements; closure and release remain native subsequent statements. Successful original motions need no body state query. No claim is made that the remaining absent-grasp failures are diagnosed or solved."
+    },
+    {
+      "id": "atomic_r1_predictive_local",
+      "parents": [
+        "atomic_initial",
+        "atomic_r0_residual_arrival"
+      ],
+      "structure": {
+        "cut_expression": "0",
+        "max_statements": 1,
+        "interface_mode": "sequence"
+      },
+      "versions": [
+        {
+          "id": "fixture_budget_local_v3",
+          "parents": [
+            "fixture_delivery_budget_v1",
+            "fixture_residual_completion_v2"
+          ],
+          "scope": "psm",
+          "rationale": "Predictive delivery allocation and residual continuation both achieved 10/12 successes with no observed regressions. The predictive parent's displayed non-fixture interventions paid queries without benefit. Restrict entry to held, near-horizontal closed moves, then verify an elevated fixture destination from public state. Extend the existing call by at most four iterations, reserving six for settling. Unlike residual continuation, this is one native motion call and retains its complete Move accounting. The narrower bounded revision is unvalidated.",
+          "failure_boundary": "Does not repair absent grasps, handoff loss, rotation stalls, unreachable destinations or substantial slip. Only increases an underbudgeted elevated delivery already near the public fixture place point, by at most four iterations. The original call is unchanged when no extension fits the six-step reserve; an already excessive native budget is not shortened. A geometric estimate cannot guarantee arrival.",
+          "applicability": "method == 'move_to' and args.get('gripper', 1) < 0 and features[0] > 0.5 and abs(features[4]) <= 0.5 and features[1] > 0.12",
+          "body": "values = dict(args)\ns = robo.state(arm=args.get('arm', 0))\nu = 0.01 * s.world_scale\np = s.place_point\ntarget = np.array(args['xyz'], dtype=float)\nif s.holding and p is not None and s.steps_left > 6:\n    fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u\n    destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u\n    if fixture and destination and target[2] >= p[2] + u:\n        clip = args.get('step_clip')\n        if clip is None:\n            clip = 0.4 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        needed = int(math.ceil(distance / clip)) + 2\n        budget = args.get('max_steps', 40)\n        extended = min(needed, budget + 4, s.steps_left - 6)\n        if extended > budget:\n            values['max_steps'] = extended\nresult = original(values)\nreturn result"
+        },
+        {
+          "id": "atomic_descent_residual_v3",
+          "parents": [
+            "atomic_descent_budget_v2"
+          ],
+          "scope": "psm",
+          "rationale": "The supplied descent version has no positive paired values, and the displayed hover interventions pay a query without improving success. Require near-vertical entry geometry and execute the original descent first. Only an unfinished, budget-exhausted move that made progress can trigger a live grasp-point check and a two-step continuation. This preserves the arrival-before-closure dependency locally without assuming cross-statement memory. The revision is unvalidated.",
+          "failure_boundary": "Repairs only a short residual on an open-jaw vertical descent still targeting the live grasp neighborhood. Does not repair orientation failure, stale distant targets, a failed lift, or handoff contact loss. At most two extra steps, leaving twelve steps; this reserve is not a guarantee of downstream completion. Returns the last native Move, whose step fields describe that call rather than the aggregate intervention.",
+          "applicability": "method == 'move_to' and args.get('gripper', -1) >= 0 and features[0] < 0.5 and features[4] < -0.02 and features[3] * features[3] - features[4] * features[4] <= 0.04 and features[1] > 0.24",
+          "body": "result = original(args)\nif not result.terminated and not result.truncated and not result.reached and result.angle_reached and result.steps_used >= args.get('max_steps', 40):\n    s = robo.state(arm=args.get('arm', 0))\n    u = 0.01 * s.world_scale\n    target = np.array(args['xyz'], dtype=float)\n    clip = args.get('step_clip')\n    if clip is None:\n        clip = 0.4 * u\n    if not s.holding and s.grasp_point is not None and s.steps_left >= 14:\n        local = np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u\n        vertical = np.linalg.norm(target[:2] - np.array(s.tip_pos[:2])) <= 0.2 * u\n        distance = float(np.linalg.norm(target - np.array(s.tip_pos)))\n        progress = float(np.linalg.norm(target - np.array(result.start_xyz))) - result.final_dist\n        if local and vertical and s.tip_pos[2] > target[2] and distance <= 2 * clip and progress > 0.1 * u:\n            values = dict(args)\n            values['max_steps'] = 2\n            result = original(values)\nreturn result"
+        }
+      ],
+      "rationale": "Compare bounded predictive delivery allocation against the other candidate's validated residual continuation while sharing the same local descent revision and exact atomic structure. Predictive delivery pays a pre-motion query and modifies one call's budget; reactive delivery first observes native progress and may execute a second call. These differ in execution, accounting, stall exposure and query cost, not just metadata. Fixed boundaries prohibit carrying closure or lift evidence across statements, so neither candidate pretends to do so."
+    }
+  ]
+}

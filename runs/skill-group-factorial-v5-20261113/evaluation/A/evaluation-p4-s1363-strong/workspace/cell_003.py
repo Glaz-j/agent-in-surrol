@@ -1,0 +1,3 @@
+hs_context_2 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 2, 'has_grip': False, 'has_both': False, 'key': '60f39c368ec15b6e79d54e2579f6acb8c0f044bed4d6fd79f7e5a44eb75bdec8'}, 'memory': {}, 'version': None, 'features': None, 'index': None}
+print('Transport', hs_call_move_to(hs_context_2, arg0=[goal[0], goal[1], high], arg1=-1, arg6=0.8 * u, arg7=8, arg2=0, arg3=None, arg4=None, arg5=None))
+print(robo.state())

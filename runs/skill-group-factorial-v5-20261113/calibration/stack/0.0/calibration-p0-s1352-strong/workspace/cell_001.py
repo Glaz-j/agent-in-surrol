@@ -1,0 +1,182 @@
+def hs_guard_0_move_to(method, args, memory, features, group):
+    return 'move_to' in group['methods'] and args.get('gripper', 1) < 0
+
+def hs_version_0_move_to(method, args, memory, features, group, original):
+    values = dict(args)
+    s = robo.state(arm=args.get('arm', 0))
+    u = 0.01 * s.world_scale
+    p = s.place_point
+    target = np.array(args['xyz'], dtype=float)
+    if s.holding and p is not None and (s.steps_left > 6):
+        fixture = np.linalg.norm(np.array(p[:2]) - np.array(s.desired_goal[:2])) > 0.02 * u
+        destination = np.linalg.norm(target[:2] - np.array(p[:2])) <= 0.3 * u
+        if fixture and destination and (target[2] >= p[2] + u):
+            clip = args.get('step_clip')
+            if clip is None:
+                clip = 0.4 * u
+            distance = float(np.linalg.norm(target - np.array(s.tip_pos)))
+            needed = int(math.ceil(distance / clip)) + 2
+            values['max_steps'] = min(s.steps_left - 6, max(args.get('max_steps', 40), needed))
+    result = original(values)
+    return result
+
+def hs_guard_1_move_to(method, args, memory, features, group):
+    return 'move_to' in group['methods'] and group['has_grip'] and True
+
+def hs_version_1_move_to(method, args, memory, features, group, original):
+    values = dict(args)
+    phase = ''
+    arm = args.get('arm', 0)
+    s = robo.state(arm=arm)
+    u = 0.01 * s.world_scale
+    target = np.array(args['xyz'], dtype=float)
+    if args['gripper'] >= 0 and (not s.holding) and (s.grasp_point is not None):
+        if np.linalg.norm(target - np.array(s.grasp_point)) <= 0.2 * u:
+            memory['anchor'] = list(args['xyz'])
+            memory['arm'] = arm
+            memory['closed'] = False
+            memory['arrived'] = False
+            phase = 'approach'
+    elif args['gripper'] < 0 and memory.get('closed', False) and (memory.get('arm') == arm):
+        anchor = memory['anchor']
+        if np.linalg.norm(target[:2] - np.array(anchor[:2])) <= 0.2 * u and target[2] > anchor[2] + u:
+            phase = 'lift'
+            memory['closed'] = False
+    result = original(values)
+    if phase:
+        if not result.reached and (not result.terminated) and (not result.truncated) and result.angle_reached:
+            progress = float(np.linalg.norm(np.array(result.final_xyz) - np.array(result.start_xyz)))
+            if progress > 0.1 * u and result.final_dist <= u:
+                live = robo.state(arm=arm)
+                local = phase == 'lift'
+                if phase == 'approach' and live.grasp_point is not None and (not live.holding):
+                    local = np.linalg.norm(target - np.array(live.grasp_point)) <= 0.2 * u
+                if local and (not live.terminated) and (not live.truncated) and (live.steps_left > 12):
+                    values['max_steps'] = min(3, live.steps_left - 12)
+                    values['target_yaw'] = None
+                    values['target_pitch'] = None
+                    result = original(values)
+        if phase == 'approach':
+            memory['arrived'] = result.reached
+    return result
+
+def hs_guard_0_set_gripper(method, args, memory, features, group):
+    return 'move_to' in group['methods'] and False
+
+def hs_guard_1_set_gripper(method, args, memory, features, group):
+    return 'move_to' in group['methods'] and group['has_grip'] and True
+
+def hs_version_1_set_gripper(method, args, memory, features, group, original):
+    values = dict(args)
+    phase = ''
+    result = original(values)
+    if memory.get('arm') == args.get('arm', 0):
+        memory['closed'] = bool(args['close'] and memory.get('arrived', False))
+    return result
+    if False:
+        anchor = None
+        arm = None
+        live = None
+        local = None
+        progress = None
+        s = None
+        target = None
+        u = None
+import json
+hs_policy = {'kind': 'learned', 'models': {'fixture_delivery_budget_v1': {'scope': 'psm', 'coefficients': [0.18448567143876504, -0.05744845860553446, -0.0200257381320378, 0.0024743927501537826, -0.014157671098185018, 0.1338407249457328, -0.05744845860553447, 0.0, 0.030984769774144345, 1.8448567140647907e-07, 0.0, 0.0, 0.015492361826363257, 0.06196935506261742, 0.0, 0.0, -0.00707734296665314], 'lower': [0.0, 0.28, 1.8401999999999998, 0.6082000000000054, -1.6008000000000067, 0.0, 0.0, 0.5, 1.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.04], 'upper': [1.0, 1.0, 9.5338, 8.21549270342321, 0.7858000000000054, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.375, 1.0, 0.0, 0.0, 0.26], 'margins': [0.0, 0.15, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.15], 'samples': 24, 'scene_clusters': 6}, 'grasp_residual_repair_v2': {'scope': 'psm', 'coefficients': [-0.018654015626659255, 0.0, -0.001340539501076723, -0.00039693794175786346, 0.0016725224082689378, 0.0009356289869234867, 0.0, 0.0, -0.0017551047578802943, -1.8654015631148797e-08, 0.0, 0.0, -6.995255864083274e-09, -1.8654015631096857e-08, 0.0, 0.0, 0.00026815087404402475], 'lower': [0.0, 0.28, 3.7712, 0.6082000000000054, -2.5, 0.0, 0.0, 0.5, 1.0, 0.0, 0.0, 0.375, 1.0, 0.0, 0.0, 0.04], 'upper': [0.0, 0.9, 9.5338, 2.5630755041551225, 0.7858000000000054, 0.0, 0.0, 1.0, 1.0, 0.0, 0.0, 0.375, 1.0, 0.0, 0.0, 0.24], 'margins': [0.0, 0.15, 0.3, 0.3, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.125, 0.0, 0.0, 0.0, 0.15], 'samples': 16, 'scene_clusters': 6}}, 'threshold': 0.0}
+hs_version_scopes = {'fixture_delivery_budget_v1': 'psm', 'grasp_residual_repair_v2': 'psm'}
+hs_counter = [0]
+
+def hs_choose(context, method, args):
+    if context['version'] is not None:
+        return context['version']
+    index = hs_counter[0]
+    hs_counter[0] += 1
+    context['index'] = index
+    group = context['group']
+    selected = 'original'
+    features = None
+    observed_step = None
+    applicable_models = [key for key in hs_policy.get('models', {}) if hs_policy['models'][key]['scope'] == group['scope']]
+    observe = hs_policy['kind'] in ('fixed', 'probe') or (hs_policy['kind'] == 'learned' and bool(applicable_models))
+    if observe:
+        state = robo.state(arm=args.get('arm', 0))
+        scale = max(1e-06, state.world_scale)
+        tip = state.tip_pos
+        holding = float(state.holding)
+        arms = robo.n_arms / 2.0
+        observed_step = state.step
+        target = args.get('xyz', args.get('xyz0'))
+        target_distance = 0.0
+        target_height = 0.0
+        if target is not None:
+            target_distance = min(10.0, float(np.linalg.norm(np.asarray(target) - np.asarray(tip))) / (0.01 * scale))
+            target_height = max(-10.0, min(10.0, (target[2] - tip[2]) / (0.01 * scale)))
+        goal = state.goal_dist if state.goal_dist is not None else 0.0
+        features = [holding, max(0.0, min(1.0, state.steps_left / 50)), min(10.0, max(0.0, goal / (0.01 * scale))), target_distance, target_height, float(args.get('gripper', args.get('gripper0', 1)) < 0), float(bool(args.get('close', False))), arms, float(method in ('move_to', 'move_to_both', 'home')), float(method == 'set_gripper'), float(method == 'move_to_both'), min(1.0, group['action_count'] / 8.0), float(group['has_grip']), float(group['has_both']), 0.0, min(1.0, max(0.0, args.get('max_steps', args.get('steps', 0)) / 50))]
+        if hs_policy['kind'] == 'fixed' or (hs_policy['kind'] == 'probe' and index == hs_policy['index']):
+            selected = hs_policy['version']
+        elif hs_policy['kind'] == 'learned':
+            best = hs_policy['threshold']
+            for version in sorted(hs_policy['models']):
+                model = hs_policy['models'][version]
+                supported = model['scope'] == group['scope'] and all([model['lower'][i] - model['margins'][i] <= features[i] <= model['upper'][i] + model['margins'][i] for i in range(16)])
+                if supported:
+                    value = model['coefficients'][0] + sum([model['coefficients'][i + 1] * features[i] for i in range(16)])
+                    if value > best:
+                        selected = version
+                        best = value
+    if hs_version_scopes.get(selected) != group['scope']:
+        selected = 'original'
+    context['features'] = features
+    context['version'] = selected
+    print('GROUP_ENTRY ' + json.dumps({'index': index, 'group': group, 'features': features, 'version': selected, 'step': observed_step}, sort_keys=True))
+    return selected
+
+def hs_native_move_to(values):
+    return robo.move_to(xyz=values['xyz'], gripper=values['gripper'], arm=values['arm'], target_yaw=values['target_yaw'], target_pitch=values['target_pitch'], tol=values['tol'], step_clip=values['step_clip'], max_steps=values['max_steps'])
+
+def hs_call_move_to(context, arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7):
+    args = {'xyz': arg0, 'gripper': arg1, 'arm': arg2, 'target_yaw': arg3, 'target_pitch': arg4, 'tol': arg5, 'step_clip': arg6, 'max_steps': arg7}
+    selected = hs_choose(context, 'move_to', args)
+    features = list(context['features']) if context['features'] is not None else None
+    group = json.loads(json.dumps(context['group']))
+    if selected == 'fixture_delivery_budget_v1' and hs_guard_0_move_to('move_to', args, context['memory'], features, group):
+        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))
+        result = hs_version_0_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)
+        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))
+        return result
+    if selected == 'grasp_residual_repair_v2' and hs_guard_1_move_to('move_to', args, context['memory'], features, group):
+        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': True}, sort_keys=True))
+        result = hs_version_1_move_to('move_to', args, context['memory'], features, group, hs_native_move_to)
+        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to'}, sort_keys=True))
+        return result
+    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'move_to', 'applied': False}, sort_keys=True))
+    return hs_native_move_to(args)
+
+def hs_native_set_gripper(values):
+    return robo.set_gripper(close=values['close'], arm=values['arm'], steps=values['steps'])
+
+def hs_call_set_gripper(context, arg0, arg1, arg2):
+    args = {'close': arg0, 'arm': arg1, 'steps': arg2}
+    selected = hs_choose(context, 'set_gripper', args)
+    features = list(context['features']) if context['features'] is not None else None
+    group = json.loads(json.dumps(context['group']))
+    if selected == 'fixture_delivery_budget_v1' and hs_guard_0_set_gripper('set_gripper', args, context['memory'], features, group):
+        pass
+    if selected == 'grasp_residual_repair_v2' and hs_guard_1_set_gripper('set_gripper', args, context['memory'], features, group):
+        print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'set_gripper', 'applied': True}, sort_keys=True))
+        result = hs_version_1_set_gripper('set_gripper', args, context['memory'], features, group, hs_native_set_gripper)
+        print('GROUP_RETURN ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'set_gripper'}, sort_keys=True))
+        return result
+    print('GROUP_DISPATCH ' + json.dumps({'index': context['index'], 'version': selected, 'method': 'set_gripper', 'applied': False}, sort_keys=True))
+    return hs_native_set_gripper(args)
+
+s = robo.state()
+print(s)
+u = 0.01 * s.world_scale
+g = np.array(s.grasp_point)
+goal = np.array(s.desired_goal)
+print('Plan: hover and align ~8 steps, descend ~9, close 4, lift ~9, goal ~3; total ~33.')
+hs_context_0 = {'group': {'scope': 'psm', 'interface_mode': 'role_set', 'methods': ['move_to'], 'roles': {'move_to': ['xyz', 'gripper', 'arm', 'target_yaw', 'target_pitch', 'tol', 'step_clip', 'max_steps']}, 'action_count': 1, 'statement_count': 1, 'has_grip': False, 'has_both': False, 'key': '2847cbdc591a155ea506aa16a750d14e426e72cadf5e13ef2158aaa2cae9e03a'}, 'memory': {}, 'version': None, 'features': None, 'index': None}
+print(hs_call_move_to(hs_context_0, arg0=[g[0], g[1], g[2] + 2.5 * u], arg1=1, arg3=s.object_yaw, arg6=0.8 * u, arg7=12, arg2=0, arg4=None, arg5=None))
