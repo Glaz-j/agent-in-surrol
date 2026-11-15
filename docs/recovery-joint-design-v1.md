@@ -92,9 +92,16 @@ bodies with learned applicability, and budget-matched unguided resampling.
 Use common body-learning components for the fixed-library comparator. Report
 all paid discovery, calibration and deployment cost, not just winning candidates.
 
-The body proposer, effect-tree learner and compiler are implemented. The paid
-joint-loop runner, complete study audit, native preflight, independent learned
-controller results and transfer study are not yet implemented or completed.
+The body proposer, effect-tree learner, compiler and paired-label contract are
+implemented. The label extractor checks the compiled unconditional monitor and
+the actual control/probe policies before binding a label to its body. A
+[four-episode native preflight](recovery-joint-runtime-preflight-v1.md) is prepared
+and frozen, using explicitly synthetic training labels to test equivalent
+predicates and a multi-action body. It is not an algorithm benchmark.
+
+The paid joint-loop runner, complete study audit, independent learned controller
+results and transfer study are not yet implemented or completed. The native
+preflight has not yet produced a result.
 The three independent searches already frozen elsewhere remain a separate
 test of the earlier search pipeline and must not be called repetitions of this
 new joint method.
