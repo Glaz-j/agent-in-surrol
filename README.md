@@ -26,7 +26,9 @@
 
 ## Recovery research: online source-state repair
 
-**2026-11-16：选择性更新已实现在线运行，48 次原生执行全部通过审计。** 在三个已见程序、两个场景 seed 的正常／位移条件下，共 12 个场景：不更新变量为 8/12、全部更新为 8/12、张爪时更新为 11/12、在线选择性更新为 **12/12**。选择性更新使用 469 个动作步、214 次状态查询；张爪对照为 477 步、214 次查询。全部场景均纳入统计，控制器不读取参考轨迹或故障时间。见[完整结果](results/recovery-online-binding-v1-20261116/README.md)、[最终审计](results/recovery-online-binding-v1-20261116/final-audit.json)和[冻结协议](docs/recovery-online-binding-v1.md)。
+**2026-11-16：Astra 生成策略的 54 次筛选已完成，未超过固定规则。** 四个候选与五个固定对照在全部六个开发场景上通过执行审计；三个生成候选为 6/6、233 步、110 次查询，另一个为 3/6。轨迹核对发现，前三者分别完整复现了固定选择性更新或固定 xy 更新的行为；四个候选均未通过扩展门槛。见[结果与研究决策](results/recovery-binding-candidate-screen-v1-20261116/README.md)。两次生成请求共报告 18,834 tokens，原始接口拒绝和修订成本均保留。下一步采集新的原生开发程序，检验表示与规则的边界，不将本轮候选直接扩到最终 benchmark。
+
+此前选择性更新已实现在线运行，48 次原生执行全部通过审计。在三个已见程序、两个场景 seed 的正常／位移条件下，共 12 个场景：不更新变量为 8/12、全部更新为 8/12、张爪时更新为 11/12、在线选择性更新为 **12/12**。选择性更新使用 469 个动作步、214 次状态查询；张爪对照为 477 步、214 次查询。全部场景均纳入统计，控制器不读取参考轨迹或故障时间。见[完整结果](results/recovery-online-binding-v1-20261116/README.md)、[最终审计](results/recovery-online-binding-v1-20261116/final-audit.json)和[冻结协议](docs/recovery-online-binding-v1.md)。
 
 此前[84 次六组诊断](results/recovery-joint-state-diagnostic-v2-20261116/README.md)验证了选择性写入程序变量的作用；[684 次恢复策略学习实验](results/recovery-policy-learning-v1-20261116/README.md)未发现生成的新物理恢复代码带来额外行为或能力。当前在线方案仍是固定规则，下一步研究自动学习哪些绑定应更新、哪些参考值应保留，并在新生成的程序上检验迁移。[30 份现有源程序的接口检查](results/recovery-binding-source-coverage-v1-20261116/README.md)明确记录了条件分支、增量赋值和相机控制的支持范围。独立搜索稳定性研究仍在进行；本轮结果尚未并入第五版论文，不替代完整正常 benchmark。
 
