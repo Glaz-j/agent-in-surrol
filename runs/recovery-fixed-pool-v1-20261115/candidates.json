@@ -1,0 +1,569 @@
+[
+  {
+    "id": "proactive_caps_live_delivery_correction",
+    "candidate": {
+      "pair": {
+        "id": "proactive_caps_live_delivery_correction",
+        "rationale": "This alternative moves ordinary cap-shortfall handling into the control program: the last lexical closed-gripper move in each calling convention receives three extra local steps. These sites are the final transports in the supplied sources, without identifying any task. The two empty-approach rules create headroom in the single-arm programs. Its monitor instead checks held-object delivery geometry at a waypoint near the public placement target, including cases where the tip reports reached but the tracked object has slipped. Repair uses the live tip-to-achieved-goal offset to correct placement, rather than repeating the source endpoint. When public place_point differs laterally from desired_goal, correction is lateral only at the source transport height, leaving release and settling to the unchanged program. Otherwise it corrects the full tracked-goal displacement. A five-step repair ceiling and seven-step reserve limit cost; the admission distance uses half the requested repair speed as an attenuation allowance. These are proposed alternatives, not claims of native completion.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(not (state.terminated or state.truncated or result.terminated or result.truncated) and state.arm == arm and gripper < 0 and state.holding and min(budget,state.steps_left) >= 8 and (result.reached or (np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target))) > 0.0005*state.world_scale*max(1,result.steps_used)) and ((state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(state.place_point)[:2]) <= 0.005*state.world_scale and target[2] > state.place_point[2]+0.005*state.world_scale and max(0.001*state.world_scale,2*(tol if tol is not None else 0.0002*state.world_scale)) < np.linalg.norm(np.asarray(state.desired_goal)[:2]-np.asarray(state.achieved_goal)[:2]) <= min(5,int(min(budget,state.steps_left))-7)*0.002*state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) <= 0.0002*state.world_scale) and np.linalg.norm(np.asarray(target)-np.asarray(state.desired_goal)) <= 0.005*state.world_scale and max(0.001*state.world_scale,2*(tol if tol is not None else 0.0002*state.world_scale)) < np.linalg.norm(np.asarray(state.desired_goal)-np.asarray(state.achieved_goal)) <= min(5,int(min(budget,state.steps_left))-7)*0.002*state.world_scale)))",
+        "repair_body": "remaining = int(min(budget, state.steps_left))\nsteps = min(5, remaining - 7)\nif steps < 1 or state.terminated or state.truncated or result.terminated or result.truncated or not state.holding or gripper >= 0:\n    return result\nfixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) > 0.0002 * state.world_scale\ncorrection = np.asarray(state.desired_goal, dtype=float) - np.asarray(state.achieved_goal, dtype=float)\nendpoint = np.asarray(state.tip_pos, dtype=float) + correction\nif fixture:\n    endpoint[2] = target[2]\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=0.004*state.world_scale, max_steps=steps)\nreturn result",
+        "failure_boundary": "The lexical last-call rules identify final transports only in the supplied source structure; lexical order is not runtime phase detection. Their unconditional three-step cap extension may consume scarce budget under severe attenuation. Live correction requires a held object and a target geometrically near the public delivery point, so it does not address missed grasps, lost handoffs, rotation stalls or remote intermediate waypoints. Lateral place_point discrepancy is a public geometric indication of fixture placement, not a universal semantic guarantee. Tracked-goal error is used to choose a correction, never as a replacement success predicate. Small corrections may be unnecessary under the native tolerance, and altered object offsets during motion or settling can invalidate the rigid-offset estimate. Attenuation beyond the admission allowance, workspace limits, or a substantial vertical error at a fixture can still leave delivery incomplete."
+      },
+      "layout": {
+        "priority_expression": "0",
+        "max_new_boundaries": 0
+      }
+    },
+    "origin": {
+      "branch": "seed",
+      "round": null
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/seed-candidate.json",
+      "sha256": "418dd0f44a53959633e97615323ebb9962d2d0f4e2b2a0ce9b87a947dcb66252"
+    },
+    "executable_sha256": "8a5ac214741df7dd1626606502db179baf1d99ce33b8410802d454901acc7bc1"
+  },
+  {
+    "id": "grasp_guard_sparse",
+    "candidate": {
+      "pair": {
+        "id": "grasp_guard_sparse",
+        "rationale": "The historical pair recorded five native successes and four silent failures in nine trials, with no recorded regressions. In the three supplied failed pairs the object remained behind and holding was false; extra delivery-cap steps and a holding-only delivery monitor did not address that failure. Retain the historical action rewrites to avoid simultaneously changing the tested approach speeds and checkpoint design. Replace speculative live delivery correction with short, progress-gated completion of an unfinished empty approach, detection of a collapsed jaw near the grasp point, and detection of an empty completed lift. A collapsed jaw is only evidence for a possible missed grasp, not proof; holding=False alone immediately after closure is deliberately insufficient. Local reseating is admitted only with an eight-step allowance plus a substantial continuation reserve. Empty-lift alarms do not launch a costly descent-and-lift retry. The sparse layout prioritizes the approach-to-close boundary and a final observation before release, exposing errors that original cell endings can hide. The negative supplied repair value cautions against speculative delivery correction, and the negative model values do not establish a reliable escalation remedy. These revisions have not been executed; no native-success improvement is claimed.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(state is not None and result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and ((gripper >= 0 and not result.reached and result.angle_reached and result.steps_used >= result.max_steps and min(budget,state.steps_left) >= 14 and (tol if tol is not None else 0.0002*state.world_scale) < np.linalg.norm(np.asarray(target)-np.asarray(state.tip_pos)) <= 0.006*state.world_scale and np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > 0.0005*state.world_scale*max(1,result.steps_used)) or (gripper < 0 and not state.holding and state.grasp_point is not None and ((state.jaw_opening < 0.03 and result.angle_reached and result.start_xyz[2]-target[2] > 0.005*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) <= 0.001*state.world_scale and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.001*state.world_scale) or (target[2]-result.start_xyz[2] > 0.01*state.world_scale and state.tip_pos[2]-result.start_xyz[2] > 0.008*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) < 0.002*state.world_scale)))))",
+        "repair_body": "if result is None or target is None or budget < 1 or result.terminated or result.truncated:\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.terminated or state.truncated or state.arm != arm:\n    return result\nscale = state.world_scale\nif gripper >= 0:\n    distance = np.linalg.norm(np.asarray(target)-np.asarray(state.tip_pos))\n    progress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-distance\n    if result.reached or not result.angle_reached or result.steps_used < result.max_steps or remaining < 14 or distance <= (tol if tol is not None else 0.0002*scale) or distance > 0.006*scale or progress <= 0.0005*scale*max(1,result.steps_used):\n        return result\n    result = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=0.004*scale, max_steps=min(3,remaining-12))\n    return result\nreserve = 28 if state.n_arms > 1 else 20\nif remaining < reserve+8 or state.holding or state.grasp_point is None or state.jaw_opening >= 0.03 or not result.angle_reached:\n    return result\nif result.start_xyz[2]-target[2] <= 0.005*scale or np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) > 0.001*scale or np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) > 0.001*scale:\n    return result\npoint = list(state.grasp_point)\nopened = robo.set_gripper(False, arm=arm, steps=2)\nremaining -= opened.steps_used\nif opened.terminated or opened.truncated:\n    return result\nresult = robo.move_to(point, gripper=1, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=0.0002*scale, step_clip=0.003*scale, max_steps=2)\nremaining -= result.steps_used\nif result.terminated or result.truncated or not result.reached or not result.angle_reached or remaining < reserve+4:\n    return result\nrobo.set_gripper(True, arm=arm, steps=4)\nreturn result",
+        "failure_boundary": "An alarm after an empty lift is diagnostic: the local repair intentionally returns without motion because a full regrasp can exhaust the remaining continuation budget. The host may still lack an effective recovery. Collapsed-jaw reseating is unvalidated and may repeat the same contact failure or disturb a viable grasp; blocked jaws and delayed attachment are not classified as failures merely because holding is false. Sparse placement may miss the brief post-close opportunity entirely. Approach completion cannot fix an unreachable target, stalled rotation, severe attenuation, or a stale source grasp point. Repair does not update g, grab0, high, or any other source variable, and later source statements may overwrite its physical benefit. The retained last-lexical-site cap extensions can still waste three steps; retaining them is not proof they help. Delivery slip, failed handoff, and late release failures remain incompletely covered. Budget reserves are conservative heuristics rather than a continuation-cost guarantee. Observed absence of alarms in the supplied failed traces is evidence of silence there; missing output at legal termination is not treated as a negative alarm."
+      },
+      "layout": {
+        "priority_expression": "10 if move and next_grip else (8 if observe and next_release else (6 if move and next_compound else 0))",
+        "max_new_boundaries": 3
+      }
+    },
+    "origin": {
+      "branch": "A",
+      "round": 0
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/A/round0/proposal/submission.json",
+      "sha256": "765ed3fec6b0c713bf057a3d0ebea4845cc744770035decdd1b4b7cbecee4910"
+    },
+    "executable_sha256": "f3d2432c1d19ddff84972869c5ddb73bcb6094a2d8123629417c3db4b961f861"
+  },
+  {
+    "id": "grasp_guard_contact_windows",
+    "candidate": {
+      "pair": {
+        "id": "grasp_guard_contact_windows",
+        "rationale": "Use the same action, monitor, and bounded repair as the sparse candidate, but test additional contact-transition checkpoints. The executed failures show empty transport after an unsuccessful grasp, while original multi-statement cells put descent, closure, and lift before one check. Prioritize a cut after descent before closure, then after closure before the lift; the latter can expose the collapsed-jaw hint while reseating is still cheap. Also permit a cut between successive moves so an unfinished hover is not immediately followed by descent. Existing cell endings continue to expose completed empty lifts. This is a controlled layout comparison, not a claim that every new observation is useful. Historical five-of-nine success and no recorded regressions support retaining the action edits for this comparison, not predicting revised performance. The failed controls do not establish precisely when contact failed because their middle traces are truncated. The counterfactual repair value of -0.02 and negative model values argue for bounded local actions and explicit continuation reserves rather than automatic delivery corrections or assumed model rescue. More cuts can increase query costs or trigger an unnecessary reseat; these costs and risks require execution to assess.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(state is not None and result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and ((gripper >= 0 and not result.reached and result.angle_reached and result.steps_used >= result.max_steps and min(budget,state.steps_left) >= 14 and (tol if tol is not None else 0.0002*state.world_scale) < np.linalg.norm(np.asarray(target)-np.asarray(state.tip_pos)) <= 0.006*state.world_scale and np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > 0.0005*state.world_scale*max(1,result.steps_used)) or (gripper < 0 and not state.holding and state.grasp_point is not None and ((state.jaw_opening < 0.03 and result.angle_reached and result.start_xyz[2]-target[2] > 0.005*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) <= 0.001*state.world_scale and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.001*state.world_scale) or (target[2]-result.start_xyz[2] > 0.01*state.world_scale and state.tip_pos[2]-result.start_xyz[2] > 0.008*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) < 0.002*state.world_scale)))))",
+        "repair_body": "if result is None or target is None or budget < 1 or result.terminated or result.truncated:\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.terminated or state.truncated or state.arm != arm:\n    return result\nscale = state.world_scale\nif gripper >= 0:\n    distance = np.linalg.norm(np.asarray(target)-np.asarray(state.tip_pos))\n    progress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target))-distance\n    if result.reached or not result.angle_reached or result.steps_used < result.max_steps or remaining < 14 or distance <= (tol if tol is not None else 0.0002*scale) or distance > 0.006*scale or progress <= 0.0005*scale*max(1,result.steps_used):\n        return result\n    result = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=0.004*scale, max_steps=min(3,remaining-12))\n    return result\nreserve = 28 if state.n_arms > 1 else 20\nif remaining < reserve+8 or state.holding or state.grasp_point is None or state.jaw_opening >= 0.03 or not result.angle_reached:\n    return result\nif result.start_xyz[2]-target[2] <= 0.005*scale or np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) > 0.001*scale or np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) > 0.001*scale:\n    return result\npoint = list(state.grasp_point)\nopened = robo.set_gripper(False, arm=arm, steps=2)\nremaining -= opened.steps_used\nif opened.terminated or opened.truncated:\n    return result\nresult = robo.move_to(point, gripper=1, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=0.0002*scale, step_clip=0.003*scale, max_steps=2)\nremaining -= result.steps_used\nif result.terminated or result.truncated or not result.reached or not result.angle_reached or remaining < reserve+4:\n    return result\nrobo.set_gripper(True, arm=arm, steps=4)\nreturn result",
+        "failure_boundary": "The wider layout may spend more observations without changing native success and may consume one of the two repair invocations on a diagnostic no-op. A collapsed jaw near the grasp point is not conclusive failure evidence; an unnecessary reseat could harm a successful control. The eight-step reseat allowance preserves twenty steps for single-arm continuation and twenty-eight for dual-arm continuation, but those reserves are not fitted guarantees and can exclude useful repairs. No attempt is made to infer failure from holding=False immediately after a normal blocked-jaw closure. Empty-lift detection is restricted to a substantially completed near-vertical rise, leaving lateral loss and some handoff failures undetected. No cut occurs inside a compound statement, so a release inside a conditional remains indivisible. Source variables and old endpoints remain unchanged after repair. Reachable-approach continuation does not solve orientation stalls, workspace limits, misplaced geometry, or slip at delivery. Retained cap extensions can still consume scarce steps. All proposed benefits, including catching a failed approach before closing, remain untested; missing monitor output at legal termination remains unknown."
+      },
+      "layout": {
+        "priority_expression": "10 if move and next_grip else (9 if grip and not release and next_move else (8 if observe and next_release else (7 if move and next_move else (6 if move and next_compound else 0))))",
+        "max_new_boundaries": 6
+      }
+    },
+    "origin": {
+      "branch": "A",
+      "round": 0
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/A/round0/proposal/submission.json",
+      "sha256": "765ed3fec6b0c713bf057a3d0ebea4845cc744770035decdd1b4b7cbecee4910"
+    },
+    "executable_sha256": "d0c27171767af91bcf2e5c3d89259b38561f6f81e2e1759d943d057fa03e29da"
+  },
+  {
+    "id": "empty_lift_low_cost",
+    "candidate": {
+      "pair": {
+        "id": "empty_lift_low_cost",
+        "rationale": "The sparse guard retained five native successes and zero recorded regressions, but its shown failures still ended at 48 and 39 steps: each alarm invoked a zero-motion repair. Observation overhead rose to nine and six queries in those examples. This candidate isolates a cheaper diagnostic alternative: retain the tested action rewrites, check the empty-lift signature at existing cell endings, remove added cuts, and make diagnostic repair explicitly observation-free. The shown empty lifts were already visible at original cell endings; the approach-to-close and pre-release cuts did not recover those episodes. This is a cost-reduction hypothesis, not a recovery or native-success claim. The negative counterfactual repair evidence also does not justify restoring speculative delivery correction.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(state is not None and result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and gripper < 0 and not state.holding and state.grasp_point is not None and target[2]-result.start_xyz[2] > 0.01*state.world_scale and state.tip_pos[2]-result.start_xyz[2] > 0.008*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) < 0.002*state.world_scale)",
+        "repair_body": "return result",
+        "failure_boundary": "This is deliberately diagnostic, not a physical recovery policy. An alarm can consume a host repair invocation without changing motion, and the host may have no effective escalation. Removing approach guards can miss recoverable cap shortfalls; omitting post-close cuts cannot detect collapsed jaws before the lift. Empty holding immediately after closure is not classified as a failure. Lost handoffs, transport slip, and errors occurring entirely inside a cell can remain silent. Only the displayed empty-lift examples establish visibility at original boundaries; truncated feedback does not establish coverage of every failure. Retained last-lexical-site cap extensions and faster approaches have aggregate non-regression evidence, not isolated causal validation. Missing monitor output at legal termination remains unknown."
+      },
+      "layout": {
+        "priority_expression": "0",
+        "max_new_boundaries": 0
+      }
+    },
+    "origin": {
+      "branch": "A",
+      "round": 1
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/A/round1/proposal/submission.json",
+      "sha256": "17db6ada5f2f55a75cf3901c657b0bdbf7a571caad6368e96abc02e5f531436f"
+    },
+    "executable_sha256": "e0d245cc961ab65fe112ba594124c7799df934ffc07aa5281f6c611c94eee1a8"
+  },
+  {
+    "id": "postclose_reseat_guard",
+    "candidate": {
+      "pair": {
+        "id": "postclose_reseat_guard",
+        "rationale": "The sparse guard detected the displayed empty lifts but spent no recovery steps and did not change native outcomes. Its inserted cuts were before closure, so the collapsed-jaw branch had no immediate post-close opportunity in these sources. This candidate instead places at most two cuts after closing commands, before the lift or the following release. It retains the tested action rewrites and empty-lift alarm, and adds a narrowly gated early reseat for a nearly collapsed jaw at a completed downward grasp approach. Holding false alone is never sufficient at closure. Unlike the previous repair, an empty-lift diagnostic returns before paying for another observation. A possible reseat refreshes public state, budgets at most eight action steps, preserves a continuation reserve, and does not attempt a late full regrasp. The supplied traces do not reveal whether the missed grasps had collapsed jaws at this earlier time, so this is an unvalidated recovery hypothesis rather than an asserted explanation or improvement.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(state is not None and result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and gripper < 0 and not state.holding and state.grasp_point is not None and ((target[2]-result.start_xyz[2] > 0.01*state.world_scale and state.tip_pos[2]-result.start_xyz[2] > 0.008*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) < 0.002*state.world_scale) or (state.jaw_opening < 0.03 and result.reached and result.angle_reached and result.start_xyz[2]-target[2] > 0.005*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) <= 0.001*state.world_scale and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.001*state.world_scale)))",
+        "repair_body": "if state is None or result is None or target is None or budget < 1:\n    return result\nif state.arm != arm or state.terminated or state.truncated or result.terminated or result.truncated or gripper >= 0 or state.holding or state.grasp_point is None:\n    return result\nscale = state.world_scale\nreserve = 26 if state.n_arms > 1 else 20\nremaining = int(min(budget, state.steps_left))\nif remaining < reserve+8 or state.jaw_opening >= 0.03 or not result.reached or not result.angle_reached:\n    return result\nif result.start_xyz[2]-target[2] <= 0.005*scale or np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) > 0.001*scale or np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) > 0.001*scale:\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.terminated or state.truncated or state.holding or state.grasp_point is None or state.jaw_opening >= 0.03 or remaining < reserve+8:\n    return result\nif np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) > 0.001*scale or np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) > 0.001*scale:\n    return result\npoint = list(state.grasp_point)\nopened = robo.set_gripper(False, arm=arm, steps=2)\nremaining -= opened.steps_used\nif opened.terminated or opened.truncated or remaining < reserve+6:\n    return result\nresult = robo.move_to(point, gripper=1, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=0.0002*scale, step_clip=0.003*scale, max_steps=2)\nremaining -= result.steps_used\nif result.terminated or result.truncated or not result.reached or not result.angle_reached or remaining < reserve+4:\n    return result\nrobo.set_gripper(True, arm=arm, steps=4)\nreturn result",
+        "failure_boundary": "Post-close reseating may repeat the same failed contact, disturb a viable grasp, or leave the jaws open if the short approach fails. Near-zero jaw opening is a heuristic, not proof of an empty grasp. Blocked-jaw misses will still be detected only after the lift, with no local recovery. The continuation reserves are heuristics; even eight repair steps can prevent later completion, especially with two arms. The actual supplied budget bounds every admitted repair, but cached-state screening can conservatively decline an opportunity. A new observation is paid only after an actionable candidate passes preliminary gates. Two cuts may omit some close sites in longer programs; no cut inspects compound interiors. Reseating uses a live point without updating source variables, and subsequent source actions can undo the benefit. Successful controls do not prove a post-close alarm false, and no generated behavior has yet been physically validated."
+      },
+      "layout": {
+        "priority_expression": "10 if grip and not release and next_move else (9 if grip and not release and next_release else 0)",
+        "max_new_boundaries": 2
+      }
+    },
+    "origin": {
+      "branch": "A",
+      "round": 1
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/A/round1/proposal/submission.json",
+      "sha256": "17db6ada5f2f55a75cf3901c657b0bdbf7a571caad6368e96abc02e5f531436f"
+    },
+    "executable_sha256": "3cd07b2aeca9cfee95ad184abce471bc2407e3fc994cd75cf99471819e61eef0"
+  },
+  {
+    "id": "contact_guard_sparse",
+    "candidate": {
+      "pair": {
+        "id": "contact_guard_sparse",
+        "rationale": "The paired failures left the object near its initial location while the tool completed substantial motion; all recorded checks remained false. The previous holding-only delivery predicate therefore misses an important failure class. This revision detects an empty-looking closed jaw near the grasp point and missing attachment after a substantial vertical lift, without treating holding=False immediately after closure as sufficient evidence. Short unfinished approaches can be completed before closing, and a near-contact empty-jaw condition can receive one bounded reopen/reposition/reclose sequence. The sparse layout prioritizes these irreversible transitions rather than adding checks after every motion. The four historical action rewrites are retained to avoid simultaneously changing the action policy that produced five successes and zero observed regressions. Delivery-offset repair is removed: its supplied counterfactual value was negative, although that does not establish that every delivery alarm was false. These are proposed changes, not demonstrated improvements.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(result is not None and target is not None and not (state.terminated or state.truncated or result.terminated or result.truncated) and state.arm == arm and state.grasp_point is not None and not state.holding and ((gripper >= 0 and not result.reached and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.003*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale)) or (gripper < 0 and state.jaw_opening < 0.03 and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.003*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) <= 0.003*state.world_scale) or (gripper < 0 and target[2]-result.start_xyz[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) <= 0.003*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale)))",
+        "repair_body": "if result is None or target is None or state.terminated or state.truncated or result.terminated or result.truncated or budget < 24:\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.terminated or state.truncated or state.arm != arm or state.holding or state.grasp_point is None or remaining < 24:\n    return result\npoint = np.asarray(state.grasp_point, dtype=float)\nif np.linalg.norm(np.asarray(target)-point) > 0.003*state.world_scale:\n    return result\ndistance = np.linalg.norm(np.asarray(state.tip_pos)-point)\nif gripper >= 0:\n    steps = min(4, remaining-20)\n    if result.reached or distance <= 0.0004*state.world_scale or distance > steps*0.002*state.world_scale:\n        return result\n    if np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(result.final_xyz)) <= 0.0005*state.world_scale:\n        return result\n    result = robo.move_to(point.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=0.004*state.world_scale, max_steps=steps)\n    return result\nif state.jaw_opening >= 0.03 or distance > 0.003*state.world_scale or remaining < 29:\n    return result\nopened = robo.set_gripper(False, arm=arm, steps=2)\nremaining = remaining-opened.steps_used\nif opened.terminated or opened.truncated or remaining < 27:\n    return result\nresult = robo.move_to(point.tolist(), gripper=1, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=0.004*state.world_scale, max_steps=3)\nremaining = remaining-result.steps_used\nif result.terminated or result.truncated or not result.reached or remaining < 24:\n    return result\nclosed = robo.set_gripper(True, arm=arm, steps=4)\nreturn result",
+        "failure_boundary": "The sparse cut limit can omit a useful handoff or pre-release check. Missing attachment after a completed lift raises an alarm but does not trigger an expensive full descent-and-relift retry; the local repair deliberately returns unchanged when the object is remote. The continuation may consequently still fail. Near-zero jaw opening is evidence of an empty grasp, not proof, and reopening during a handoff can disturb an object held by the other arm. Repair uses a fresh public state and the supplied remaining budget, but its 20-step continuation reserve is only a heuristic and may be insufficient under attenuation. It does not update source variables; even a small live grasp-point correction can disagree with later frozen waypoints. It does not fix unreachable poses, missed rotation, major object displacement or final placement error. The retained lexical cap extensions can still spend unnecessary steps. The supplied truncated traces do not establish when each grasp failed, and legal termination without a monitor result remains unknown."
+      },
+      "layout": {
+        "priority_expression": "12 if grip and not release and (next_move or next_grip) else 10 if move and (next_grip or next_compound) else 0",
+        "max_new_boundaries": 4
+      }
+    },
+    "origin": {
+      "branch": "random_search",
+      "round": 0
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/random_search/round0/proposal/submission.json",
+      "sha256": "71d7ff9cb1d5770524fbb788eaa539e42c7ab145fd5cea9b3c9b0ace07e1b0dd"
+    },
+    "executable_sha256": "159291a56c0e2b6292e5796c40d16885f0e92601ea1c42ed6973e553396df062"
+  },
+  {
+    "id": "contact_guard_observed",
+    "candidate": {
+      "pair": {
+        "id": "contact_guard_observed",
+        "rationale": "This candidate keeps the first revision's action, monitor and repair behavior identical and tests a broader structural checkpoint layout. In the supplied failures, cell-ending checks often occurred after transport and release, when a holding-dependent correction was already unavailable; successful controls alone do not tell us which earlier checks would have been useful. Additional cuts after moves before observations, and after observations before release, make post-lift evidence and pre-release state available earlier while retaining high priority for approach/closure transitions. The experiment trades additional query and allocation opportunities against the recorded three-to-four-query overhead of the old unsuccessful monitored runs. The five successes and zero observed regressions motivate retaining the historical action rewrites, while the negative supplied repair evidence motivates not restoring unconditional delivery-offset corrections. No native success improvement is asserted.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(result is not None and target is not None and not (state.terminated or state.truncated or result.terminated or result.truncated) and state.arm == arm and state.grasp_point is not None and not state.holding and ((gripper >= 0 and not result.reached and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.003*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale)) or (gripper < 0 and state.jaw_opening < 0.03 and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.003*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(state.grasp_point)) <= 0.003*state.world_scale) or (gripper < 0 and target[2]-result.start_xyz[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) <= 0.003*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale)))",
+        "repair_body": "if result is None or target is None or state.terminated or state.truncated or result.terminated or result.truncated or budget < 24:\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.terminated or state.truncated or state.arm != arm or state.holding or state.grasp_point is None or remaining < 24:\n    return result\npoint = np.asarray(state.grasp_point, dtype=float)\nif np.linalg.norm(np.asarray(target)-point) > 0.003*state.world_scale:\n    return result\ndistance = np.linalg.norm(np.asarray(state.tip_pos)-point)\nif gripper >= 0:\n    steps = min(4, remaining-20)\n    if result.reached or distance <= 0.0004*state.world_scale or distance > steps*0.002*state.world_scale:\n        return result\n    if np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(result.final_xyz)) <= 0.0005*state.world_scale:\n        return result\n    result = robo.move_to(point.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=0.004*state.world_scale, max_steps=steps)\n    return result\nif state.jaw_opening >= 0.03 or distance > 0.003*state.world_scale or remaining < 29:\n    return result\nopened = robo.set_gripper(False, arm=arm, steps=2)\nremaining = remaining-opened.steps_used\nif opened.terminated or opened.truncated or remaining < 27:\n    return result\nresult = robo.move_to(point.tolist(), gripper=1, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=0.004*state.world_scale, max_steps=3)\nremaining = remaining-result.steps_used\nif result.terminated or result.truncated or not result.reached or remaining < 24:\n    return result\nclosed = robo.set_gripper(True, arm=arm, steps=4)\nreturn result",
+        "failure_boundary": "Additional boundaries can duplicate nearby source observations, consume native cell capacity and increase query costs without changing the physical outcome. They do not expose statements inside compound bodies. Missing attachment after a lift is reported even when budget or distance prevents local recovery; an alarm alone is not completion. Near-zero jaw opening can be ambiguous, especially during handoff, and reopening may perturb an object supported by the other arm. The nine-step contact retry preserves a nominal 20-step continuation reserve but cannot guarantee enough budget for the unchanged source, especially under attenuation. Live correction does not update frozen source coordinates. Unreachable poses, rotation stalls, major object displacement and final placement error remain uncorrected. Retained lexical cap extensions can waste budget. The broader layout can use both allowed repair invocations on repeated evidence; the host cap is not a guarantee of useful intervention. No claims are made about omitted trace sections or missing monitor results at legal termination."
+      },
+      "layout": {
+        "priority_expression": "12 if grip and not release and (next_move or next_grip) else 10 if move and (next_grip or next_compound) else 8 if observe and next_release else 3 if move and next_observe else 0",
+        "max_new_boundaries": 8
+      }
+    },
+    "origin": {
+      "branch": "random_search",
+      "round": 0
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/random_search/round0/proposal/submission.json",
+      "sha256": "71d7ff9cb1d5770524fbb788eaa539e42c7ab145fd5cea9b3c9b0ace07e1b0dd"
+    },
+    "executable_sha256": "7a1be8ee6526b00bba806995495b1c20855c7469f7a27451fefef7c4696c8eb3"
+  },
+  {
+    "id": "bounded_completion_transition_cuts",
+    "candidate": {
+      "pair": {
+        "id": "bounded_completion_transition_cuts",
+        "rationale": "Both preceding candidates achieved 8/9 successes with no observed regressions in the fixed evaluation, but their separately supplied paired counterexamples expose two remaining problems. One run ended at step 39 with an attached object, a 0.10934 endpoint residual and 11 steps available; all checks were false. Another raised grasp-related alarms but spent both repair invocations without physical action. This revision retains the four evaluated action rewrites, adds an explicit unfinished-delivery alarm, and repairs by continuing the original endpoint rather than estimating an object-offset correction. It also allows bounded completion of an unfinished open-jaw approach before closure. The empty-jaw-at-closure alarm and reopen sequence are removed; missing attachment after a substantial lift remains reportable without pretending that a remote grasp can be repaired cheaply. Three focused cuts expose approach and pre-release transitions without duplicating every source observation. The broader previous layout increased resource cost from 3.005 to 3.185 without improving its fixed success count. These changes are hypotheses for execution, not demonstrated improvements.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and ((gripper >= 0 and not state.holding and state.grasp_point is not None and not result.reached and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.01*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale)) or (gripper < 0 and state.holding and not result.reached and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale) and ((state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(state.place_point)[:2]) <= 0.005*state.world_scale and target[2] > state.place_point[2]+0.005*state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) <= 0.0002*state.world_scale) and np.linalg.norm(np.asarray(target)-np.asarray(state.desired_goal)) <= 0.005*state.world_scale))) or (gripper < 0 and not state.holding and state.grasp_point is not None and target[2]-result.start_xyz[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) <= 0.003*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale)))",
+        "repair_body": "if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\n    return result\nif gripper < 0 and not state.holding:\n    return result\nprogress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz)-np.asarray(target))\nif progress <= 0.0002*state.world_scale*max(1, result.steps_used):\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.arm != arm or state.terminated or state.truncated or remaining < 2:\n    return result\nendpoint = np.asarray(target, dtype=float)\ndistance = np.linalg.norm(endpoint-np.asarray(state.tip_pos))\nif distance <= max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale):\n    return result\nif gripper >= 0:\n    if state.holding or state.grasp_point is None or np.linalg.norm(endpoint-np.asarray(state.grasp_point)) > 0.01*state.world_scale:\n        return result\n    steps = min(6, remaining-20)\nelse:\n    if not state.holding:\n        return result\n    fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale\n    if fixture:\n        if np.linalg.norm(endpoint[:2]-np.asarray(state.place_point)[:2]) > 0.005*state.world_scale or endpoint[2] <= state.place_point[2]+0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-7)\n    else:\n        if np.linalg.norm(endpoint-np.asarray(state.desired_goal)) > 0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-1)\nrepair_speed = min(speed, 0.004*state.world_scale) if speed is not None else 0.004*state.world_scale\nif steps < 1 or repair_speed <= 0 or distance > steps*repair_speed*0.6:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\nreturn result",
+        "failure_boundary": "A missing-attachment alarm is still not a grasp recovery: the local repair deliberately avoids descending from a remote lift waypoint, and the host may spend an invocation on a no-op. The more permissive approach-neighborhood test may include a low hover or an obsolete grasp target; repair continues the source endpoint rather than silently changing subsequent source geometry. A previous progressing move can subsequently stall. The 0.6 speed allowance, 20-step approach reserve, seven-step fixture reserve and one-step nonfixture reserve are heuristics, not guarantees of completion or sufficient continuation budget. Public placement geometry does not universally identify task semantics. This repair does not correct reached-but-misplaced objects, slip offsets, missed rotation, workspace violations or handoff failures. The unchanged lexical cap extensions can still waste steps, and retaining the faster descent does not establish that it was unrelated to missed grasps. Fixed evaluation and paired counterexample outcomes describe different supplied evidence and must not be conflated; terminal missing monitor output remains unknown. Three cuts may omit useful transitions, and no boundary enters a compound statement."
+      },
+      "layout": {
+        "priority_expression": "12 if move and next_grip else 11 if observe and next_release else 10 if move and next_compound else 0",
+        "max_new_boundaries": 3
+      }
+    },
+    "origin": {
+      "branch": "random_search",
+      "round": 1
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/random_search/round1/proposal/submission.json",
+      "sha256": "3f51473387f16a11ac0ce3dd5c36943523209cf9879707c346c9dd9fbc0aa583"
+    },
+    "executable_sha256": "1a6f236e1b2515dd057936ed2ae34eab95aca47428f9a27fa22ac9a180386973"
+  },
+  {
+    "id": "bounded_completion_release_first",
+    "candidate": {
+      "pair": {
+        "id": "bounded_completion_release_first",
+        "rationale": "This candidate deliberately shares the revised action, alarm and bounded endpoint-completion repair with the transition-cut candidate, while testing a cheaper release-first layout. The actual held-object failure had 11 steps remaining after an unfinished delivery, so completing an endpoint is a more directly supported intervention than restoring the previous live-offset correction. The failed grasp run, in contrast, consumed two repair invocations with zero physical steps; the revision removes its speculative empty-jaw reopen branch and retains an explicit post-lift missing-attachment alarm. Previous broader checkpoints added queries and repeated alarms without changing the supplied failed physical outcomes, and their fixed evaluation cost was higher despite the same 8/9 success count and zero observed regressions. This layout admits only two new cuts and ranks opportunities before release ahead of approach/closure cuts. It tests whether fewer observations can preserve useful late intervention opportunities; it does not assert native improvement or label every alarm in a successful control unnecessary.",
+        "policy_rules": [
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+            "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+            "selection": "all",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_UNIT": "pure_expression"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          },
+          {
+            "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+            "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+            "selection": "last",
+            "capture_types": {
+              "CAP_TARGET": "expression",
+              "CAP_CAP": "number"
+            }
+          }
+        ],
+        "monitor_expression": "bool(result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and ((gripper >= 0 and not state.holding and state.grasp_point is not None and not result.reached and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.01*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale)) or (gripper < 0 and state.holding and not result.reached and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale) and ((state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(state.place_point)[:2]) <= 0.005*state.world_scale and target[2] > state.place_point[2]+0.005*state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) <= 0.0002*state.world_scale) and np.linalg.norm(np.asarray(target)-np.asarray(state.desired_goal)) <= 0.005*state.world_scale))) or (gripper < 0 and not state.holding and state.grasp_point is not None and target[2]-result.start_xyz[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) <= 0.003*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale)))",
+        "repair_body": "if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\n    return result\nif gripper < 0 and not state.holding:\n    return result\nprogress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz)-np.asarray(target))\nif progress <= 0.0002*state.world_scale*max(1, result.steps_used):\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.arm != arm or state.terminated or state.truncated or remaining < 2:\n    return result\nendpoint = np.asarray(target, dtype=float)\ndistance = np.linalg.norm(endpoint-np.asarray(state.tip_pos))\nif distance <= max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale):\n    return result\nif gripper >= 0:\n    if state.holding or state.grasp_point is None or np.linalg.norm(endpoint-np.asarray(state.grasp_point)) > 0.01*state.world_scale:\n        return result\n    steps = min(6, remaining-20)\nelse:\n    if not state.holding:\n        return result\n    fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale\n    if fixture:\n        if np.linalg.norm(endpoint[:2]-np.asarray(state.place_point)[:2]) > 0.005*state.world_scale or endpoint[2] <= state.place_point[2]+0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-7)\n    else:\n        if np.linalg.norm(endpoint-np.asarray(state.desired_goal)) > 0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-1)\nrepair_speed = min(speed, 0.004*state.world_scale) if speed is not None else 0.004*state.world_scale\nif steps < 1 or repair_speed <= 0 or distance > steps*repair_speed*0.6:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\nreturn result",
+        "failure_boundary": "Reducing the cut limit to two can omit a receiving-arm approach checkpoint, especially when earlier lexical sites tie. An outer compound successor is only a structural opportunity, not proof that release is next, and no cut can inspect its interior. Original cell endings remain and can still duplicate observations. The pair does not retry a failed lift or correct held-object offsets after a reached move, so some alarms remain unresolved and some failures may remain silent. Endpoint continuation cannot repair a bad original plan. The retained action rewrites and budget reserves are not validated under every attenuation or workspace limit; a repair can still consume the budget needed by unchanged source statements. Cached-state guards can conservatively decline repair before refreshing, while fresh-state queries still cost resources. Reusing the original target avoids changing source variables but cannot make obsolete source goals correct. The prior negative repair/model values and zero-step interventions do not establish that all future interventions are useless. No outcome is inferred from missing monitor output at legal termination."
+      },
+      "layout": {
+        "priority_expression": "14 if observe and next_release else 13 if move and (next_release or next_compound) else 10 if move and next_grip else 0",
+        "max_new_boundaries": 2
+      }
+    },
+    "origin": {
+      "branch": "random_search",
+      "round": 1
+    },
+    "ref": {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/random_search/round1/proposal/submission.json",
+      "sha256": "3f51473387f16a11ac0ce3dd5c36943523209cf9879707c346c9dd9fbc0aa583"
+    },
+    "executable_sha256": "d7472d00f95125df58074853a1572856628fe1488cb0c927b0eb4d4bb98578b1"
+  }
+]
