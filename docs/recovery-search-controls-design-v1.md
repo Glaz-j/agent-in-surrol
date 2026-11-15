@@ -3,10 +3,13 @@
 Status: **design only, not an admitted or executed experiment**. This document
 records the proposal-view isolation and discovery schedule now implemented in
 `repro/recovery_search/feedback_controls.py` and `search_design.py`. No Astra
-inference has been issued for this design. Native dispatch, independent audit,
-fresh scene inventory, confirmation split and admission remain to be completed
-and frozen before execution. The historical ablation and fixed-pool protocols
-retain their existing hashes and gates.
+inference has been issued for this design. Native dispatch and independent audit
+are now implemented by `run_recovery_independent_search.py` and
+`report_recovery_independent_search.py`; their disjoint scene split and screening
+gate are specified in `recovery-independent-search-protocol-v1.md`. Native
+preflight, final manifest preparation and admission are still required before
+execution. The historical ablation and fixed-pool protocols retain their existing
+hashes and gates.
 
 ## Scientific comparisons
 
@@ -124,8 +127,9 @@ For three repetitions across all six arms, the enumerated discovery schedule
 has an upper bound of **11,946 native attempts and 258 model requests**. The sum
 of separate hard ceilings is 11,982 and 264. These are caps, not target usage,
 and exclude confirmation/deployment. They must not be reported as completed
-experiments. Independent confirmation budgets and gate thresholds still need
-their own frozen specification before any proposal is sent.
+experiments. Independent screening budgets and gate thresholds are specified by
+the execution protocol and must be frozen in its manifest before any proposal
+is sent.
 
 ## Execution and advancement still required
 

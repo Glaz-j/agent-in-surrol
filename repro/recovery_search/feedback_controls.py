@@ -31,6 +31,10 @@ COMMON_INSTRUCTION = (
 )
 
 
+class ProposalViewTooLarge(ValueError):
+    """A planned prompt cannot fit; no model request has been reserved."""
+
+
 def donor_repetition(repetition, repetitions):
     if (type(repetitions) is not int or repetitions not in (3, 10) or
             type(repetition) is not int or not 0 <= repetition < repetitions):
@@ -257,5 +261,5 @@ def plan_request(training, seed, submissions, *, mode, proposal_round, repetitio
                     'sizing_attempts': sizes, 'request_byte_limit': MAX_REQUEST_BYTES}
         if not feedback:
             break
-    raise ValueError('proposal view exceeds transport ceiling before model reservation: ' +
+    raise ProposalViewTooLarge('proposal view exceeds transport ceiling before model reservation: ' +
                      ','.join(str(s['request_bytes']) for s in sizes))
