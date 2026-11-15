@@ -66,6 +66,17 @@ Packet verification reconstructs excerpts from pinned development records,
 pair files, raw results and native message files. It is not a substitute for the
 study's separate native execution and cost audit.
 
+Request planning measures the actual UTF-8 structured request against the
+128,000-byte transport ceiling before reserving a model-call slot. When paired
+executions contain identical source code, the control explicitly references the
+monitored source instead of duplicating it. The fixed excerpt ladder is three
+examples with 4,000 characters per episode, then two with 2,500, then one with
+1,200. Every attempted request size and the selected packet are returned for
+archiving. Source code and outcomes are never truncated. An unshrinkable request
+fails before inference, without inventing a provider attempt. The real historical
+packet exceeded the ceiling before this change; actual-request and oversized-
+context tests now cover this path.
+
 Wrong-feedback control exchanges a **whole packet**, including its actual code,
 execution evidence and measured outcomes. No trace is relabelled as an execution
 of different code, and no false success label is constructed. This tests the

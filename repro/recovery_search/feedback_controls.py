@@ -5,6 +5,7 @@ completed development round. Mismatched feedback exchanges whole packets,
 including their actual candidate code, rather than relabelling physical traces.
 """
 import copy
+import json
 from pathlib import Path
 
 from repro.program_learning.artifacts import digest, read, sha, seal, verify_seal
@@ -135,6 +136,13 @@ def development_packet(root, record_paths, *, repetition, branch, completed_roun
                             relative_path = path.relative_to(root.resolve()).as_posix()
                             inputs[relative_path] = sha(_development_file(root, relative_path))
             evidence = counterexamples(root, history, limit=examples, chars_per_episode=chars)
+            for example in evidence:
+                control = example['paired_execution']['control']
+                monitored = example['paired_execution']['monitored']
+                if ('executed_source' in control and
+                        control['executed_source'] == monitored.get('executed_source')):
+                    control.pop('executed_source')
+                    control['same_source_as_monitored'] = True
             samples = capture(record['samples_path'])
             view.update(fixed_score=record['fixed_score'], fixed_risk=record['fixed_risk'],
                         counterexamples=evidence,
@@ -206,3 +214,48 @@ def proposal_view(training, seed, submissions, *, mode, proposal_round, repetiti
                  'public_view_sha256': digest(public),
                  'mismatch_effective': mode == 'mismatched_random' and proposal_round > 0})
     return public, host
+
+
+def plan_request(training, seed, submissions, *, mode, proposal_round, repetition,
+                 repetitions=3, evidence_root=None, record_paths=None):
+    """Size the actual structured request before reserving a model-call slot.
+
+    Exact source-code references are deduplicated within a paired example.
+    If necessary, use the historical predeclared excerpt ladder. Never truncate
+    source code, alter an outcome, change the candidate set or silently exceed
+    the transport ceiling. This function has no HTTP or ledger side effects.
+    """
+    from repro.adaptive_monitor.proposal import SYSTEM, TOOL
+    from repro.program_learning.proposals import request_bytes
+    from repro.repair.generation import MAX_REQUEST_BYTES
+
+    feedback = mode not in ('no_feedback', 'static_guidance', 'budgeted_resampling')
+    if feedback and (evidence_root is None or record_paths is None):
+        raise ValueError('feedback source required')
+    if not feedback and (evidence_root is not None or record_paths is not None):
+        raise ValueError('outcome-free request cannot access an evidence source')
+    donor = donor_repetition(repetition, repetitions)
+    origin = ({'repetition': None, 'branch': 'shared_seed', 'completed_round': -1}
+              if proposal_round == 0 else
+              {'repetition': donor if mode == 'mismatched_random' else repetition,
+               'branch': 'matched_active' if mode == 'matched_active' else 'matched_random',
+               'completed_round': proposal_round - 1})
+    sizes = []
+    for examples, chars in ((3, 4000), (2, 2500), (1, 1200)):
+        packet = (development_packet(evidence_root, record_paths, **origin,
+                                     examples=examples, chars=chars) if feedback else None)
+        view, host = proposal_view(training, seed, submissions, mode=mode,
+            proposal_round=proposal_round, repetition=repetition,
+            repetitions=repetitions, packet=packet)
+        raw = request_bytes([{'role': 'system', 'content': SYSTEM},
+                             {'role': 'user', 'content': json.dumps(view, ensure_ascii=False)}], TOOL)
+        sizes.append({'examples_per_candidate': examples if feedback else 0,
+                      'chars_per_episode': chars if feedback else 0,
+                      'request_bytes': len(raw)})
+        if len(raw) <= MAX_REQUEST_BYTES:
+            return {'request': raw, 'view': view, 'host': host, 'packet': packet,
+                    'sizing_attempts': sizes, 'request_byte_limit': MAX_REQUEST_BYTES}
+        if not feedback:
+            break
+    raise ValueError('proposal view exceeds transport ceiling before model reservation: ' +
+                     ','.join(str(s['request_bytes']) for s in sizes))

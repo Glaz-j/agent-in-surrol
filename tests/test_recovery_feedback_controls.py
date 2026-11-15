@@ -3,10 +3,11 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from repro.program_learning.artifacts import ROOT, read, seal, write_new
 from repro.recovery_search.feedback_controls import (MODES, development_packet,
-    donor_repetition, proposal_view, verify_packet)
+    donor_repetition, proposal_view, verify_packet, plan_request)
 
 
 class FeedbackControlTests(unittest.TestCase):
@@ -165,6 +166,42 @@ class FeedbackControlTests(unittest.TestCase):
         text = json.dumps(public['candidate_feedback'])
         self.assertNotIn('pair_path', text)
         self.assertNotIn('pair_sha256', text)
+
+    def test_real_request_fits_provider_ceiling_without_inference(self):
+        paths = ['learning/random_search/'+c['pair']['id']+'/record.json'
+                 for c in self.submission['candidates']]
+        planned = plan_request(self.training, self.seed, self.submissions,
+            mode='matched_random', proposal_round=1, repetition=0,
+            evidence_root=self.prior, record_paths=paths)
+        body = json.loads(planned['request'])
+        self.assertLessEqual(len(planned['request']), 128000)
+        self.assertEqual(json.loads(body['messages'][1]['content']), planned['view'])
+        self.assertEqual(planned['host']['feedback_packet_sha256'], planned['packet']['sha256'])
+        self.assertEqual(body['model'], 'gpt-6-astra')
+        self.assertEqual(body['n'], 1)
+
+    def test_excerpt_ladder_records_rejected_sizes_before_fitting(self):
+        def fixture(root, paths, **kwargs):
+            return self.packet(feedback=[{'public_feedback': 'x'*(60000*kwargs['examples'])}])
+        with patch('repro.recovery_search.feedback_controls.development_packet', side_effect=fixture):
+            planned = plan_request(self.training, self.seed, self.submissions,
+                mode='matched_random', proposal_round=1, repetition=0,
+                evidence_root=Path('fixture'), record_paths=['fixture'])
+        attempts = planned['sizing_attempts']
+        self.assertGreater(len(attempts), 1)
+        self.assertTrue(all(a['request_bytes'] > 128000 for a in attempts[:-1]))
+        self.assertLessEqual(attempts[-1]['request_bytes'], 128000)
+
+    def test_unshrinkable_context_fails_without_receiving_feedback(self):
+        training = copy.deepcopy(self.training)
+        training['api_reference'] = 'x'*150000
+        with self.assertRaisesRegex(ValueError, 'before model reservation'):
+            plan_request(training, self.seed, self.submissions,
+                         mode='no_feedback', proposal_round=1, repetition=0)
+        with self.assertRaisesRegex(ValueError, 'cannot access'):
+            plan_request(self.training, self.seed, self.submissions,
+                         mode='no_feedback', proposal_round=1, repetition=0,
+                         evidence_root=self.prior, record_paths=[])
 
 
 if __name__ == '__main__': unittest.main()
