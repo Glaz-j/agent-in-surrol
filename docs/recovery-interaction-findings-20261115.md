@@ -5,7 +5,7 @@ the historical full winner and 211 for simple recovery without action edits.
 It adds five successes with no losses against full, and four with no losses
 against simple. Its 11,159 physical steps are 86 more than full and 222 fewer
 than simple; its 1,753 state queries are 25 and 20 fewer, respectively.
-All ten arms have now completed; the final study audit is still running.
+All ten arms have completed and passed the [complete native audit](../results/recovery-winner-ablation-historical-v1-20261115/final-audit.json): 2,200 paid attempts and zero new model calls. The [layout mechanism record](../results/recovery-winner-ablation-historical-v1-20261115/layout-mechanism-001.json) localizes interventions in all 30 layout-sensitive gain cases.
 The historical cohort is already exposed development
 evidence, not a fresh final test.
 
