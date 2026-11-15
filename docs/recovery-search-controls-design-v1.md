@@ -7,9 +7,10 @@ inference has been issued for this design. Native dispatch and independent audit
 are now implemented by `run_recovery_independent_search.py` and
 `report_recovery_independent_search.py`; their disjoint scene split and screening
 gate are specified in `recovery-independent-search-protocol-v1.md`. Native
-preflight, final manifest preparation and admission are still required before
-execution. The historical ablation and fixed-pool protocols retain their existing
-hashes and gates.
+preflight and manifest preparation have completed; admission is still required
+before search execution. The historical ablation and fixed-pool protocols retain
+their existing hashes and gates. Current evidence is recorded in
+`recovery-discovery-progress-20261115.md`.
 
 ## Scientific comparisons
 
