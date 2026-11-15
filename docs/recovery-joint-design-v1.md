@@ -111,8 +111,26 @@ the actual control/probe policies before binding a label to its body. A
 and frozen, using explicitly synthetic training labels to test equivalent
 predicates and a multi-action body. It is not an algorithm benchmark.
 
-The paid joint-loop runner, complete study audit, independent learned controller
-results and transfer study are not yet implemented or completed. The native
+The paid collection/deployment engine is implemented: it compiles a body before
+execution, runs paired unmonitored controls, covers all reachable eligible
+checkpoints, fits only complete valid evidence and separately evaluates repeated
+deployment. Its two plan checks retain successful controls and low-budget points
+while rejecting missing/invalid control coverage. It has not yet collected a
+new body's training bank.
+
+A separate generation-ledger auditor reconstructs provider responses, validation
+and token/call costs, including failed requests. Two fake-provider tests verify
+cost reconstruction, tamper rejection and charging failures without retries;
+these tests make no real model requests.
+
+The [initial Astra proposal stage](recovery-joint-initial-proposals-v1.md) is
+prepared and frozen: one request, two proposed bodies, all nine historical
+development cases and all 39 single-check labels. It explicitly preserves their
+old-monitor scope and contains no withheld outcome. Its generation cost must
+remain attached if later pilots reuse the bodies.
+
+The complete joint-loop orchestrator, full study audit, independent learned
+controller results and transfer study are not yet implemented or completed. The native
 preflight has completed and passed its [full audit](../results/recovery-joint-runtime-preflight-v1-20261115/final-audit.json):
 four valid native episodes, 188 physical steps, 62 queries and zero model calls.
 Paired fixed/compiled predicates have identical physical actions, final states,
