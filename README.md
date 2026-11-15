@@ -40,7 +40,7 @@
 
 ## Program-learning research: three A+B studies
 
-重抓对照的 [V1](results/recovery-grasp-repair-pilot-v1-20261116/README.md) 暴露了实现错误：12 mm 的移动步长超过原生接口 10 mm 上限，六个故障分支的恢复调用被拒绝。完整失败记录和 434 步、196 次查询成本均保留，不作为算法无效的证据。[V2](docs/recovery-grasp-repair-pilot-v2.md) 单独修正步长并增加工具调用级错误审计，正在重新执行完整小样本。
+**2026-11-16：多步重抓对照完成十二次原生验证。** [V2 完整结果](results/recovery-grasp-repair-pilot-v2-20261116/README.md)同时通过动作和工具调用级审计，两种组合均为正常 3/3、故障 1/3；NeedlePick 用十步重抓恢复任务，总计 42/50 步，正常场景的配对步数与查询数均未增加。PegTransfer 和双臂下降阶段仍未到达抓取点，后续任务失败。本轮新增 484 步、222 次查询、零模型调用。[V1](results/recovery-grasp-repair-pilot-v1-20261116/README.md) 的步长越界错误与 434 步、196 次查询成本全部保留。下一轮[恢复程序与触发条件合成](docs/recovery-grasp-synthesis-v1.md)加入有反馈／无结果反馈及生成／固定触发条件对照；当前有效结果仍来自手写恢复。
 
 **2026-11-16：夹爪命令故障暴露了固定恢复的能力边界。** [六次接口验证](results/recovery-gripper-fault-smoke-v1-20261116/README.md)全部通过：三个源程序正常时成功，故障时失败；关闭故障与原回放完整轨迹一致。随后[十二次固定恢复对照](results/recovery-gripper-fault-controls-v1-20261116/README.md)也全部通过审计：简单继续移动与固定 xy 都保持正常 3/3、故障 0/3，六组配对动作记录完全相同。两批新增共 664 步、246 次查询、零模型调用。双臂故障记录到持物约束丢失，单臂故障影响抓持建立过程。下一步用[有界多步重抓对照](docs/recovery-grasp-repair-pilot-v1.md)检验恢复动作的需求，再研究自动合成与适用条件。
 
