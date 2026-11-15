@@ -115,6 +115,7 @@ Required comparisons within the expanded interface:
 | Geometry-based target/segment translation | Whether ordinary spatial correction suffices |
 | Refresh state-derived bindings at every eligible boundary | Whether generic re-observation/recomputation suffices |
 | Feedback-driven whole-program revision | Whether localized program dependencies beat generic code repair |
+| Dependency-guided repair preserving the remaining plan | Whether learning transferable executable repairs adds value over graph-based plan repair |
 | Random candidate selection under the same budgets | Whether search guidance adds value |
 | New code with geometry only / geometry plus program context | Incremental value of the remaining program |
 | Identical code with single-intervention / policy-relative labels | Value of learning with the actual continuation |
@@ -149,8 +150,29 @@ reported separately.
 - [CoRe](https://arxiv.org/abs/2608.14822) uses an imagined frozen-policy
   continuation to realign the robot and scene. Returning control to a viable
   continuation is already an established recovery objective.
+- [LOGIV v3](https://arxiv.org/html/2610.40016v3), section III-C and appendix A-B,
+  explicitly traces failed support dependencies, retains unfinished operators,
+  derives repair conditions backward through the retained plan, and validates
+  repair plus continuation under a symbolic model. It has no trainable
+  components. Thus dependency-guided local repair preserving the remainder is
+  directly overlapping prior art, not a new framing we can claim.
+- [RoboRepair](https://arxiv.org/html/2410.18893v1) already generates recovery
+  programs from execution traces to avoid repeating completed actions.
+- [DynaFix](https://arxiv.org/abs/2512.24635), in software program repair, uses
+  updated variable states, control-flow paths and call stacks in iterative
+  patch generation. Adding variable-level runtime context alone is not new.
 
-The possible distinction to test is learned, dependency-specific executable
-repair that generalizes across source programs and improves upon these simpler
-adaptations. Neither this feasibility note nor the static inventory establishes
-novelty, empirical benefit or a safety guarantee.
+This follow-up search narrows the hypothesis further. The possible distinction
+is learning reusable executable repairs and their applicability from physical
+effects, including explicit numerical source-binding changes when needed,
+without task-specific symbolic operator models. Test transfer to unseen source
+programs under the same observation and edit access, and charge the offline
+discovery cost. LOGIV's symbolic validation and our empirical paired outcomes
+are different evidence, not interchangeable guarantees. A graph baseline must
+receive an explicit, documented adaptation and access budget; it cannot be
+weakened by silently withholding the program context given to our method.
+
+If generic refresh or graph-guided repair already explains the benefit, report
+that result and revise the learning mechanism. Neither this feasibility note
+nor the static inventory establishes novelty, empirical benefit or a safety
+guarantee. Merely adding a learned selector to a dependency graph is insufficient.
