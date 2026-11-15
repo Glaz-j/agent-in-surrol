@@ -14,6 +14,16 @@ retains all 48 planned slots: 12 eligible executions and 36 unsupported slots.
 No-outcome rejection in a single request does not establish feedback superiority;
 that comparison still needs independent repetitions and matched budget controls.
 
+The [rejection diagnostic](rejection-diagnostic.json) further separates two
+interface failures. The unfed submission was rejected because one identifier
+has 44 characters, beyond the frozen 40-character limit. This is not evidence
+of ineffective recovery behavior. The matched candidate reuses `command` for
+Move and Gripper returns across loop stages. A fixed minimal reproducer confirms
+that the conservative checker rejects a stage-correlated Gripper access that
+executes correctly with typed stubs. This demonstrates a checker coverage
+limitation, not full-candidate validity. Original responses and rejection labels
+remain unchanged; neither diagnostic admits or executes the rejected candidates.
+
 Two Astra requests are frozen in the [generation manifest](../../runs/recovery-grasp-synthesis-v1-20261116-002/manifest.json).
 Each requests two body/predicate pairs. Matched feedback contains all six audited
 development cases and three controller trajectories per case; unfed receives
