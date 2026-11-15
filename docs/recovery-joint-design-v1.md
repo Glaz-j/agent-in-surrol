@@ -131,8 +131,17 @@ remain attached if later pilots reuse the bodies. Both bodies compile on the
 three training parents; the request reports 36,261 tokens and no new native
 execution. Their actual effectiveness remains untested.
 
-The complete joint-loop orchestrator, full study audit, independent learned
-controller results and transfer study are not yet implemented or completed. The native
+The first exact-body [pilot runner and study auditor](recovery-joint-pilot-v1.md)
+are implemented. They collect each of the four bodies' unconditional effects,
+fit body-specific models, select the fixed-trigger comparator on separate
+calibration scenes, freeze all six deployment plans, and audit 66-case
+cross-program screening. Four checks cover split isolation, invalid-training
+fallback, calibration selection and observed native trigger parity. This pilot
+reuses the two initial proposals and does not implement further model-guided
+updates; no pilot effect result is available yet.
+
+The complete iterative joint-loop orchestrator, independently repeated learned
+controller results and completed transfer study remain outstanding. The native
 preflight has completed and passed its [full audit](../results/recovery-joint-runtime-preflight-v1-20261115/final-audit.json):
 four valid native episodes, 188 physical steps, 62 queries and zero model calls.
 Paired fixed/compiled predicates have identical physical actions, final states,
