@@ -152,3 +152,18 @@ test body; passing concerns implementation equivalence, not task performance.
 The three independent searches already frozen elsewhere remain a separate
 test of the earlier search pipeline and must not be called repetitions of this
 new joint method.
+
+The next-refinement feedback builder is now implemented separately in
+`repro/recovery_joint/feedback.py`. It exports the unchanged initial library and
+source/API context to both matched and no-new-feedback views. Only the matched
+view receives development sites, exact-body paired outcomes, invalid attempts,
+physical intervention records and fitted applicability. It reconstructs the
+completed pilot audit before exporting; calibration and screening outcomes are
+excluded. This is a builder, not an executed refinement or a complete joint loop.
+
+Repeated field names are encoded as shared table layouts, preserving every row,
+failure, cost and numeric value. Request construction verifies exact round-trip
+equality and fails if the complete request still exceeds the provider cap; it
+does not select favorable cases. Five checks cover information isolation,
+body/model binding, held-out rejection, lossless compaction and oversize failure.
+No model call has been made with this new feedback interface.
