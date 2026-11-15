@@ -5,7 +5,7 @@ the historical full winner and 211 for simple recovery without action edits.
 It adds five successes with no losses against full, and four with no losses
 against simple. Its 11,159 physical steps are 86 more than full and 222 fewer
 than simple; its 1,753 state queries are 25 and 20 fewer, respectively.
-These are completed-arm observations; the remaining ablations and final study
+These are completed-arm observations; the remaining layout control and final study
 audit are still pending. The historical cohort is already exposed development
 evidence, not a fresh final test.
 
@@ -67,6 +67,28 @@ The 215 result does not establish a need for new multi-step recoveries: the gain
 already come from simple continuation under different applicability conditions.
 New recovery behaviors must earn their role on failures that existing recoveries
 cannot solve, with separate transfer evidence.
+
+## Removing the extra checkpoint layout
+
+The completed `full_original_layout` arm scores **180/220**, versus full's 210.
+Restoring the winner's extra checks gains 30 cases without regressions: ten each
+on NeedlePick, PegTransfer and BiPegTransfer. The three task families were present
+in historical development; this contrast alone is not evidence of transfer to
+unseen task families.
+
+Without the extra checks, all 35 repair invocations take zero physical steps.
+Its action files and final states match `actions_only` byte-for-byte on all 220
+cases, while it makes 430 additional state queries. See the
+[paired physical comparison](../results/recovery-winner-ablation-historical-v1-20261115/original-layout-comparison-001.json)
+and [completed-arm summary](../results/recovery-winner-ablation-historical-v1-20261115/completed-groups-005.json).
+The uniform-layout control is still running, so this does not yet distinguish
+useful placement from merely adding more legal checkpoints.
+
+Separately, a [three-case native diagnostic](recovery-missed-probe-findings-20261115.md)
+confirms that the old training sampler omitted beneficial intervention sites.
+These checks address different choices: where the compiled program can be
+interrupted, which available states receive training probes, and when the deployed
+monitor actually invokes recovery.
 
 ## Bound evidence
 

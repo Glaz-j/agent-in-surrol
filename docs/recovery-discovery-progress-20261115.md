@@ -1,6 +1,8 @@
 # 恢复程序研究：首轮消融结果
 
-Latest completed arm: **actions + simple recovery = 215/220**, with five gains and zero regressions against full. See [interaction findings](recovery-interaction-findings-20261115.md) for the paired results and trace evidence. Eight of ten arms are complete. The body-only replacement scores 210/220 with the same outcomes as full; changing only its monitor to the simple condition then yields 215/220. Final study audit remains pending.
+A new [omitted-checkpoint diagnostic](recovery-missed-probe-findings-20261115.md) passed its complete native audit: all three targeted single-check episodes succeed, using three new rollouts and no model requests. The historical non-model training probes missed these positive intervention sites.
+
+Latest completed arm: **actions + simple recovery = 215/220**, with five gains and zero regressions against full. See [interaction findings](recovery-interaction-findings-20261115.md) for the paired results and trace evidence. Nine of ten arms are complete; removing the extra checkpoint layout scores 180/220. The body-only replacement scores 210/220 with the same outcomes as full; changing only its monitor to the simple condition then yields 215/220. Final study audit remains pending.
 
 更新：历史完整方案现已逐场精确复现 **210/220**；仅监控与恢复为 **195/220**，仅动作修改为 **180/220**，
 原程序为 **160/220**。最新完成的简单恢复组为 **211/220**；其他组合及检查位置对照仍在执行，
