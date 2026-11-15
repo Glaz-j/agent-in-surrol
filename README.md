@@ -24,6 +24,12 @@
 
 2026-11-12 随后根据用户明确要求，完成新恢复方法的 **900 场完整正常评测**，全部通过最终审计。三组源程序的效果恢复＋提速分别为 **100/100、97/100、97/100**，原融合分别为 98/100、95/100、95/100。六次重抓全部重新持物并最终成功，收益集中于两种 GauzeRetrieve 场景；相对原恢复，共同成功机械臂场景的任务平均动作步数减少 10.5%–12.6%，状态查询增加约 26%–28%。本轮零新增模型调用，复用旧基线后共比较 2,500 个不重复尝试。见[完整结果与逐次恢复](results/effect-benchmark-v1-20261112/final/report.md)、[最终审计](results/effect-benchmark-v1-20261112/final-audit.json)和[分析与采用决策](docs/effect-benchmark-progress-v1.md)。算法未重调，此前小样本筛选结论仍保留；本批使用已暴露正常场景，尚未并入第五版论文，也未新增完整扰动实验。
 
+## Recovery research: online source-state repair
+
+**2026-11-16：选择性更新已实现在线运行，48 次原生执行全部通过审计。** 在三个已见程序、两个场景 seed 的正常／位移条件下，共 12 个场景：不更新变量为 8/12、全部更新为 8/12、张爪时更新为 11/12、在线选择性更新为 **12/12**。选择性更新使用 469 个动作步、214 次状态查询；张爪对照为 477 步、214 次查询。全部场景均纳入统计，控制器不读取参考轨迹或故障时间。见[完整结果](results/recovery-online-binding-v1-20261116/README.md)、[最终审计](results/recovery-online-binding-v1-20261116/final-audit.json)和[冻结协议](docs/recovery-online-binding-v1.md)。
+
+此前[84 次六组诊断](results/recovery-joint-state-diagnostic-v2-20261116/README.md)验证了选择性写入程序变量的作用；[684 次恢复策略学习实验](results/recovery-policy-learning-v1-20261116/README.md)未发现生成的新物理恢复代码带来额外行为或能力。当前在线方案仍是固定规则，下一步研究自动学习哪些绑定应更新、哪些参考值应保留，并在新生成的程序上检验迁移。[30 份现有源程序的接口检查](results/recovery-binding-source-coverage-v1-20261116/README.md)明确记录了条件分支、增量赋值和相机控制的支持范围。独立搜索稳定性研究仍在进行；本轮结果尚未并入第五版论文，不替代完整正常 benchmark。
+
 ## Program-learning research: three A+B studies
 
 三套方案均按 A 单独、B 单独、独立组合和联合方法推进，并加入各自的简单或结构对照。**11 月 15 日：三套方案的主实验、完整审计和成本核对已完成。结果没有显示联合算法超过最强简单对照。** 见[完整结果与实验范围](docs/program-learning-results-20261115.md)；完整算法、历史尝试与成本范围见[研究工作计划](docs/program-learning-workplan-v1.md)。第五版论文的主张未更新。
