@@ -5,8 +5,8 @@ the historical full winner and 211 for simple recovery without action edits.
 It adds five successes with no losses against full, and four with no losses
 against simple. Its 11,159 physical steps are 86 more than full and 222 fewer
 than simple; its 1,753 state queries are 25 and 20 fewer, respectively.
-These are completed-arm observations; the remaining layout control and final study
-audit are still pending. The historical cohort is already exposed development
+All ten arms have now completed; the final study audit is still running.
+The historical cohort is already exposed development
 evidence, not a fresh final test.
 
 | Completed arm | Clean / 100 | Strong / 60 | Novel / 60 |
@@ -81,8 +81,20 @@ Its action files and final states match `actions_only` byte-for-byte on all 220
 cases, while it makes 430 additional state queries. See the
 [paired physical comparison](../results/recovery-winner-ablation-historical-v1-20261115/original-layout-comparison-001.json)
 and [completed-arm summary](../results/recovery-winner-ablation-historical-v1-20261115/completed-groups-005.json).
-The uniform-layout control is still running, so this does not yet distinguish
-useful placement from merely adding more legal checkpoints.
+The equal-priority layout control has also completed at **200/220**. The winner
+adds ten successes, all on BiPegTransfer, with no regressions. It uses 24 fewer
+physical steps and 168 more state queries than that control (11,097 steps and
+1,610 queries). The final study audit is still pending.
+
+The frozen control named `full_uniform_layout` assigns priority 1 to every legal
+cut and breaks ties in source order. It therefore selects the earliest eligible
+cuts, **not evenly spaced or randomly sampled cuts**. Both layouts have an upper
+bound of two added cuts. On the six evaluated PSM programs, the winner actually
+adds 0, 1, 2, 2, 1 and 2 cuts, while this control adds two to each program.
+The comparison removes the winner's structural priority rule under the same
+upper bound; it does not hold the actual number of cuts fixed or compare against
+every reasonable placement strategy. Artifact and protocol identifiers remain
+unchanged so this clarification does not alter the running experiment.
 
 Separately, a [three-case native diagnostic](recovery-missed-probe-findings-20261115.md)
 confirms that the old training sampler omitted beneficial intervention sites.
