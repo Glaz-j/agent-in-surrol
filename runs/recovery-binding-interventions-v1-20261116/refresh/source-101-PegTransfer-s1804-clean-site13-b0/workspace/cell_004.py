@@ -1,0 +1,26 @@
+p = np.array(pl_observe().place_point)
+pl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 'p': np.asarray(p, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}
+pl_memory_shadow_3 = pl_observe()
+pl_memory_shadow_4 = 0.01 * pl_memory_shadow_3.world_scale
+pl_memory_shadow_0 = np.array(pl_memory_shadow_3.grasp_point)
+pl_memory_shadow_1 = pl_memory_shadow_0[2] + 3.5 * pl_memory_shadow_4
+pl_memory_shadow_2 = np.array(pl_observe().place_point)
+pl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 'high': np.asarray(pl_memory_shadow_1, dtype=float).tolist(), 'p': np.asarray(pl_memory_shadow_2, dtype=float).tolist(), 's': {'step': pl_memory_shadow_3.step, 'steps_left': pl_memory_shadow_3.steps_left, 'arm': pl_memory_shadow_3.arm, 'n_arms': pl_memory_shadow_3.n_arms, 'holding': pl_memory_shadow_3.holding, 'tip_pos': pl_memory_shadow_3.tip_pos, 'tip_euler': pl_memory_shadow_3.tip_euler, 'jaw_opening': pl_memory_shadow_3.jaw_opening, 'object_pos': pl_memory_shadow_3.object_pos, 'object_yaw': pl_memory_shadow_3.object_yaw, 'grasp_point': pl_memory_shadow_3.grasp_point, 'desired_goal': pl_memory_shadow_3.desired_goal, 'place_point': pl_memory_shadow_3.place_point}, 'u': np.asarray(pl_memory_shadow_4, dtype=float).tolist()}
+pl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g', 'p'], ['g', 'high', 'p', 's', 'u'], True, False, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g', 'high', 'p'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip'], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['grasp_point', 'world_scale'], 'operators': ['Add', 'Mult'], 'coordinate_reads': [2], 'dependencies': [1, 2], 'observation_dependencies': [0], 'current_roles': ['target_z'], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': 'place_point', 'origin_fields': ['place_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [], 'current_roles': ['target_x', 'target_y'], 'suffix_direct_roles': [], 'intervening_motion_statements': 0}], 'single_arm_motion': True, 'open_command': False, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'}, ['refresh', 'keep', 'keep', 'keep', 'keep'])
+print('BINDING_POLICY_SITE ' + json.dumps({'statement': 13, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))
+pl_online_used += int(pl_online_trigger)
+if 'g' in pl_online_selected:
+    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])
+if 'high' in pl_online_selected:
+    high = pl_binding_commit(high, pl_memory_shadow_1, pl_binding_by_name['high'])
+if 'p' in pl_online_selected:
+    p = pl_binding_commit(p, pl_memory_shadow_2, pl_binding_by_name['p'])
+if 's' in pl_online_selected:
+    s = pl_binding_commit(s, pl_memory_shadow_3, pl_binding_by_name['s'])
+if 'u' in pl_online_selected:
+    u = pl_binding_commit(u, pl_memory_shadow_4, pl_binding_by_name['u'])
+print('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 13, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 'p': np.asarray(p, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))
+print('Transport', pl_move([p[0], p[1], high], gripper=-1, step_clip=0.8 * u, max_steps=10))
+if not robo.done:
+    print('Release', pl_grip(False, steps=6))
+print(pl_observe())
