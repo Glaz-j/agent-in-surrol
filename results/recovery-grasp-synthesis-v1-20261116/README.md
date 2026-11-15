@@ -1,4 +1,18 @@
-# Frozen body/applicability generation from complete recovery continuations
+# One compiled recovery candidate from two audited Astra requests
+
+The [final audit](final-audit.json) accounts for both requests: **46,384 tokens,
+two HTTP attempts, zero native rollouts**, with no retry or manual response edit.
+Matched feedback produced an accepted two-candidate submission (37,492 tokens);
+the no-outcome submission was rejected by validation (8,892 tokens). Of the
+matched candidates, candidate 0 was rejected on all applications for accessing
+`jaws_blocked`, which is not a public Move field. Candidate 1 compiled unchanged
+against all three sources under both generated and fixed predicates: six
+applications. Compilation establishes interface acceptance, not recovery success.
+
+The [prospective native screen](../../docs/recovery-grasp-synthesis-screen-v1.md)
+retains all 48 planned slots: 12 eligible executions and 36 unsupported slots.
+No-outcome rejection in a single request does not establish feedback superiority;
+that comparison still needs independent repetitions and matched budget controls.
 
 Two Astra requests are frozen in the [generation manifest](../../runs/recovery-grasp-synthesis-v1-20261116-002/manifest.json).
 Each requests two body/predicate pairs. Matched feedback contains all six audited
