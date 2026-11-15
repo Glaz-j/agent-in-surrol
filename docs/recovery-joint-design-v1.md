@@ -40,8 +40,10 @@ an equivalent value. Its removal is explicit rather than approximated.
 Tree predicates compile into the existing monitor expression. Cache age is
 reconstructed from the cached state's remaining steps minus the current budget;
 the current fresh observation and the checkpoint occur at the same physical
-step. Tests compare the compiled predicate and tree predictor. Full native
-preflight is still required before a new study.
+step. Tests compare the compiled predicate and tree predictor. The
+[native preflight audit](../results/recovery-joint-runtime-preflight-v1-20261115/final-audit.json)
+passes on the specified single-arm and dual-arm trajectories; arbitrary fitted
+predicates and generated bodies still need their own empirical validation.
 
 Generated recovery code uses public local context, relative geometry and native
 budget checks. Identity/private fields, evaluator success flags and source-global
@@ -92,6 +94,16 @@ bodies with learned applicability, and budget-matched unguided resampling.
 Use common body-learning components for the fixed-library comparator. Report
 all paid discovery, calibration and deployment cost, not just winning candidates.
 
+`repro/recovery_joint/portfolio.py` now compiles a common state-dependent selector
+for one to four bodies. Each has its own bound effect model. It chooses the
+highest positive supported estimate, breaking exact ties by identifier order;
+otherwise it continues the original program. The fixed-library comparator can
+therefore choose different recoveries in different states rather than being
+limited to one global winner. Both library types use this same selector. Three
+checks cover state-dependent choices, body/model mismatch, abstention/ties and
+compilation against a real parent without source-suffix changes. No learned
+portfolio has yet been evaluated in native episodes.
+
 The body proposer, effect-tree learner, compiler and paired-label contract are
 implemented. The label extractor checks the compiled unconditional monitor and
 the actual control/probe policies before binding a label to its body. A
@@ -101,7 +113,13 @@ predicates and a multi-action body. It is not an algorithm benchmark.
 
 The paid joint-loop runner, complete study audit, independent learned controller
 results and transfer study are not yet implemented or completed. The native
-preflight has not yet produced a result.
+preflight has completed and passed its [full audit](../results/recovery-joint-runtime-preflight-v1-20261115/final-audit.json):
+four valid native episodes, 188 physical steps, 62 queries and zero model calls.
+Paired fixed/compiled predicates have identical physical actions, final states,
+initial states and query counts. All 18 observed predicate events agree with
+the feature predictor; both true and false branches occur, and a two-step
+recovery executes. All four task episodes fail under the deliberately limited
+test body; passing concerns implementation equivalence, not task performance.
 The three independent searches already frozen elsewhere remain a separate
 test of the earlier search pipeline and must not be called repetitions of this
 new joint method.
