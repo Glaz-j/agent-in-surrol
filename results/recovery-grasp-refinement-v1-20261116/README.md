@@ -1,4 +1,18 @@
-# Second development iteration: compiler feedback plus complete continuations
+# Closed request-schema failure: no executable refinement candidates
+
+The [final audit](final-audit.json) accounts for **two calls, 47,478 tokens,
+zero accepted submissions and zero native rollouts**. Both responses returned
+short symbolic labels instead of executable code. Inspection of the frozen
+requests confirms a construction bug: all five string properties shared the
+same schema dictionary, so adding the 40-character identifier pattern also
+restricted `repair_body`, `monitor_expression`, rationale and boundary prose.
+`deepcopy` preserved the internal sharing. These results do not measure recovery
+quality or the value of feedback. There are no eligible native candidates.
+
+The [schema-corrected follow-up](../../docs/recovery-grasp-refinement-v2.md)
+independently copies the properties, retains identical messages and model
+settings, and removes the erroneous restrictions from non-identifier fields.
+The original costs, request bytes, responses and rejection labels are preserved.
 
 The [frozen manifest](../../runs/recovery-grasp-refinement-v1-20261116/manifest.json)
 reserves exactly two additional Astra/high/8192 requests, one per existing branch,
