@@ -40,7 +40,9 @@
 
 ## Program-learning research: three A+B studies
 
-**2026-11-16：夹爪命令故障接口通过六次原生配对验证。** 三个源程序在原生成场景均成功，故障条件均失败；关闭故障时完整动作轨迹、接口调用和最终状态与原回放完全一致。双臂任务记录到持物约束丢失，两个单臂任务受影响时尚未建立刚性抓持，分别保留其物理含义。新增 218 步、38 次查询、零模型调用。见[接口验证结果](results/recovery-gripper-fault-smoke-v1-20261116/README.md)。随后冻结[十二次固定恢复对照](docs/recovery-gripper-fault-controls-v1.md)，检验简单继续移动和固定 xy 是否已经足以修复这些失败；这不是新算法成绩。
+重抓对照的 [V1](results/recovery-grasp-repair-pilot-v1-20261116/README.md) 暴露了实现错误：12 mm 的移动步长超过原生接口 10 mm 上限，六个故障分支的恢复调用被拒绝。完整失败记录和 434 步、196 次查询成本均保留，不作为算法无效的证据。[V2](docs/recovery-grasp-repair-pilot-v2.md) 单独修正步长并增加工具调用级错误审计，正在重新执行完整小样本。
+
+**2026-11-16：夹爪命令故障暴露了固定恢复的能力边界。** [六次接口验证](results/recovery-gripper-fault-smoke-v1-20261116/README.md)全部通过：三个源程序正常时成功，故障时失败；关闭故障与原回放完整轨迹一致。随后[十二次固定恢复对照](results/recovery-gripper-fault-controls-v1-20261116/README.md)也全部通过审计：简单继续移动与固定 xy 都保持正常 3/3、故障 0/3，六组配对动作记录完全相同。两批新增共 664 步、246 次查询、零模型调用。双臂故障记录到持物约束丢失，单臂故障影响抓持建立过程。下一步用[有界多步重抓对照](docs/recovery-grasp-repair-pilot-v1.md)检验恢复动作的需求，再研究自动合成与适用条件。
 
 三套方案均按 A 单独、B 单独、独立组合和联合方法推进，并加入各自的简单或结构对照。**11 月 15 日：三套方案的主实验、完整审计和成本核对已完成。结果没有显示联合算法超过最强简单对照。** 见[完整结果与实验范围](docs/program-learning-results-20261115.md)；完整算法、历史尝试与成本范围见[研究工作计划](docs/program-learning-workplan-v1.md)。第五版论文的主张未更新。
 
