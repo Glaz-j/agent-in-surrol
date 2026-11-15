@@ -55,3 +55,13 @@ cluster and has not established a uniquely solvable complete task case.
 See [the complete audit](final-audit.json), [the compact table](final-audit.md),
 [the mechanism analysis](screening-mechanism-001.json), and
 [its reproducible analyzer](../../scripts/analyze_recovery_joint_screening.py).
+
+The [operation-aliasing diagnostic](operation-aliasing-001.json) records the
+public relative geometry of the training samples and missed interventions.
+Two negative PegTransfer examples behind the three NeedlePick decisions both
+succeeded with and without recovery; the penalties reflect extra resource use.
+Their targets lie above the cached grasp point, unlike the near-grasp targets
+at those three screening divergences. This is post-hoc evidence motivating a
+geometry-versus-program-context comparison, not a validated correction.
+Its [analyzer](../../scripts/analyze_recovery_applicability_aliasing.py) checks
+the published screening mechanism and the paired sample/model bindings.

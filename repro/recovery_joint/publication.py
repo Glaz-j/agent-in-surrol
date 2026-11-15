@@ -9,6 +9,31 @@ import re
 import subprocess
 
 
+EXTERNAL_ROOTS = ('resources/external/PyRUA-Lean-main/', 'resources/official_code/SurRoL/')
+
+
+def verify_external_dependencies(root, files):
+    """Check installed dependency bytes against hashes in a published manifest.
+
+    Caller must independently publish/verify that manifest. This receipt does
+    not claim that third-party dependency bytes are hosted in this repository.
+    No experiment outputs or repository-owned code can take this path.
+    """
+    root = Path(root).resolve()
+    for rel, expected in files.items():
+        p = Path(rel)
+        if (not rel.startswith(EXTERNAL_ROOTS) or p.is_absolute() or '..' in p.parts
+                or '\\' in rel or '\n' in rel or '\r' in rel
+                or not (root/p).resolve().is_relative_to(root)
+                or not re.fullmatch('[0-9a-f]{64}', expected)):
+            raise ValueError('invalid external dependency binding')
+        if hashlib.sha256((root/p).read_bytes()).hexdigest() != expected:
+            raise ValueError('installed dependency differs from frozen manifest: '+rel)
+    return {'files_verified': len(files), 'sha256': dict(sorted(files.items())),
+            'scope': 'Installed third-party bytes match the dependency hashes in the published pilot manifest; '
+                     'these dependency bytes are not claimed to be hosted by this repository.'}
+
+
 def verify_published_files(root, files, *, ref='origin/main', complete_directories=(), normalized_text_paths=()):
     root = Path(root).resolve()
     commit = subprocess.check_output(['git', 'rev-parse', '--verify', ref+'^{commit}'], cwd=root).decode().strip()

@@ -36,8 +36,12 @@ failure remains visible. This stage performs zero native robot rollouts.
 
 Preparation requires the completed joint pilot's full reconstructed audit and
 raw donor data to be published together. It verifies the exact bytes of every
-donor file, the audit, declared external inputs and pinned implementation against
-one immutable published Git commit. A missing, added or changed donor file
+donor file, the audit, declared inputs and repository-owned implementation against
+one immutable published Git commit. Installed PyRUA and SurRoL dependencies are
+checked byte-for-byte against their hashes in that same published pilot manifest;
+they are not required or claimed to be vendored in this repository. Only the two
+explicit dependency roots qualify, and their complete checked digest inventory
+is retained in the host receipt, outside model prompts. A missing, added or changed donor file
 prevents export. The complete native audit is not rerun for identical published
 bytes; the original reconstruction entry point remains available to reviewers.
 Raw donor data always require exact bytes. Repository Python/documentation

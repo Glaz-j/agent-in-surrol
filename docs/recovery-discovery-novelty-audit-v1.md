@@ -15,6 +15,8 @@ validated, and the current fixed-winner study is a mechanism experiment.
 | [DiMuRe, sections IV-B through IV-D](https://arxiv.org/html/2611.04226v1) | Phase evidence and method preconditions route execution through program reuse and predefined recovery skills. Physical-step ceilings explicitly reserve budget for completion. | Applicability checks, hierarchical recovery and reserving continuation budget are already covered. A learned rule must establish a useful improvement over fixed rules. |
 | [AgentChord, sections III-C through III-E](https://arxiv.org/html/2605.11951v1) | Anticipated recovery branches are inserted into a task graph and compiled with monitors before execution. | Pre-generated corrective code with low-latency triggers is not sufficient differentiation. |
 | [Teaching a Tree to Recover, sections 3.1, 3.2 and appendix B](https://arxiv.org/html/2610.39775v1) | A teacher selects predefined navigation recoveries; a tree learns matching rules. Counterfactual replay labels interventions and retires unhelpful rules. The replay modifies later supervision, checks prefix agreement and excludes drifted labels. | Beneficial/unnecessary/harmful labels and learned triggers are directly overlapping mechanisms. A tree over a fixed recovery library is a necessary comparator for our proposed approach. |
+| [RESCUE, abstract](https://arxiv.org/abs/2610.13516) | Restores simulator and policy checkpoints to compare interventions, identify recoverable checkpoints and measure task-completion cost. Recoverability depends on the state and intervention together. | Counterfactual intervention value, downstream cost and the distinction between alarm accuracy and useful recovery are established mechanisms. Our replay-based evidence must not be described as inventing these concepts. |
+| [Imagining Recovery / CoRe, abstract](https://arxiv.org/abs/2608.14822) | Imagines a frozen VLA's continuation from a recent viable state using synthesized observations, then realigns robot and scene to rejoin it. | Considering the continuation and preserving completed progress are not sufficient differentiation. A proposed code-based method must establish what executable program structure contributes beyond geometry and continuation-aware recovery. |
 
 ## Refined hypothesis to investigate
 
@@ -56,3 +58,27 @@ adaptation, not its official benchmark result. Implementations and data access
 need to be compared before asserting a faithful reproduction. If joint synthesis
 does not outperform these controls or reduce discovery cost, revise the mechanism
 rather than presenting the combination as a new general algorithm.
+
+## Evidence-driven refinement after the initial body pilot
+
+The complete pilot did not establish a generated-library gain: the fixed and
+generated learned portfolios produced identical trajectories on all 66 screening
+cases and selected no generated recovery body. Simple recovery completed 65/66;
+both learned portfolios completed 61/66. These are mixed-condition screening
+results, not the final normal-scene benchmark.
+
+The post-hoc operation-aliasing diagnostic identified two negative PegTransfer
+training examples behind three missed NeedlePick interventions. Both training
+examples succeeded with and without recovery; their negative utility came from
+extra resource use. Their target was above the cached grasp point, whereas the
+three missed interventions had targets near that point. This motivates testing
+geometry and subsequent program operations separately. It does not establish
+that future code is necessary, or that an added geometric feature is novel.
+
+The next mechanism comparison should hold recovery bodies, action edits,
+checkpoint placement, evidence and model capacity constant. Compare the original
+observable state representation, added public relative geometry, and geometry
+plus a task-independent abstraction of subsequent executable operations. A
+geometry-only improvement is a useful correction but not evidence of program
+understanding. Joint body/applicability synthesis must subsequently demonstrate
+fresh complete-task gains attributable to actually executed new bodies.

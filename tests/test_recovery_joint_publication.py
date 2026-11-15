@@ -4,10 +4,30 @@ import subprocess
 import tempfile
 import unittest
 
-from repro.recovery_joint.publication import verify_published_files
+from repro.recovery_joint.publication import verify_published_files, verify_external_dependencies
 
 
 class PublicationTests(unittest.TestCase):
+    def test_installed_dependencies_require_exact_hashes_and_cannot_hide_outputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            rel = 'resources/external/PyRUA-Lean-main/src/example.py'
+            p = root/rel
+            p.parent.mkdir(parents=True)
+            p.write_bytes(b'fixture\r\n')
+            expected = hashlib.sha256(p.read_bytes()).hexdigest()
+            self.assertEqual(verify_external_dependencies(root, {rel: expected})['files_verified'], 1)
+            p.write_bytes(b'fixture\n')
+            with self.assertRaisesRegex(ValueError, 'differs'):
+                verify_external_dependencies(root, {rel: expected})
+            for invalid in ('runs/study/output.json', 'repro/controller.py',
+                            'resources/external/PyRUA-Lean-main/../../output.json'):
+                with self.assertRaisesRegex(ValueError, 'invalid external'):
+                    verify_external_dependencies(root, {invalid: expected})
+            p.unlink()
+            with self.assertRaises(FileNotFoundError):
+                verify_external_dependencies(root, {rel: expected})
+
     def test_only_explicit_source_line_endings_can_differ_from_git(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

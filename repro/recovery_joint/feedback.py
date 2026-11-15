@@ -247,12 +247,13 @@ def _pilot_views(out, audit_path, api_reference, scope):
 def from_published_pilot(out, audit_path, api_reference):
     """Use the exact published audited snapshot without repeating native replay.
 
-    Every donor file, the audit, all declared external inputs and the pinned
-    implementation must match the immutable published commit. The existing
+    Every donor file, audit, declared input and repository-owned source must
+    match the published commit. Installed third-party dependencies must match
+    hashes in that same published pilot manifest. The existing
     from_pilot entry point remains available for a new full reconstruction.
     """
     from repro.program_learning.artifacts import ROOT
-    from .publication import verify_published_files
+    from .publication import verify_published_files, verify_external_dependencies, EXTERNAL_ROOTS
     from scripts.run_recovery_joint_pilot import verify as verify_pilot
     from scripts.report_recovery_joint_pilot import __file__ as auditor_file
     m = verify_pilot(out)
@@ -277,12 +278,18 @@ def from_published_pilot(out, audit_path, api_reference):
                       and (ROOT/key).resolve().is_relative_to(ROOT)):
                     files[key] = value
     pinned(m['implementation'])
+    dependencies = {p: h for p, h in files.items() if p.startswith(EXTERNAL_ROOTS)}
+    files = {p: h for p, h in files.items() if p not in dependencies}
     source_text = [p for p in files if p.startswith(('repro/', 'scripts/', 'docs/'))
                    and p.endswith(('.py', '.md'))]
     publication = verify_published_files(ROOT, files,
                                          complete_directories=(out.relative_to(ROOT).as_posix(),),
                                          normalized_text_paths=source_text)
+    # manifest.json is part of the exact published donor inventory. It binds
+    # these installed dependency digests without vendoring third-party assets.
+    dependency_receipt = verify_external_dependencies(ROOT, dependencies)
     result = _pilot_views(out, audit_path, api_reference,
         'Published complete study audit and exact donor snapshot verified; only development evidence exported. No new model request.')
     result['host']['publication'] = publication
+    result['host']['installed_dependencies'] = dependency_receipt
     return result
