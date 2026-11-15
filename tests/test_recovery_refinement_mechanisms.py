@@ -4,7 +4,7 @@ import unittest
 from repro.recovery_joint.compiler import body_digest
 from repro.program_learning.artifacts import ROOT, read, sha, digest
 from repro.recovery_refinement.domain import ARMS
-from scripts.analyze_recovery_refined_body_prefix import training_diagnostics, validation_diagnostics
+from scripts.analyze_recovery_refined_body_prefix import training_diagnostics, validation_diagnostics, suffix_context_changes
 
 
 BODIES = [{'id': name, 'body': 'return result', 'origin': origin} for name, origin in (
@@ -23,6 +23,19 @@ def rows(success=False):
 
 
 class MechanismTests(unittest.TestCase):
+    def test_post_intervention_holding_shift_is_not_erased_by_unchanged_task_outcome(self):
+        points = [{'index': i, 'remaining': 30-5*i, 'features': [0., .5, 1., 1., 0., .1, .5, .5, 0.]} for i in range(3)]
+        probe = copy.deepcopy(points)
+        probe[2]['features'][4] = 1.
+        probe[2]['remaining'] -= 2
+        shifts = suffix_context_changes(points, probe, 1)
+        self.assertEqual(len(shifts), 1)
+        self.assertEqual(shifts[0]['changed_context'], {'cached_holding': [0., 1.]})
+        self.assertEqual(shifts[0]['probe_remaining'], 18)
+        probe[0]['features'][4] = 1.
+        with self.assertRaisesRegex(ValueError, 'before intervention'):
+            suffix_context_changes(points, probe, 1)
+
     def test_recorded_late_regrasp_is_local_gain_but_not_a_unique_training_scene(self):
         root = ROOT/'runs/recovery-joint-pilot-v1-20261115'
         if not (root/'results.json').exists():

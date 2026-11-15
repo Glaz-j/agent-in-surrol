@@ -16,6 +16,81 @@ from repro.recovery_joint.compiler import body_digest
 from repro.recovery_refinement import domain
 
 
+def suffix_context_changes(control_points, probe_points, intervention_index):
+    """Observed continuation changes, not the effects of a second intervention."""
+    tables = [{p['index']: p for p in group} for group in (control_points, probe_points)]
+    if any(len(table) != len(group) for table, group in zip(tables, (control_points, probe_points))):
+        raise ValueError('duplicate source checkpoint')
+    left, right = tables
+    if intervention_index not in left or intervention_index not in right or left[intervention_index] != right[intervention_index]:
+        raise ValueError('intervention does not share the same pre-state')
+    changes = []
+    for index in sorted(set(left) & set(right)):
+        if index <= intervention_index:
+            if left[index] != right[index]:
+                raise ValueError('source context differs before intervention')
+            continue
+        a, b = left[index], right[index]
+        fields = {name: [a['features'][i], b['features'][i]] for i, name in (
+                  (0, 'reached'), (3, 'closed_jaw'), (4, 'cached_holding'), (7, 'two_arm_fraction'))
+                  if a['features'][i] != b['features'][i]}
+        if fields:
+            changes.append({'checkpoint': index, 'changed_context': fields,
+                            'control_remaining': a['remaining'], 'probe_remaining': b['remaining'],
+                            'control_features': a['features'], 'probe_features': b['features']})
+    return changes
+
+
+def verified_training_episode(out, row):
+    directory = (out/row['result_path']).parent
+    if (not row['valid'] or sha(directory/'result.json') != row['receipt']['result_sha256']
+            or read(directory/'result.json') != row['result'] or read(directory/'receipt.json') != row['receipt']):
+        raise ValueError('training episode binding differs')
+    mapping = row['result']['evidence_sha256']
+    paths = [directory/'actions.json', directory/'final_state.json', *sorted((directory/'allocation/decisions').glob('*.json'))]
+    for path in paths:
+        if sha(path) != mapping[path.relative_to(directory).as_posix()]:
+            raise ValueError('training continuation evidence drift')
+    actual = {p.relative_to(directory).as_posix() for p in paths if p.parent.name == 'decisions'}
+    expected = {name for name in mapping if name.startswith('allocation/decisions/')}
+    if actual != expected:
+        raise ValueError('training checkpoint coverage changed')
+    return {'points': [read(directory/name)['checkpoint'] for name in sorted(expected)],
+            'actions': read(directory/'actions.json'), 'final_state': read(directory/'final_state.json')}
+
+
+def training_state_shifts(out, records, samples):
+    result = {}
+    for name, record in records.items():
+        controls = {cid: verified_training_episode(out, row) for cid, row in record['controls'].items()}
+        probes = read(out/'learning'/name/'probes.json')
+        if [p['sample'] for p in probes] != samples[name]:
+            raise ValueError('training probes differ from fitted label sequence')
+        changes = []
+        for probe in probes:
+            cid, point, label = probe['case'], probe['point'], probe['sample']
+            control = record['controls'][cid]
+            if (label['control_result_path'] != control['result_path']
+                    or label['probe_result_path'] != probe['row']['result_path']
+                    or label['evidence_sha256'] != digest({'control': control['receipt'], 'probe': probe['row']['receipt']})
+                    or label['id'].rsplit('/', 3)[1:] != [cid, str(point['index']), 'check']):
+                raise ValueError('training point/receipt binding differs')
+            left, right = controls[cid], verified_training_episode(out, probe['row'])
+            if [p for p in left['points'] if p['index'] == point['index']] != [point]:
+                raise ValueError('recorded intervention pre-state differs from control')
+            if left['actions'][:point['step']] != right['actions'][:point['step']]:
+                raise ValueError('training physical prefix differs')
+            shifted = suffix_context_changes(left['points'], right['points'], point['index'])
+            if shifted:
+                changes.append({'case': cid, 'intervention_checkpoint': point['index'],
+                    'control_success': label['control_success'], 'probe_success': label['probe_success'],
+                    'paired_utility': label['value'], 'later_checkpoints': shifted,
+                    'control_final': [{k: s[k] for k in ('holding', 'steps_left', 'goal_dist')} for s in left['final_state']],
+                    'probe_final': [{k: s[k] for k in ('holding', 'steps_left', 'goal_dist')} for s in right['final_state']]})
+        result[name] = changes
+    return result
+
+
 def training_diagnostics(bodies, samples):
     body_map = {b['id']: b for b in bodies}
     if len(body_map) != len(bodies) or set(samples) != set(body_map) or not {'fixed_simple', 'fixed_historical'} <= set(samples):
@@ -122,13 +197,13 @@ def analyze(out, audit_path):
         if sha(out/rel) != expected:
             raise ValueError('frozen native input drift')
     objects = read(out/'objects.json')
-    samples = {}
+    samples, training_records = {}, {}
     for body in objects['bodies']:
         name = body['id']
         directory = out/'learning'/name
         if sha(directory/'record.json') != terminal['record_sha256'][name]:
             raise ValueError('training record drift')
-        record = read(directory/'record.json')
+        record = training_records[name] = read(directory/'record.json')
         rows = read(directory/'samples.json')
         if record['status'] != 'fitted' or digest(rows) != record['model']['samples_sha256']:
             raise ValueError('training labels differ from audited fit')
@@ -164,12 +239,15 @@ def analyze(out, audit_path):
     return {'schema': 'recovery-refined-body-prefix-mechanism-v1', 'audit_sha256': sha(audit_path),
             'manifest_sha256': manifest['sha256'], 'terminal_sha256': sha(out/'results.json'),
             'analyzer_sha256': sha(__file__), 'training': training_diagnostics(objects['bodies'], samples),
+            'observed_training_suffix_context_shifts': training_state_shifts(out, training_records, samples),
             'validation': validation, 'expansion_decisions': proof['expansion_decisions'],
             'new_native_attempts': 0, 'new_model_calls': 0,
             'scope': 'Exposed development evidence only. New-body invocation cooccurring with a gain is '
                      'a screening signal, not causal attribution: changed selection of older bodies may '
                      'also contribute. Positive results require body-removal and trigger controls plus '
-                     'held-out transfer. Local paired rescues are separated from complete validation gains.'}
+                     'held-out transfer. Local paired rescues are separated from complete validation gains. '
+                     'Later context changes are observed consequences of one intervention, not measured '
+                     'effects of a second recovery or proof that sequential training will improve performance.'}
 
 
 def main():
