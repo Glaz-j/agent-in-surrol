@@ -32,8 +32,41 @@ descriptive observation; it does not identify one shared physical cause.
 
 The action-plus-simple controller retains the historical winner's checkpoint
 layout and action edits, but replaces both its monitor and recovery function.
-The still-running `full_simple_body` arm isolates the recovery-function change.
-Do not attribute the 215 result to that function alone.
+The now-completed `full_simple_body` arm isolates the recovery-function change:
+it obtains 210/220 with exactly the same successful cases as full.
+
+## Isolated monitor and recovery-function effects
+
+| Completed arm | Monitor | Repair body | Success / 220 | Steps | State queries |
+|---|---|---|---:|---:|---:|
+| Full | Historical | Historical | 210 | 11,073 | 1,778 |
+| Full, simple body | Historical | Simple | 210 | 11,082 | 1,728 |
+| Actions + simple | Simple | Simple | 215 | 11,159 | 1,753 |
+
+[Single-component checks](../results/recovery-winner-ablation-historical-v1-20261115/component-isolation-001.json)
+verify that each adjacent comparison changes exactly its named field in the
+frozen plan, and only the corresponding function body in the compiled code.
+They check all ten source programs, executed applications, native result
+identities and paired initial conditions across all 220 cases. ECM fallback
+programs remain identical. The [completed-arm report](../results/recovery-winner-ablation-historical-v1-20261115/completed-groups-004.json)
+provides cost and validity summaries; the final native study audit remains pending.
+
+With the historical monitor, simplifying the repair body changes no success
+outcome, adds nine physical steps and removes 50 state queries. With the simple
+body fixed, replacing the historical monitor adds five successes without losing
+any, at 77 additional steps and 25 additional queries. Thus the improved monitor
+is sufficient for those five gains **conditional on the simple body and the
+fixed action/layout settings**. The untested simple-monitor/historical-body
+combination prevents a claim that the monitor alone explains every interaction.
+
+There is no completion-rate advantage for the complex body in this contrast.
+The body-only simplification also reduces zero-step repair invocations from nine
+to four (48 total in each arm), without changing any completion outcome. Fewer
+zero-step invocations is therefore not by itself evidence of a better policy.
+The 215 result does not establish a need for new multi-step recoveries: the gains
+already come from simple continuation under different applicability conditions.
+New recovery behaviors must earn their role on failures that existing recoveries
+cannot solve, with separate transfer evidence.
 
 ## Bound evidence
 
@@ -89,8 +122,10 @@ and fail under full. Simple repairs an incomplete held-object lift at checkpoint
 these scenes consume zero steps. For scene 1314, full's lift error at step 19 is
 0.076289 world units while the arm holds the object. Simple repairs at that point
 and finishes in 46 steps; full reaches the horizon without completing the task.
-Again, the monitor and body differ together. The body-only ablation is needed
-before assigning responsibility to either part.
+The original full-versus-simple comparison changes the monitor and body together.
+The completed single-component contrasts above now isolate the monitor change
+with the simple body fixed, and preserve these four gains. They still do not
+isolate the effect of an individual checkpoint intervention.
 
 ## Implication for the candidate algorithm
 
