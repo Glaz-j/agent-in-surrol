@@ -1,7 +1,7 @@
 # Joint recovery behavior and applicability: implementation design
 
 Status: prototype components, not a frozen experimental protocol and not an
-evaluated new algorithm. The completed historical study, running fixed candidate
+evaluated new algorithm. The completed historical study, completed fixed candidate
 bank, checkpoint coverage diagnostic and frozen independent-search protocol keep
 their existing implementations and budgets.
 
@@ -63,7 +63,7 @@ suffix, observation queries and every failed attempt.
 Labels bind the exact body digest, `action=check`, `probe_monitor=True` and
 `continuation_policy=none`. The learner rejects mixed-body labels, direct-repair
 labels using stale state, or labels gated by an older monitor. In particular,
-the running historical coverage bank cannot simply be relabelled as training
+the completed historical coverage bank cannot simply be relabelled as training
 data for a new body's unconditional behavior: it retains the historical monitor.
 It diagnoses missed opportunities and informs the next acquisition protocol.
 
@@ -124,10 +124,12 @@ cost reconstruction, tamper rejection and charging failures without retries;
 these tests make no real model requests.
 
 The [initial Astra proposal stage](recovery-joint-initial-proposals-v1.md) is
-prepared and frozen: one request, two proposed bodies, all nine historical
+completed and [audited](recovery-joint-initial-proposals-findings-20261115.md): one request, two proposed bodies, all nine historical
 development cases and all 39 single-check labels. It explicitly preserves their
 old-monitor scope and contains no withheld outcome. Its generation cost must
-remain attached if later pilots reuse the bodies.
+remain attached if later pilots reuse the bodies. Both bodies compile on the
+three training parents; the request reports 36,261 tokens and no new native
+execution. Their actual effectiveness remains untested.
 
 The complete joint-loop orchestrator, full study audit, independent learned
 controller results and transfer study are not yet implemented or completed. The native

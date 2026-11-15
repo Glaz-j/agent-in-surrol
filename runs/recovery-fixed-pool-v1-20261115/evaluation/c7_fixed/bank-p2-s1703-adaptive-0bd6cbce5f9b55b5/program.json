@@ -1,0 +1,227 @@
+{
+  "schema": "program-learning-program-v1",
+  "kind": "candidate",
+  "source": 2,
+  "task": "BiPegTransfer",
+  "bundle_path": "results/efficiency-recovery-20261112/sources/native-seed2.json",
+  "bundle_file_sha256": "5c42afda68878984f754ed998d54007426b90ae59aff89ebab146c4bd30c1a97",
+  "source_policy_sha256": "c8d720fbf5eaf89a82b9c5c57d8b5d721ebf5caec000e22a0b94a1346b4e4095",
+  "responses": [
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_01",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"import json\\npl_clock = [0]\\npl_cache = [None for i in range(robo.n_arms)]\\npl_cache_clock = [0 for i in range(robo.n_arms)]\\npl_counter = [0]\\npl_repair_count = [0]\\npl_mode = 'never'\\npl_probe = -1\\npl_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]\\npl_threshold = 0.0\\n\\ndef pl_observe(arm=0, step=-1):\\n    observed = robo.state(arm=arm, step=step)\\n    if step == -1:\\n        pl_clock[0] = observed.step\\n        pl_cache[arm] = observed\\n        pl_cache_clock[arm] = observed.step\\n    return observed\\n\\ndef pl_grip(close=True, *, arm=0, steps=4):\\n    response = robo.set_gripper(close, arm=arm, steps=steps)\\n    pl_clock[0] += response.steps_used\\n    ev_arm[0] = arm\\n    ev_action[0] = 'grip'\\n    ev_terminal[0] = bool(response.terminated or response.truncated)\\n    if ev_last[arm] is not None:\\n        ev_last[arm][2] = -1 if close else 1\\n    return response\\n\\ndef pl_both(xyz0, gripper0, xyz1, gripper1, *, target_angle0=None, target_angle1=None, tol=None, step_clip=None, max_steps=40):\\n    response = robo.move_to_both(xyz0, gripper0, xyz1, gripper1, target_angle0=target_angle0, target_angle1=target_angle1, tol=tol, step_clip=step_clip, max_steps=max_steps)\\n    pl_clock[0] += max(response.first.steps_used, response.second.steps_used)\\n    ev_action[0] = 'both'\\n    ev_terminal[0] = bool(response.first.terminated or response.first.truncated)\\n    return response\\n\\ndef pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\\n    return bool(bool(result is not None and target is not None and (state.arm == arm) and (not (state.terminated or state.truncated or result.terminated or result.truncated)) and (gripper >= 0 and (not state.holding) and (state.grasp_point is not None) and (not result.reached) and (np.linalg.norm(np.asarray(target) - np.asarray(state.grasp_point)) <= 0.01 * state.world_scale) and (np.linalg.norm(np.asarray(state.tip_pos) - np.asarray(target)) > max(0.0004 * state.world_scale, tol if tol is not None else 0.0002 * state.world_scale)) or (gripper < 0 and state.holding and (not result.reached) and (np.linalg.norm(np.asarray(state.tip_pos) - np.asarray(target)) > max(0.0004 * state.world_scale, tol if tol is not None else 0.0002 * state.world_scale)) and (state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) > 0.0002 * state.world_scale and (np.linalg.norm(np.asarray(target)[:2] - np.asarray(state.place_point)[:2]) <= 0.005 * state.world_scale) and (target[2] > state.place_point[2] + 0.005 * state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) <= 0.0002 * state.world_scale) and np.linalg.norm(np.asarray(target) - np.asarray(state.desired_goal)) <= 0.005 * state.world_scale))) or (gripper < 0 and (not state.holding) and (state.grasp_point is not None) and (target[2] - result.start_xyz[2] > 0.01 * state.world_scale) and (np.linalg.norm(np.asarray(target)[:2] - np.asarray(result.start_xyz)[:2]) <= 0.003 * state.world_scale) and (state.tip_pos[2] - state.grasp_point[2] > 0.01 * state.world_scale)))))\\n\\ndef pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\\n    if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\\n        return result\\n    if gripper < 0 and (not state.holding):\\n        return result\\n    progress = np.linalg.norm(np.asarray(result.start_xyz) - np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz) - np.asarray(target))\\n    if progress <= 0.0002 * state.world_scale * max(1, result.steps_used):\\n        return result\\n    state = robo.state(arm=arm)\\n    remaining = int(min(budget, state.steps_left))\\n    if state.arm != arm or state.terminated or state.truncated or (remaining < 2):\\n        return result\\n    endpoint = np.asarray(target, dtype=float)\\n    distance = np.linalg.norm(endpoint - np.asarray(state.tip_pos))\\n    if distance <= max(0.0004 * state.world_scale, tol if tol is not None else 0.0002 * state.world_scale):\\n        return result\\n    if gripper >= 0:\\n        if state.holding or state.grasp_point is None or np.linalg.norm(endpoint - np.asarray(state.grasp_point)) > 0.01 * state.world_scale:\\n            return result\\n        steps = min(6, remaining - 20)\\n    else:\\n        if not state.holding:\\n            return result\\n        fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) > 0.0002 * state.world_scale\\n        if fixture:\\n            if np.linalg.norm(endpoint[:2] - np.asarray(state.place_point)[:2]) > 0.005 * state.world_scale or endpoint[2] <= state.place_point[2] + 0.005 * state.world_scale:\\n                return result\\n            steps = min(10, remaining - 7)\\n        else:\\n            if np.linalg.norm(endpoint - np.asarray(state.desired_goal)) > 0.005 * state.world_scale:\\n                return result\\n            steps = min(10, remaining - 1)\\n    repair_speed = min(speed, 0.004 * state.world_scale) if speed is not None else 0.004 * state.world_scale\\n    if steps < 1 or repair_speed <= 0 or distance > steps * repair_speed * 0.6:\\n        return result\\n    result = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\\n    return result\\n\\ndef pl_move(xyz, gripper, *, arm=0, target_yaw=None, target_pitch=None, tol=None, step_clip=None, max_steps=40):\\n    result = robo.move_to(xyz, gripper, arm=arm, target_yaw=target_yaw, target_pitch=target_pitch, tol=tol, step_clip=step_clip, max_steps=max_steps)\\n    pl_clock[0] += result.steps_used\\n    index = pl_counter[0]\\n    pl_counter[0] += 1\\n    cache_miss = pl_cache[arm] is None\\n    if cache_miss:\\n        pl_observe(arm)\\n    previous = pl_cache[arm]\\n    checkpoint_step = pl_clock[0]\\n    age = max(0, pl_clock[0] - pl_cache_clock[arm])\\n    remaining = max(0, previous.steps_left - age)\\n    features = [float(result.reached), min(2.0, result.steps_used / max(1, max_steps)), min(10.0, result.final_dist / max(1e-06, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0]\\n    score = pl_coefficients[0]\\n    for i in range(len(features)):\\n        score += pl_coefficients[i + 1] * features[i]\\n    check = False\\n    if pl_mode == 'always':\\n        check = True\\n    elif pl_mode == 'probe':\\n        check = index == pl_probe\\n    elif pl_mode == 'threshold':\\n        check = not result.reached\\n    elif pl_mode == 'periodic':\\n        check = index % 2 == 0\\n    elif pl_mode == 'learned':\\n        check = score > pl_threshold\\n    allowed = not result.terminated and (not result.truncated) and (remaining > 0)\\n    check = bool(check and allowed)\\n    fired = False\\n    repaired = False\\n    repair_steps = 0\\n    if check:\\n        state = pl_observe(arm)\\n        budget = state.steps_left\\n        fired = pl_monitor(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\\n        if fired and (not state.terminated) and (not state.truncated) and (budget > 0) and (pl_repair_count[0] < 2):\\n            pl_repair_count[0] += 1\\n            before_repair_step = state.step\\n            result = pl_repair(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\\n            after_repair = pl_observe(arm)\\n            repair_steps = after_repair.step - before_repair_step\\n            repaired = True\\n    event = {'index': index, 'step': checkpoint_step, 'features': features, 'score': float(score), 'check': check, 'allowed': bool(allowed), 'fired': bool(fired), 'repaired': repaired, 'repair_steps': repair_steps, 'cache_miss': cache_miss}\\n    print('MONITOR_EVENT ' + json.dumps(event, sort_keys=True))\\n    ev_arm[0] = arm\\n    ev_last[arm] = [result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps]\\n    ev_action[0] = 'move'\\n    ev_terminal[0] = bool(result.terminated or result.truncated)\\n    return result\\n\\nev_last = [None for i in range(robo.n_arms)]\\nev_arm = [0]\\nev_action = ['none']\\nev_terminal = [False]\\n\\ndef ev_snapshot(index):\\n    available = ev_last[ev_arm[0]] is not None\\n    features = []\\n    cached = None\\n    move = None\\n    remaining = 0\\n    arm = 0\\n    if available:\\n        result, target, gripper, arm, yaw, pitch, tol, speed, cap = ev_last[ev_arm[0]]\\n        previous = pl_cache[arm]\\n        available = previous is not None\\n        if available:\\n            age = max(0, pl_clock[0] - pl_cache_clock[arm])\\n            remaining = max(0, previous.steps_left - age)\\n            features = [float(result.reached), min(2.0, result.steps_used / max(1, cap)), min(10.0, result.final_dist / max(0.000001, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0, float(ev_action[0] == 'grip')]\\n            cached = {'step':previous.step, 'steps_left':previous.steps_left, 'arm':previous.arm, 'holding':previous.holding, 'tip_pos':previous.tip_pos, 'grasp_point':previous.grasp_point, 'object_pos':previous.object_pos, 'desired_goal':previous.desired_goal, 'achieved_goal':previous.achieved_goal, 'world_scale':previous.world_scale, 'place_point':previous.place_point}\\n            move = {'reached':result.reached, 'final_dist':result.final_dist, 'target_xyz':result.target_xyz, 'final_xyz':result.final_xyz, 'steps_used':result.steps_used, 'max_steps':result.max_steps}\\n    allowed = bool(available and not ev_terminal[0] and remaining > 0 and ev_action[0] != 'both')\\n    print('EVOLUTION_CHECKPOINT ' + json.dumps({'index':index, 'step':pl_clock[0], 'features':features, 'allowed':allowed, 'remaining':remaining, 'arm':arm, 'last_action':ev_action[0], 'cached_state':cached, 'last_move':move}, sort_keys=True))\\n\\ndef ev_intervene(action):\\n    result, target, gripper, arm, yaw, pitch, tol, speed, cap = ev_last[ev_arm[0]]\\n    previous = pl_cache[arm]\\n    before = pl_clock[0]\\n    state = previous\\n    if action == 'check' or action == 'refresh':\\n        state = pl_observe(arm)\\n    if action == 'refresh':\\n        for other in range(robo.n_arms):\\n            if other != arm:\\n                pl_observe(other)\\n    age = max(0, pl_clock[0] - state.step)\\n    budget = max(0, state.steps_left - age)\\n    fired = action == 'repair' or pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget)\\n    repaired = False\\n    if fired and budget > 0 and not state.terminated and not state.truncated and pl_repair_count[0] < 2:\\n        pl_repair_count[0] += 1\\n        result = pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget)\\n        after = pl_observe(arm)\\n        ev_terminal[0] = bool(after.terminated or after.truncated)\\n        ev_last[arm] = [result, target, gripper, arm, yaw, pitch, tol, speed, cap]\\n        repaired = True\\n    print('EVOLUTION_INTERVENTION ' + json.dumps({'action':action, 'fired':bool(fired), 'repair_invoked':repaired, 'steps':pl_clock[0]-before}, sort_keys=True))\\n\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_02",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"s0 = pl_observe(0)\\ns1 = pl_observe(1)\\nprint(s0)\\nprint(s1)\\nev_snapshot(0)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_03",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"u = 0.05\\ng0 = np.array(s0.grasp_point)\\ng1 = np.array(s1.grasp_point)\\nhigh = g1[2] + 3 * u\\nhandoff1 = np.array([g1[0], -0.025, high])\\nhover0 = g0 + (handoff1 - g1)\\nhover0[2] = 3.725\\nhover1 = g1 + np.array([0, 0, 0.08])\\nyaw0 = s0.object_yaw + math.pi\\nyaw1 = s1.object_yaw\\nprint('plan', hover0, hover1, handoff1)\\nprint(pl_both(hover0.tolist(), 1, hover1.tolist(), 1, target_angle0=yaw0, target_angle1=yaw1, step_clip=0.05, max_steps=9))\\nprint(pl_observe(1))\\nev_snapshot(1)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_04",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"print(pl_move(g1.tolist(), 1, arm=1, target_yaw=yaw1, step_clip=0.025, max_steps=5))\\nev_snapshot(2)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_05",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"print(pl_grip(True, arm=1, steps=3))\\nprint(pl_move([g1[0], g1[1], high], -1, arm=1, step_clip=0.025, max_steps=7))\\nprint(pl_observe(1))\\nev_snapshot(3)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_06",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"print(pl_move(handoff1.tolist(), -1, arm=1, step_clip=0.035, max_steps=8))\\nprint(pl_observe(0))\\nprint(pl_observe(1))\\nev_snapshot(4)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_07",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"live = pl_observe(0)\\ngrab0 = np.array(live.grasp_point)\\nprint(pl_move([grab0[0], grab0[1], 3.725], 1, arm=0, target_yaw=live.object_yaw + math.pi, step_clip=0.05, max_steps=3))\\nprint(pl_move(grab0.tolist(), 1, arm=0, step_clip=0.02, max_steps=3))\\nev_snapshot(5)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_08",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"print(pl_grip(True, arm=0, steps=3))\\nprint(pl_grip(False, arm=1, steps=2))\\nprint(pl_observe(0))\\nprint(pl_observe(1))\\nev_snapshot(6)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_09",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"p1 = pl_observe(1).tip_pos\\nprint(pl_move([p1[0], p1[1], 3.725], 1, arm=1, step_clip=0.04, max_steps=2))\\np = pl_observe(0).place_point\\nprint(pl_move([p[0], p[1], 3.69066], -1, arm=0, step_clip=0.035, max_steps=5 + 3))\\nprint(pl_observe(0))\\nev_snapshot(7)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_10",
+          "type": "function",
+          "function": {
+            "name": "python",
+            "arguments": "{\"code\":\"print(pl_grip(False, arm=0, steps=6))\\nprint(pl_observe(0))\\nev_snapshot(8)\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "repair_11c359e2a48d4d87_11",
+          "type": "function",
+          "function": {
+            "name": "finish",
+            "arguments": "{\"status\":\"success\",\"summary\":\"Transferred the block from arm 1 to arm 0 and released it onto the target peg. The simulator confirmed success at step 38 of 50.\"}"
+          }
+        }
+      ]
+    }
+  ],
+  "max_episode_steps": 50,
+  "parent_program_sha256": "af1fe3ac402fc6eb179a84472da160b745a80eae44374abbf0010adfbf12dc3c",
+  "proposal_refs": [
+    {
+      "path": "runs/adaptive-monitor-factorial-v1-20261112/search/random_search/round1/proposal/submission.json",
+      "sha256": "3f51473387f16a11ac0ce3dd5c36943523209cf9879707c346c9dd9fbc0aa583"
+    }
+  ],
+  "candidate": {
+    "schema": "pyrua-surrol-repair-policy-v1",
+    "task": "BiPegTransfer",
+    "source_bundle_sha256": "7d949518bf0e45b5be954f782050cc690db450680bbf636fffef278afa1da4f5",
+    "parent_policy_sha256": "c8d720fbf5eaf89a82b9c5c57d8b5d721ebf5caec000e22a0b94a1346b4e4095",
+    "cells": [
+      {
+        "title": "monitor-runtime",
+        "code": "import json\npl_clock = [0]\npl_cache = [None for i in range(robo.n_arms)]\npl_cache_clock = [0 for i in range(robo.n_arms)]\npl_counter = [0]\npl_repair_count = [0]\npl_mode = 'never'\npl_probe = -1\npl_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]\npl_threshold = 0.0\n\ndef pl_observe(arm=0, step=-1):\n    observed = robo.state(arm=arm, step=step)\n    if step == -1:\n        pl_clock[0] = observed.step\n        pl_cache[arm] = observed\n        pl_cache_clock[arm] = observed.step\n    return observed\n\ndef pl_grip(close=True, *, arm=0, steps=4):\n    response = robo.set_gripper(close, arm=arm, steps=steps)\n    pl_clock[0] += response.steps_used\n    ev_arm[0] = arm\n    ev_action[0] = 'grip'\n    ev_terminal[0] = bool(response.terminated or response.truncated)\n    if ev_last[arm] is not None:\n        ev_last[arm][2] = -1 if close else 1\n    return response\n\ndef pl_both(xyz0, gripper0, xyz1, gripper1, *, target_angle0=None, target_angle1=None, tol=None, step_clip=None, max_steps=40):\n    response = robo.move_to_both(xyz0, gripper0, xyz1, gripper1, target_angle0=target_angle0, target_angle1=target_angle1, tol=tol, step_clip=step_clip, max_steps=max_steps)\n    pl_clock[0] += max(response.first.steps_used, response.second.steps_used)\n    ev_action[0] = 'both'\n    ev_terminal[0] = bool(response.first.terminated or response.first.truncated)\n    return response\n\ndef pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\n    return bool(bool(result is not None and target is not None and (state.arm == arm) and (not (state.terminated or state.truncated or result.terminated or result.truncated)) and (gripper >= 0 and (not state.holding) and (state.grasp_point is not None) and (not result.reached) and (np.linalg.norm(np.asarray(target) - np.asarray(state.grasp_point)) <= 0.01 * state.world_scale) and (np.linalg.norm(np.asarray(state.tip_pos) - np.asarray(target)) > max(0.0004 * state.world_scale, tol if tol is not None else 0.0002 * state.world_scale)) or (gripper < 0 and state.holding and (not result.reached) and (np.linalg.norm(np.asarray(state.tip_pos) - np.asarray(target)) > max(0.0004 * state.world_scale, tol if tol is not None else 0.0002 * state.world_scale)) and (state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) > 0.0002 * state.world_scale and (np.linalg.norm(np.asarray(target)[:2] - np.asarray(state.place_point)[:2]) <= 0.005 * state.world_scale) and (target[2] > state.place_point[2] + 0.005 * state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) <= 0.0002 * state.world_scale) and np.linalg.norm(np.asarray(target) - np.asarray(state.desired_goal)) <= 0.005 * state.world_scale))) or (gripper < 0 and (not state.holding) and (state.grasp_point is not None) and (target[2] - result.start_xyz[2] > 0.01 * state.world_scale) and (np.linalg.norm(np.asarray(target)[:2] - np.asarray(result.start_xyz)[:2]) <= 0.003 * state.world_scale) and (state.tip_pos[2] - state.grasp_point[2] > 0.01 * state.world_scale)))))\n\ndef pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\n    if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\n        return result\n    if gripper < 0 and (not state.holding):\n        return result\n    progress = np.linalg.norm(np.asarray(result.start_xyz) - np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz) - np.asarray(target))\n    if progress <= 0.0002 * state.world_scale * max(1, result.steps_used):\n        return result\n    state = robo.state(arm=arm)\n    remaining = int(min(budget, state.steps_left))\n    if state.arm != arm or state.terminated or state.truncated or (remaining < 2):\n        return result\n    endpoint = np.asarray(target, dtype=float)\n    distance = np.linalg.norm(endpoint - np.asarray(state.tip_pos))\n    if distance <= max(0.0004 * state.world_scale, tol if tol is not None else 0.0002 * state.world_scale):\n        return result\n    if gripper >= 0:\n        if state.holding or state.grasp_point is None or np.linalg.norm(endpoint - np.asarray(state.grasp_point)) > 0.01 * state.world_scale:\n            return result\n        steps = min(6, remaining - 20)\n    else:\n        if not state.holding:\n            return result\n        fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.desired_goal)[:2]) > 0.0002 * state.world_scale\n        if fixture:\n            if np.linalg.norm(endpoint[:2] - np.asarray(state.place_point)[:2]) > 0.005 * state.world_scale or endpoint[2] <= state.place_point[2] + 0.005 * state.world_scale:\n                return result\n            steps = min(10, remaining - 7)\n        else:\n            if np.linalg.norm(endpoint - np.asarray(state.desired_goal)) > 0.005 * state.world_scale:\n                return result\n            steps = min(10, remaining - 1)\n    repair_speed = min(speed, 0.004 * state.world_scale) if speed is not None else 0.004 * state.world_scale\n    if steps < 1 or repair_speed <= 0 or distance > steps * repair_speed * 0.6:\n        return result\n    result = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\n    return result\n\ndef pl_move(xyz, gripper, *, arm=0, target_yaw=None, target_pitch=None, tol=None, step_clip=None, max_steps=40):\n    result = robo.move_to(xyz, gripper, arm=arm, target_yaw=target_yaw, target_pitch=target_pitch, tol=tol, step_clip=step_clip, max_steps=max_steps)\n    pl_clock[0] += result.steps_used\n    index = pl_counter[0]\n    pl_counter[0] += 1\n    cache_miss = pl_cache[arm] is None\n    if cache_miss:\n        pl_observe(arm)\n    previous = pl_cache[arm]\n    checkpoint_step = pl_clock[0]\n    age = max(0, pl_clock[0] - pl_cache_clock[arm])\n    remaining = max(0, previous.steps_left - age)\n    features = [float(result.reached), min(2.0, result.steps_used / max(1, max_steps)), min(10.0, result.final_dist / max(1e-06, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0]\n    score = pl_coefficients[0]\n    for i in range(len(features)):\n        score += pl_coefficients[i + 1] * features[i]\n    check = False\n    if pl_mode == 'always':\n        check = True\n    elif pl_mode == 'probe':\n        check = index == pl_probe\n    elif pl_mode == 'threshold':\n        check = not result.reached\n    elif pl_mode == 'periodic':\n        check = index % 2 == 0\n    elif pl_mode == 'learned':\n        check = score > pl_threshold\n    allowed = not result.terminated and (not result.truncated) and (remaining > 0)\n    check = bool(check and allowed)\n    fired = False\n    repaired = False\n    repair_steps = 0\n    if check:\n        state = pl_observe(arm)\n        budget = state.steps_left\n        fired = pl_monitor(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\n        if fired and (not state.terminated) and (not state.truncated) and (budget > 0) and (pl_repair_count[0] < 2):\n            pl_repair_count[0] += 1\n            before_repair_step = state.step\n            result = pl_repair(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\n            after_repair = pl_observe(arm)\n            repair_steps = after_repair.step - before_repair_step\n            repaired = True\n    event = {'index': index, 'step': checkpoint_step, 'features': features, 'score': float(score), 'check': check, 'allowed': bool(allowed), 'fired': bool(fired), 'repaired': repaired, 'repair_steps': repair_steps, 'cache_miss': cache_miss}\n    print('MONITOR_EVENT ' + json.dumps(event, sort_keys=True))\n    ev_arm[0] = arm\n    ev_last[arm] = [result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps]\n    ev_action[0] = 'move'\n    ev_terminal[0] = bool(result.terminated or result.truncated)\n    return result\n\nev_last = [None for i in range(robo.n_arms)]\nev_arm = [0]\nev_action = ['none']\nev_terminal = [False]\n\ndef ev_snapshot(index):\n    available = ev_last[ev_arm[0]] is not None\n    features = []\n    cached = None\n    move = None\n    remaining = 0\n    arm = 0\n    if available:\n        result, target, gripper, arm, yaw, pitch, tol, speed, cap = ev_last[ev_arm[0]]\n        previous = pl_cache[arm]\n        available = previous is not None\n        if available:\n            age = max(0, pl_clock[0] - pl_cache_clock[arm])\n            remaining = max(0, previous.steps_left - age)\n            features = [float(result.reached), min(2.0, result.steps_used / max(1, cap)), min(10.0, result.final_dist / max(0.000001, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0, float(ev_action[0] == 'grip')]\n            cached = {'step':previous.step, 'steps_left':previous.steps_left, 'arm':previous.arm, 'holding':previous.holding, 'tip_pos':previous.tip_pos, 'grasp_point':previous.grasp_point, 'object_pos':previous.object_pos, 'desired_goal':previous.desired_goal, 'achieved_goal':previous.achieved_goal, 'world_scale':previous.world_scale, 'place_point':previous.place_point}\n            move = {'reached':result.reached, 'final_dist':result.final_dist, 'target_xyz':result.target_xyz, 'final_xyz':result.final_xyz, 'steps_used':result.steps_used, 'max_steps':result.max_steps}\n    allowed = bool(available and not ev_terminal[0] and remaining > 0 and ev_action[0] != 'both')\n    print('EVOLUTION_CHECKPOINT ' + json.dumps({'index':index, 'step':pl_clock[0], 'features':features, 'allowed':allowed, 'remaining':remaining, 'arm':arm, 'last_action':ev_action[0], 'cached_state':cached, 'last_move':move}, sort_keys=True))\n\ndef ev_intervene(action):\n    result, target, gripper, arm, yaw, pitch, tol, speed, cap = ev_last[ev_arm[0]]\n    previous = pl_cache[arm]\n    before = pl_clock[0]\n    state = previous\n    if action == 'check' or action == 'refresh':\n        state = pl_observe(arm)\n    if action == 'refresh':\n        for other in range(robo.n_arms):\n            if other != arm:\n                pl_observe(other)\n    age = max(0, pl_clock[0] - state.step)\n    budget = max(0, state.steps_left - age)\n    fired = action == 'repair' or pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget)\n    repaired = False\n    if fired and budget > 0 and not state.terminated and not state.truncated and pl_repair_count[0] < 2:\n        pl_repair_count[0] += 1\n        result = pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget)\n        after = pl_observe(arm)\n        ev_terminal[0] = bool(after.terminated or after.truncated)\n        ev_last[arm] = [result, target, gripper, arm, yaw, pitch, tol, speed, cap]\n        repaired = True\n    print('EVOLUTION_INTERVENTION ' + json.dumps({'action':action, 'fired':bool(fired), 'repair_invoked':repaired, 'steps':pl_clock[0]-before}, sort_keys=True))\n"
+      },
+      {
+        "title": "boundary-0",
+        "code": "s0 = pl_observe(0)\ns1 = pl_observe(1)\nprint(s0)\nprint(s1)\nev_snapshot(0)"
+      },
+      {
+        "title": "boundary-1",
+        "code": "u = 0.05\ng0 = np.array(s0.grasp_point)\ng1 = np.array(s1.grasp_point)\nhigh = g1[2] + 3 * u\nhandoff1 = np.array([g1[0], -0.025, high])\nhover0 = g0 + (handoff1 - g1)\nhover0[2] = 3.725\nhover1 = g1 + np.array([0, 0, 0.08])\nyaw0 = s0.object_yaw + math.pi\nyaw1 = s1.object_yaw\nprint('plan', hover0, hover1, handoff1)\nprint(pl_both(hover0.tolist(), 1, hover1.tolist(), 1, target_angle0=yaw0, target_angle1=yaw1, step_clip=0.05, max_steps=9))\nprint(pl_observe(1))\nev_snapshot(1)"
+      },
+      {
+        "title": "boundary-2",
+        "code": "print(pl_move(g1.tolist(), 1, arm=1, target_yaw=yaw1, step_clip=0.025, max_steps=5))\nev_snapshot(2)"
+      },
+      {
+        "title": "boundary-3",
+        "code": "print(pl_grip(True, arm=1, steps=3))\nprint(pl_move([g1[0], g1[1], high], -1, arm=1, step_clip=0.025, max_steps=7))\nprint(pl_observe(1))\nev_snapshot(3)"
+      },
+      {
+        "title": "boundary-4",
+        "code": "print(pl_move(handoff1.tolist(), -1, arm=1, step_clip=0.035, max_steps=8))\nprint(pl_observe(0))\nprint(pl_observe(1))\nev_snapshot(4)"
+      },
+      {
+        "title": "boundary-5",
+        "code": "live = pl_observe(0)\ngrab0 = np.array(live.grasp_point)\nprint(pl_move([grab0[0], grab0[1], 3.725], 1, arm=0, target_yaw=live.object_yaw + math.pi, step_clip=0.05, max_steps=3))\nprint(pl_move(grab0.tolist(), 1, arm=0, step_clip=0.02, max_steps=3))\nev_snapshot(5)"
+      },
+      {
+        "title": "boundary-6",
+        "code": "print(pl_grip(True, arm=0, steps=3))\nprint(pl_grip(False, arm=1, steps=2))\nprint(pl_observe(0))\nprint(pl_observe(1))\nev_snapshot(6)"
+      },
+      {
+        "title": "boundary-7",
+        "code": "p1 = pl_observe(1).tip_pos\nprint(pl_move([p1[0], p1[1], 3.725], 1, arm=1, step_clip=0.04, max_steps=2))\np = pl_observe(0).place_point\nprint(pl_move([p[0], p[1], 3.69066], -1, arm=0, step_clip=0.035, max_steps=5 + 3))\nprint(pl_observe(0))\nev_snapshot(7)"
+      },
+      {
+        "title": "boundary-8",
+        "code": "print(pl_grip(False, arm=0, steps=6))\nprint(pl_observe(0))\nev_snapshot(8)"
+      }
+    ],
+    "finish": {
+      "status": "success",
+      "summary": "Transferred the block from arm 1 to arm 0 and released it onto the target peg. The simulator confirmed success at step 38 of 50."
+    },
+    "candidate_sha256": "11c359e2a48d4d871d8321f4e028f4ad92dd4bd51166fb703afd907d197516dd"
+  },
+  "sha256": "eb1c601c845b1d8bf4c87496ab827ae964a310b44a294bba7b77155500025d43"
+}
