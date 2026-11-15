@@ -1,0 +1,889 @@
+{
+  "plans": {
+    "original": {
+      "kind": "baseline",
+      "name": "original"
+    },
+    "actions_simple": {
+      "kind": "baseline",
+      "name": "actions_simple"
+    },
+    "historical_full": {
+      "kind": "baseline",
+      "name": "historical_full"
+    },
+    "fixed_library_learned": {
+      "kind": "portfolio",
+      "entries": [
+        {
+          "id": "fixed_simple",
+          "body": "if result is None or target is None or result.reached or result.terminated or result.truncated:\n    return result\nif state.terminated or state.truncated or state.arm != arm or budget < 1:\n    return result\nsteps = min(6, int(budget))\nresult = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\nreturn result",
+          "model": {
+            "schema": "recovery-applicability-tree-v1",
+            "body_sha256": "6cc13197f78dd62ae1123996c89c3df43a332b6f2a69dc1ca39d6a46ff9df4a7",
+            "features": [
+              "reached",
+              "fraction_cap_used",
+              "residual_in_action_units",
+              "closed_jaw",
+              "cached_holding",
+              "cached_age_fraction",
+              "remaining_fraction",
+              "two_arm_fraction"
+            ],
+            "tree": {
+              "kind": "split",
+              "feature": 2,
+              "threshold": 0.42487276932328416,
+              "left": {
+                "kind": "split",
+                "feature": 2,
+                "threshold": 0.08230428113945044,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.018301457925202165,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": -0.01999999999999999,
+                    "samples": 30,
+                    "clusters": 9,
+                    "positive_clusters": 0,
+                    "intervene": false
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": -0.022857142857142833,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 0,
+                    "intervene": false
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.03249999999999997,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              },
+              "right": {
+                "kind": "split",
+                "feature": 3,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.7968899063954781,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9899999999999999,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9620000000000001,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.025000000000000022,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              }
+            },
+            "support": {
+              "lower": [
+                0.0,
+                0.25,
+                0.00015317534385781453,
+                0.0,
+                0.0,
+                0.0,
+                0.02,
+                0.5
+              ],
+              "upper": [
+                1.0,
+                1.0,
+                1.3084875479462523,
+                1.0,
+                1.0,
+                0.46,
+                0.88,
+                1.0
+              ],
+              "margins": [
+                0.0,
+                0.2,
+                0.5,
+                0.0,
+                0.0,
+                0.1,
+                0.15,
+                0.0
+              ]
+            },
+            "fit": {
+              "max_depth": 3,
+              "min_leaf_clusters": 2,
+              "margin": 0.0,
+              "samples": 40,
+              "clusters": 9
+            },
+            "samples_sha256": "3ead00f6199c8ddd52946dff6f1438f93db535bb64a4b0fc9e18646a1723d366",
+            "unsupported_behavior": "continue",
+            "scope": "Cluster-balanced paired single-check effects; empirical support only. No population guarantee or repeated-intervention validation.",
+            "sha256": "0d0f4836ee0eefe798e01b179cec8e921f9c0b9f2d60103eff56fecf53a1dd60"
+          }
+        },
+        {
+          "id": "fixed_historical",
+          "body": "if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\n    return result\nif gripper < 0 and not state.holding:\n    return result\nprogress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz)-np.asarray(target))\nif progress <= 0.0002*state.world_scale*max(1, result.steps_used):\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.arm != arm or state.terminated or state.truncated or remaining < 2:\n    return result\nendpoint = np.asarray(target, dtype=float)\ndistance = np.linalg.norm(endpoint-np.asarray(state.tip_pos))\nif distance <= max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale):\n    return result\nif gripper >= 0:\n    if state.holding or state.grasp_point is None or np.linalg.norm(endpoint-np.asarray(state.grasp_point)) > 0.01*state.world_scale:\n        return result\n    steps = min(6, remaining-20)\nelse:\n    if not state.holding:\n        return result\n    fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale\n    if fixture:\n        if np.linalg.norm(endpoint[:2]-np.asarray(state.place_point)[:2]) > 0.005*state.world_scale or endpoint[2] <= state.place_point[2]+0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-7)\n    else:\n        if np.linalg.norm(endpoint-np.asarray(state.desired_goal)) > 0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-1)\nrepair_speed = min(speed, 0.004*state.world_scale) if speed is not None else 0.004*state.world_scale\nif steps < 1 or repair_speed <= 0 or distance > steps*repair_speed*0.6:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\nreturn result",
+          "model": {
+            "schema": "recovery-applicability-tree-v1",
+            "body_sha256": "609ded4a292f2663e451e29cfe80d6a13a38fb3490f52c89d883337713d565b0",
+            "features": [
+              "reached",
+              "fraction_cap_used",
+              "residual_in_action_units",
+              "closed_jaw",
+              "cached_holding",
+              "cached_age_fraction",
+              "remaining_fraction",
+              "two_arm_fraction"
+            ],
+            "tree": {
+              "kind": "split",
+              "feature": 2,
+              "threshold": 0.42487276932328416,
+              "left": {
+                "kind": "split",
+                "feature": 0,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "leaf",
+                  "mean_effect": -0.029999999999999916,
+                  "samples": 3,
+                  "clusters": 3,
+                  "positive_clusters": 0,
+                  "intervene": false
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.019999999999999983,
+                  "samples": 31,
+                  "clusters": 9,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              },
+              "right": {
+                "kind": "split",
+                "feature": 3,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.7968899063954781,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9825,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": 0.5479999999999999,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 1,
+                    "intervene": false
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.020000000000000018,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              }
+            },
+            "support": {
+              "lower": [
+                0.0,
+                0.25,
+                0.00015317534385781453,
+                0.0,
+                0.0,
+                0.0,
+                0.02,
+                0.5
+              ],
+              "upper": [
+                1.0,
+                1.0,
+                1.3084875479462523,
+                1.0,
+                1.0,
+                0.46,
+                0.88,
+                1.0
+              ],
+              "margins": [
+                0.0,
+                0.2,
+                0.5,
+                0.0,
+                0.0,
+                0.1,
+                0.15,
+                0.0
+              ]
+            },
+            "fit": {
+              "max_depth": 3,
+              "min_leaf_clusters": 2,
+              "margin": 0.0,
+              "samples": 40,
+              "clusters": 9
+            },
+            "samples_sha256": "234ea7d0fed9394cd1b9c3b158bfaca37c615bf9b1850c0f2b20dd33e5327e9e",
+            "unsupported_behavior": "continue",
+            "scope": "Cluster-balanced paired single-check effects; empirical support only. No population guarantee or repeated-intervention validation.",
+            "sha256": "699a69567fc332292da434b4f2c50f061be2833e820c3102091307444bc0d2e4"
+          }
+        }
+      ]
+    },
+    "joint_learned": {
+      "kind": "portfolio",
+      "entries": [
+        {
+          "id": "fixed_simple",
+          "body": "if result is None or target is None or result.reached or result.terminated or result.truncated:\n    return result\nif state.terminated or state.truncated or state.arm != arm or budget < 1:\n    return result\nsteps = min(6, int(budget))\nresult = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\nreturn result",
+          "model": {
+            "schema": "recovery-applicability-tree-v1",
+            "body_sha256": "6cc13197f78dd62ae1123996c89c3df43a332b6f2a69dc1ca39d6a46ff9df4a7",
+            "features": [
+              "reached",
+              "fraction_cap_used",
+              "residual_in_action_units",
+              "closed_jaw",
+              "cached_holding",
+              "cached_age_fraction",
+              "remaining_fraction",
+              "two_arm_fraction"
+            ],
+            "tree": {
+              "kind": "split",
+              "feature": 2,
+              "threshold": 0.42487276932328416,
+              "left": {
+                "kind": "split",
+                "feature": 2,
+                "threshold": 0.08230428113945044,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.018301457925202165,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": -0.01999999999999999,
+                    "samples": 30,
+                    "clusters": 9,
+                    "positive_clusters": 0,
+                    "intervene": false
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": -0.022857142857142833,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 0,
+                    "intervene": false
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.03249999999999997,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              },
+              "right": {
+                "kind": "split",
+                "feature": 3,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.7968899063954781,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9899999999999999,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9620000000000001,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.025000000000000022,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              }
+            },
+            "support": {
+              "lower": [
+                0.0,
+                0.25,
+                0.00015317534385781453,
+                0.0,
+                0.0,
+                0.0,
+                0.02,
+                0.5
+              ],
+              "upper": [
+                1.0,
+                1.0,
+                1.3084875479462523,
+                1.0,
+                1.0,
+                0.46,
+                0.88,
+                1.0
+              ],
+              "margins": [
+                0.0,
+                0.2,
+                0.5,
+                0.0,
+                0.0,
+                0.1,
+                0.15,
+                0.0
+              ]
+            },
+            "fit": {
+              "max_depth": 3,
+              "min_leaf_clusters": 2,
+              "margin": 0.0,
+              "samples": 40,
+              "clusters": 9
+            },
+            "samples_sha256": "3ead00f6199c8ddd52946dff6f1438f93db535bb64a4b0fc9e18646a1723d366",
+            "unsupported_behavior": "continue",
+            "scope": "Cluster-balanced paired single-check effects; empirical support only. No population guarantee or repeated-intervention validation.",
+            "sha256": "0d0f4836ee0eefe798e01b179cec8e921f9c0b9f2d60103eff56fecf53a1dd60"
+          }
+        },
+        {
+          "id": "fixed_historical",
+          "body": "if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\n    return result\nif gripper < 0 and not state.holding:\n    return result\nprogress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz)-np.asarray(target))\nif progress <= 0.0002*state.world_scale*max(1, result.steps_used):\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.arm != arm or state.terminated or state.truncated or remaining < 2:\n    return result\nendpoint = np.asarray(target, dtype=float)\ndistance = np.linalg.norm(endpoint-np.asarray(state.tip_pos))\nif distance <= max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale):\n    return result\nif gripper >= 0:\n    if state.holding or state.grasp_point is None or np.linalg.norm(endpoint-np.asarray(state.grasp_point)) > 0.01*state.world_scale:\n        return result\n    steps = min(6, remaining-20)\nelse:\n    if not state.holding:\n        return result\n    fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale\n    if fixture:\n        if np.linalg.norm(endpoint[:2]-np.asarray(state.place_point)[:2]) > 0.005*state.world_scale or endpoint[2] <= state.place_point[2]+0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-7)\n    else:\n        if np.linalg.norm(endpoint-np.asarray(state.desired_goal)) > 0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-1)\nrepair_speed = min(speed, 0.004*state.world_scale) if speed is not None else 0.004*state.world_scale\nif steps < 1 or repair_speed <= 0 or distance > steps*repair_speed*0.6:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\nreturn result",
+          "model": {
+            "schema": "recovery-applicability-tree-v1",
+            "body_sha256": "609ded4a292f2663e451e29cfe80d6a13a38fb3490f52c89d883337713d565b0",
+            "features": [
+              "reached",
+              "fraction_cap_used",
+              "residual_in_action_units",
+              "closed_jaw",
+              "cached_holding",
+              "cached_age_fraction",
+              "remaining_fraction",
+              "two_arm_fraction"
+            ],
+            "tree": {
+              "kind": "split",
+              "feature": 2,
+              "threshold": 0.42487276932328416,
+              "left": {
+                "kind": "split",
+                "feature": 0,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "leaf",
+                  "mean_effect": -0.029999999999999916,
+                  "samples": 3,
+                  "clusters": 3,
+                  "positive_clusters": 0,
+                  "intervene": false
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.019999999999999983,
+                  "samples": 31,
+                  "clusters": 9,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              },
+              "right": {
+                "kind": "split",
+                "feature": 3,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.7968899063954781,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9825,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": 0.5479999999999999,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 1,
+                    "intervene": false
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.020000000000000018,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              }
+            },
+            "support": {
+              "lower": [
+                0.0,
+                0.25,
+                0.00015317534385781453,
+                0.0,
+                0.0,
+                0.0,
+                0.02,
+                0.5
+              ],
+              "upper": [
+                1.0,
+                1.0,
+                1.3084875479462523,
+                1.0,
+                1.0,
+                0.46,
+                0.88,
+                1.0
+              ],
+              "margins": [
+                0.0,
+                0.2,
+                0.5,
+                0.0,
+                0.0,
+                0.1,
+                0.15,
+                0.0
+              ]
+            },
+            "fit": {
+              "max_depth": 3,
+              "min_leaf_clusters": 2,
+              "margin": 0.0,
+              "samples": 40,
+              "clusters": 9
+            },
+            "samples_sha256": "234ea7d0fed9394cd1b9c3b158bfaca37c615bf9b1850c0f2b20dd33e5327e9e",
+            "unsupported_behavior": "continue",
+            "scope": "Cluster-balanced paired single-check effects; empirical support only. No population guarantee or repeated-intervention validation.",
+            "sha256": "699a69567fc332292da434b4f2c50f061be2833e820c3102091307444bc0d2e4"
+          }
+        },
+        {
+          "id": "generated_0",
+          "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nstart_step = state.step\navailable = int(min(budget, state.steps_left))\nendpoint = np.asarray(target, dtype=float).copy()\ntip = np.asarray(state.tip_pos, dtype=float)\neps = float(tol) if tol is not None else 0.02 * u\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - np.asarray(state.desired_goal)[:2]) > 0.02 * u\napproach = gripper >= 0 and not state.holding and state.grasp_point is not None\nif approach:\n    grasp = np.asarray(state.grasp_point, dtype=float)\n    if np.linalg.norm(endpoint - grasp) > 0.2 * u:\n        return result\n    if np.linalg.norm(tip[:2] - grasp[:2]) > 0.3 * u or tip[2] < grasp[2] - eps:\n        return result\n    if np.linalg.norm(tip - grasp) <= eps and result.angle_reached:\n        return result\n    endpoint = grasp.copy()\n    if state.n_arms > 1:\n        reserve = 32\n    else:\n        lifted = grasp.copy()\n        lifted[2] += 3.5 * u\n        travel = np.linalg.norm(place[:2] - grasp[:2]) if fixture else np.linalg.norm(place - lifted)\n        travel_speed = 0.8 * u if fixture else 0.4 * u\n        reserve = 4 + 9 + int(math.ceil(travel / travel_speed)) + (6 if fixture else 0) + 1\n    clip = min(0.4 * u, float(speed)) if speed is not None else 0.4 * u\n    command = 1\nelse:\n    if gripper >= 0 or not state.holding or result.reached:\n        return result\n    if fixture:\n        if np.linalg.norm(endpoint[:2] - place[:2]) > 0.5 * u or endpoint[2] < place[2] + u:\n            return result\n        reserve = 7\n    else:\n        if np.linalg.norm(endpoint - place) > 0.5 * u:\n            return result\n        reserve = 2\n    clip = min(0.7 * u, float(speed)) if speed is not None else 0.4 * u\n    command = -1\nif clip <= 0 or available <= reserve:\n    return result\nlimit = min(8, available - reserve)\nfor attempt in range(4):\n    if state.terminated or state.truncated:\n        return result\n    spent = state.step - start_step\n    left = int(min(state.steps_left, available - spent))\n    steps = min(2, limit - spent, left - reserve)\n    if steps < 1:\n        return result\n    if approach:\n        if state.holding or state.grasp_point is None:\n            return result\n        live = np.asarray(state.grasp_point, dtype=float)\n        if np.linalg.norm(live - endpoint) > 0.2 * u:\n            return result\n        endpoint = live.copy()\n    elif not state.holding:\n        return result\n    before_tip = np.asarray(state.tip_pos, dtype=float)\n    result = robo.move_to(endpoint.tolist(), gripper=command, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=clip, max_steps=int(steps))\n    state = robo.state(arm=arm)\n    if result.terminated or result.truncated or state.terminated or state.truncated:\n        return result\n    if result.reached:\n        return result\n    if np.linalg.norm(np.asarray(state.tip_pos) - before_tip) < 0.01 * u:\n        return result\nreturn result",
+          "model": {
+            "schema": "recovery-applicability-tree-v1",
+            "body_sha256": "03e19ede5d31ade82ff683639f47a8093534a4db7bea6733779344ac3a6d70b3",
+            "features": [
+              "reached",
+              "fraction_cap_used",
+              "residual_in_action_units",
+              "closed_jaw",
+              "cached_holding",
+              "cached_age_fraction",
+              "remaining_fraction",
+              "two_arm_fraction"
+            ],
+            "tree": {
+              "kind": "split",
+              "feature": 2,
+              "threshold": 0.42487276932328416,
+              "left": {
+                "kind": "leaf",
+                "mean_effect": -0.019999999999999973,
+                "samples": 34,
+                "clusters": 9,
+                "positive_clusters": 0,
+                "intervene": false
+              },
+              "right": {
+                "kind": "split",
+                "feature": 3,
+                "threshold": 0.5,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.7968899063954781,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": 0.9449999999999998,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 2,
+                    "intervene": true
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": 0.538,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 1,
+                    "intervene": false
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.020000000000000018,
+                  "samples": 2,
+                  "clusters": 2,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              }
+            },
+            "support": {
+              "lower": [
+                0.0,
+                0.25,
+                0.00015317534385781453,
+                0.0,
+                0.0,
+                0.0,
+                0.02,
+                0.5
+              ],
+              "upper": [
+                1.0,
+                1.0,
+                1.3084875479462523,
+                1.0,
+                1.0,
+                0.46,
+                0.88,
+                1.0
+              ],
+              "margins": [
+                0.0,
+                0.2,
+                0.5,
+                0.0,
+                0.0,
+                0.1,
+                0.15,
+                0.0
+              ]
+            },
+            "fit": {
+              "max_depth": 3,
+              "min_leaf_clusters": 2,
+              "margin": 0.0,
+              "samples": 40,
+              "clusters": 9
+            },
+            "samples_sha256": "4c5a1dfa84c0a6dbed2b2f3fd6bf79082a8afee1ca38367ae5aa24ea555f4b03",
+            "unsupported_behavior": "continue",
+            "scope": "Cluster-balanced paired single-check effects; empirical support only. No population guarantee or repeated-intervention validation.",
+            "sha256": "cef6e994c2e98032fa81afbfef9df3dbcd14ab8362b4f4811f3e676b0d1b8397"
+          }
+        },
+        {
+          "id": "generated_1",
+          "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nif state.n_arms != 1 or gripper >= 0 or state.holding or state.grasp_point is None:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nendpoint = np.asarray(target, dtype=float).copy()\norigin = np.asarray(result.start_xyz, dtype=float)\ntip = np.asarray(state.tip_pos, dtype=float)\ngrasp = np.asarray(state.grasp_point, dtype=float).copy()\neps = float(tol) if tol is not None else 0.02 * u\nif endpoint[2] - origin[2] < 0.5 * u or np.linalg.norm(endpoint[:2] - origin[:2]) > 0.2 * u:\n    return result\nif tip[2] - grasp[2] < u or np.linalg.norm(tip[:2] - grasp[:2]) > 0.15 * u:\n    return result\nif np.linalg.norm(endpoint[:2] - grasp[:2]) > 0.2 * u:\n    return result\nif endpoint[2] - grasp[2] < 1.5 * u or endpoint[2] - grasp[2] > 4 * u:\n    return result\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - np.asarray(state.desired_goal)[:2]) > 0.02 * u\nif fixture:\n    reserve = int(math.ceil(np.linalg.norm(place[:2] - endpoint[:2]) / (0.8 * u))) + 6\nelse:\n    reserve = int(math.ceil(np.linalg.norm(place - endpoint) / (0.4 * u))) + 2\nreserve = max(8, reserve)\nstart_step = state.step\navailable = int(min(budget, state.steps_left))\nlift_steps = int(math.ceil(np.linalg.norm(endpoint - grasp) / u))\ndown_steps = int(math.ceil(np.linalg.norm(tip - grasp) / u)) + 1\nif lift_steps > 5 or down_steps > 6:\n    return result\nif available < reserve + down_steps + 3 + lift_steps:\n    return result\nalign_yaw = yaw\nif result.rot_kind == 'yaw' and state.object_yaw is not None:\n    a = float(state.object_yaw)\n    current = float(state.tip_euler[2])\n    choices = [a, a + math.pi]\n    errors = [abs(math.atan2(math.sin(v - current), math.cos(v - current))) for v in choices]\n    align_yaw = choices[0] if errors[0] <= errors[1] else choices[1]\n    if min(errors) > 0.35:\n        return result\nresult = robo.move_to(grasp.tolist(), gripper=1, arm=arm, target_yaw=align_yaw, target_pitch=pitch, tol=tol, step_clip=u, max_steps=down_steps)\nstate = robo.state(arm=arm)\nif result.terminated or result.truncated or state.terminated or state.truncated:\n    return result\nleft = int(min(state.steps_left, available - (state.step - start_step)))\nif not result.reached or not result.angle_reached or state.grasp_point is None:\n    return result\nif np.linalg.norm(np.asarray(state.tip_pos) - np.asarray(state.grasp_point)) > max(eps, 0.04 * u):\n    return result\nif left < reserve + 3 + lift_steps:\n    return result\nclosure = robo.set_gripper(True, arm=arm, steps=3)\nstate = robo.state(arm=arm)\nif closure.terminated or closure.truncated or state.terminated or state.truncated:\n    return result\nleft = int(min(state.steps_left, available - (state.step - start_step)))\nsteps = min(5, left - reserve)\nif steps < lift_steps:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=-1, arm=arm, target_yaw=None, target_pitch=None, tol=tol, step_clip=u, max_steps=int(steps))\nstate = robo.state(arm=arm)\nif result.terminated or result.truncated or state.terminated or state.truncated:\n    return result\nif not state.holding:\n    return result\nreturn result",
+          "model": {
+            "schema": "recovery-applicability-tree-v1",
+            "body_sha256": "363e3cf7cb8f7e597a922f2009675d0be97d4439d90e05828b3d9d734dd67832",
+            "features": [
+              "reached",
+              "fraction_cap_used",
+              "residual_in_action_units",
+              "closed_jaw",
+              "cached_holding",
+              "cached_age_fraction",
+              "remaining_fraction",
+              "two_arm_fraction"
+            ],
+            "tree": {
+              "kind": "split",
+              "feature": 1,
+              "threshold": 0.5416666666666667,
+              "left": {
+                "kind": "split",
+                "feature": 7,
+                "threshold": 0.75,
+                "left": {
+                  "kind": "split",
+                  "feature": 2,
+                  "threshold": 0.0013656952521654935,
+                  "left": {
+                    "kind": "leaf",
+                    "mean_effect": -0.019999999999999962,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 0,
+                    "intervene": false
+                  },
+                  "right": {
+                    "kind": "leaf",
+                    "mean_effect": 0.4400000000000001,
+                    "samples": 2,
+                    "clusters": 2,
+                    "positive_clusters": 1,
+                    "intervene": false
+                  }
+                },
+                "right": {
+                  "kind": "leaf",
+                  "mean_effect": -0.02000000000000002,
+                  "samples": 8,
+                  "clusters": 3,
+                  "positive_clusters": 0,
+                  "intervene": false
+                }
+              },
+              "right": {
+                "kind": "leaf",
+                "mean_effect": -0.019999999999999987,
+                "samples": 28,
+                "clusters": 9,
+                "positive_clusters": 0,
+                "intervene": false
+              }
+            },
+            "support": {
+              "lower": [
+                0.0,
+                0.25,
+                0.00015317534385781453,
+                0.0,
+                0.0,
+                0.0,
+                0.02,
+                0.5
+              ],
+              "upper": [
+                1.0,
+                1.0,
+                1.3084875479462523,
+                1.0,
+                1.0,
+                0.46,
+                0.88,
+                1.0
+              ],
+              "margins": [
+                0.0,
+                0.2,
+                0.5,
+                0.0,
+                0.0,
+                0.1,
+                0.15,
+                0.0
+              ]
+            },
+            "fit": {
+              "max_depth": 3,
+              "min_leaf_clusters": 2,
+              "margin": 0.0,
+              "samples": 40,
+              "clusters": 9
+            },
+            "samples_sha256": "a9a86be148c2175565c5cdf5d538c3dd9d612bf99e83a055b960325484ebfdd2",
+            "unsupported_behavior": "continue",
+            "scope": "Cluster-balanced paired single-check effects; empirical support only. No population guarantee or repeated-intervention validation.",
+            "sha256": "20e51a0845f8d6d9ee0cef550e5c33c66cbaa810bd11e5d766a562ba1cab43bb"
+          }
+        }
+      ]
+    },
+    "generated_fixed": {
+      "kind": "body",
+      "body_id": "fixed_simple",
+      "fixed_monitor": "bool(result is not None and target is not None and state.arm == arm and not (state.terminated or state.truncated or result.terminated or result.truncated) and ((gripper >= 0 and not state.holding and state.grasp_point is not None and not result.reached and np.linalg.norm(np.asarray(target)-np.asarray(state.grasp_point)) <= 0.01*state.world_scale and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale)) or (gripper < 0 and state.holding and not result.reached and np.linalg.norm(np.asarray(state.tip_pos)-np.asarray(target)) > max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale) and ((state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(state.place_point)[:2]) <= 0.005*state.world_scale and target[2] > state.place_point[2]+0.005*state.world_scale) or ((state.place_point is None or np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) <= 0.0002*state.world_scale) and np.linalg.norm(np.asarray(target)-np.asarray(state.desired_goal)) <= 0.005*state.world_scale))) or (gripper < 0 and not state.holding and state.grasp_point is not None and target[2]-result.start_xyz[2] > 0.01*state.world_scale and np.linalg.norm(np.asarray(target)[:2]-np.asarray(result.start_xyz)[:2]) <= 0.003*state.world_scale and state.tip_pos[2]-state.grasp_point[2] > 0.01*state.world_scale)))"
+    }
+  },
+  "fixed_selection": "fixed_simple__historical",
+  "fixed_scores": {
+    "fixed_simple__always": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 2.14,
+      "resource_cost": 1.8599999999999999,
+      "unknown_cost_cases": 0
+    },
+    "fixed_simple__simple": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 6,
+      "regressions": 0,
+      "utility": 4.21,
+      "resource_cost": 1.79,
+      "unknown_cost_cases": 0
+    },
+    "fixed_simple__historical": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 6,
+      "regressions": 0,
+      "utility": 4.21,
+      "resource_cost": 1.79,
+      "unknown_cost_cases": 0
+    },
+    "fixed_historical__always": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 2.13,
+      "resource_cost": 1.87,
+      "unknown_cost_cases": 0
+    },
+    "fixed_historical__simple": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 6,
+      "regressions": 0,
+      "utility": 4.18,
+      "resource_cost": 1.8200000000000003,
+      "unknown_cost_cases": 0
+    },
+    "fixed_historical__historical": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 6,
+      "regressions": 0,
+      "utility": 4.18,
+      "resource_cost": 1.8200000000000003,
+      "unknown_cost_cases": 0
+    },
+    "generated_0__always": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 4,
+      "regressions": 0,
+      "utility": 2.12,
+      "resource_cost": 1.88,
+      "unknown_cost_cases": 0
+    },
+    "generated_0__simple": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 6,
+      "regressions": 0,
+      "utility": 4.17,
+      "resource_cost": 1.83,
+      "unknown_cost_cases": 0
+    },
+    "generated_0__historical": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 6,
+      "regressions": 0,
+      "utility": 4.17,
+      "resource_cost": 1.83,
+      "unknown_cost_cases": 0
+    },
+    "generated_1__always": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 3,
+      "regressions": 0,
+      "utility": 1.105,
+      "resource_cost": 1.895,
+      "unknown_cost_cases": 0
+    },
+    "generated_1__simple": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 3,
+      "regressions": 0,
+      "utility": 1.1950000000000003,
+      "resource_cost": 1.8049999999999997,
+      "unknown_cost_cases": 0
+    },
+    "generated_1__historical": {
+      "eligible": true,
+      "episodes": 6,
+      "successes": 3,
+      "regressions": 0,
+      "utility": 1.185,
+      "resource_cost": 1.815,
+      "unknown_cost_cases": 0
+    }
+  },
+  "learned_dispositions": {
+    "fixed_library_learned": {
+      "status": "learned_portfolio",
+      "body_ids": [
+        "fixed_simple",
+        "fixed_historical"
+      ]
+    },
+    "joint_learned": {
+      "status": "learned_portfolio",
+      "body_ids": [
+        "fixed_simple",
+        "fixed_historical",
+        "generated_0",
+        "generated_1"
+      ]
+    }
+  },
+  "selection_rule": "Fixed-trigger arm chooses among all four bodies and three prespecified guards using calibration only: eligible, successes, regressions, utility, identifier. Learned portfolios are not filtered on calibration success.",
+  "scope": "All screening programs frozen before any screening rollout; incomplete fitting uses a disclosed baseline fallback, never a successful learned-method claim.",
+  "sha256": "49a9b384c4f03c4d804a5d0734ed4b33c530921ae0ac759748a81794de726d0a"
+}

@@ -11,7 +11,7 @@ from repro.program_learning.artifacts import read, write_new, sha, seal, verify_
 from repro.program_learning.budget import BudgetLedger
 from repro.program_learning.proposals import propose
 from repro.paired.suite import suite_lock
-from repro.recovery_joint.feedback import from_pilot, request
+from repro.recovery_joint.feedback import from_published_pilot, request
 from repro.recovery_joint.proposal import TOOL, validate_population
 from repro.recovery_joint.compiler import application, body_digest
 from repro.recovery_joint.model_audit import audit as model_audit
@@ -29,7 +29,7 @@ ARMS = ('matched', 'no_new_feedback')
 def implementation():
     files = [Path(__file__).resolve(),
              *[ROOT/'repro/recovery_joint'/name for name in
-               ('__init__.py', 'feedback.py', 'proposal.py', 'compiler.py', 'applicability.py', 'model_audit.py')]]
+               ('__init__.py', 'feedback.py', 'publication.py', 'proposal.py', 'compiler.py', 'applicability.py', 'model_audit.py')]]
     return {'native_base': native_implementation(),
             'joint_refinement': {p.relative_to(ROOT).as_posix(): sha(p) for p in files}}
 
@@ -68,11 +68,11 @@ def validate_new_population(value, view):
 
 
 def prepare(out):
-    # One complete reconstruction before exporting. Subsequent stages verify
-    # the exact frozen donor inventory instead of repeating expensive fitting
-    # and native replay. No audit condition is weakened or selectively skipped.
+    # Require the full audit and all donor bytes to be published unchanged.
+    # Subsequent stages verify the exact frozen inventory; native replay need
+    # not be repeated for the identical already audited snapshot.
     before = inventory(PILOT)
-    export = from_pilot(PILOT, AUDIT, read(CONTEXT)['api_reference'])
+    export = from_published_pilot(PILOT, AUDIT, read(CONTEXT)['api_reference'])
     verify_inventory(PILOT, before)
     planned = planned_requests(export['views'])
     objects, proof = read(PILOT/'objects.json'), read(AUDIT)

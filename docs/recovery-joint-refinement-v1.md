@@ -34,7 +34,16 @@ failure remains visible. This stage performs zero native robot rollouts.
 
 ## Evidence and accounting
 
-Preparation requires the completed joint pilot's full reconstructed audit.
+Preparation requires the completed joint pilot's full reconstructed audit and
+raw donor data to be published together. It verifies the exact bytes of every
+donor file, the audit, declared external inputs and pinned implementation against
+one immutable published Git commit. A missing, added or changed donor file
+prevents export. The complete native audit is not rerun for identical published
+bytes; the original reconstruction entry point remains available to reviewers.
+Raw donor data always require exact bytes. Repository Python/documentation
+sources may have Git's CRLF/LF checkout difference only; each such case records
+both digests, and the working source must still match the original frozen
+execution digest exactly. No experiment source is rewritten to normalize it.
 The exporter enforces training-only feedback and body/label/model bindings.
 The prompt encoder retains all evidence without numerical rounding or
 favorable-row selection. Record an immutable inventory of all terminal donor

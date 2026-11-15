@@ -1,8 +1,8 @@
 """Exact-body training feedback for a subsequent synthesis step.
 
-This is a prompt builder, not an evaluated joint improvement algorithm. The
-pilot loader requires a matching freshly reconstructed study audit, including
-failed executions. Calibration and screening outcomes never enter either view.
+This is a prompt builder, not an evaluated joint improvement algorithm. Pilot
+loaders require a full study audit, reconstructed now or bound to the exact
+published snapshot, including failures. Held-out outcomes never enter a view.
 """
 import copy
 import json
@@ -215,6 +215,12 @@ def from_pilot(out, audit_path, api_reference):
     proof = read(audit_path)
     if not proof.get('audit_valid') or proof != reconstruct(out):
         raise ValueError('matching current full pilot audit required')
+    return _pilot_views(out, audit_path, api_reference,
+                        'Current full pilot audit reconstructed; only development evidence exported. No new model request.')
+
+
+def _pilot_views(out, audit_path, api_reference, scope):
+    """Extract views only after the caller establishes the audit's provenance."""
     m = verify_seal(read(out/'manifest.json'))
     objects = read(out/'objects.json')
     records, probes, sources = {}, {}, {}
@@ -235,4 +241,48 @@ def from_pilot(out, audit_path, api_reference):
     result = views(objects, sources, api_reference, m['cases'], records, probes)
     return {'views': result, 'host': {'pilot_manifest_sha256': m['sha256'], 'pilot_audit_sha256': sha(audit_path),
             'pilot_terminal_sha256': sha(out/'results.json'),
-            'scope': 'Current full pilot audit reconstructed; only development evidence exported. No new model request.'}}
+            'scope': scope}}
+
+
+def from_published_pilot(out, audit_path, api_reference):
+    """Use the exact published audited snapshot without repeating native replay.
+
+    Every donor file, the audit, all declared external inputs and the pinned
+    implementation must match the immutable published commit. The existing
+    from_pilot entry point remains available for a new full reconstruction.
+    """
+    from repro.program_learning.artifacts import ROOT
+    from .publication import verify_published_files
+    from scripts.run_recovery_joint_pilot import verify as verify_pilot
+    from scripts.report_recovery_joint_pilot import __file__ as auditor_file
+    m = verify_pilot(out)
+    proof, terminal = read(audit_path), read(out/'results.json')
+    if (not proof.get('audit_valid') or proof['manifest_sha256'] != m['sha256']
+            or proof['terminal_sha256'] != sha(out/'results.json')
+            or proof['auditor_sha256'] != sha(auditor_file)
+            or terminal['status'] != 'finished' or terminal['manifest_sha256'] != m['sha256']
+            or terminal['budget']['unsettled']):
+        raise ValueError('matching completed published pilot audit required')
+    files = {p.relative_to(ROOT).as_posix(): sha(p) for p in out.rglob('*')
+             if p.is_file() and p.name != '.suite.lock'}
+    files[audit_path.relative_to(ROOT).as_posix()] = sha(audit_path)
+    for rel, expected in m['external_inputs'].items():
+        files[rel] = expected
+    def pinned(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(value, dict):
+                    pinned(value)
+                elif (isinstance(value, str) and len(value) == 64 and (ROOT/key).is_file()
+                      and (ROOT/key).resolve().is_relative_to(ROOT)):
+                    files[key] = value
+    pinned(m['implementation'])
+    source_text = [p for p in files if p.startswith(('repro/', 'scripts/', 'docs/'))
+                   and p.endswith(('.py', '.md'))]
+    publication = verify_published_files(ROOT, files,
+                                         complete_directories=(out.relative_to(ROOT).as_posix(),),
+                                         normalized_text_paths=source_text)
+    result = _pilot_views(out, audit_path, api_reference,
+        'Published complete study audit and exact donor snapshot verified; only development evidence exported. No new model request.')
+    result['host']['publication'] = publication
+    return result
