@@ -26,7 +26,7 @@ from scripts import run_recovery_independent_search as runner
 from scripts import run_adaptive_monitor_factorial as selector
 from scripts.run_recovery_fixed_pool import published
 
-PROTOCOL = ROOT/'docs/recovery-search-resumption-v1.md'
+PROTOCOL = ROOT/'docs/recovery-search-resumption-v2.md'
 ORIGINAL_EXECUTE = engine.execute_one
 ORIGINAL_PROPOSE = runner.propose
 ORIGINAL_LEDGER_INIT = BudgetLedger.__init__
@@ -34,7 +34,10 @@ ORIGINAL_LEDGER_INIT = BudgetLedger.__init__
 
 def write_equal(path, value):
     if Path(path).exists():
-        if read(path) != value:
+        # Match write_new's JSON representation: integer map keys become text.
+        # Canonical digests also distinguish booleans from equal-valued numbers.
+        normalized = json.loads(json.dumps(value, ensure_ascii=False, allow_nan=False))
+        if digest(read(path)) != digest(normalized):
             raise ValueError('resumed deterministic artifact differs: '+str(path))
     else:
         write_new(path, value)
@@ -159,10 +162,28 @@ def missing_process_record(manifest_sha256):
                      'This nonzero-status marker makes the legacy validity check false; inner result remains unchanged.'}
 
 
-def prepare(out, continuation):
+def previous_record(previous, out):
+    if previous is None:
+        return None
+    previous = previous.resolve()
+    if not previous.is_relative_to(ROOT/'runs'):
+        raise ValueError('previous continuation must be under runs')
+    m = verify_seal(read(previous/'manifest.json'))
+    r = read(previous/'reconciled.json')
+    if (m['source_root'] != out.relative_to(ROOT).as_posix()
+            or r['resume_manifest_sha256'] != m['sha256']
+            or (previous/'results.json').exists()):
+        raise ValueError('previous continuation source or stopped state differs')
+    return {'root': previous.relative_to(ROOT).as_posix(),
+            'manifest_file_sha256': sha(previous/'manifest.json'),
+            'reconciled_file_sha256': sha(previous/'reconciled.json')}
+
+
+def prepare(out, continuation, previous=None):
     if live_owners(out):
         raise ValueError('search still has a live owner or native worker')
     with suite_lock(out):
+        prior_continuation = previous_record(previous, out)
         m = runner.verify_inputs(out)
         if (out/'results.json').exists():
             raise ValueError('search already has a terminal result')
@@ -204,14 +225,15 @@ def prepare(out, continuation):
         continuation.mkdir(parents=True, exist_ok=False)
         write_new(continuation/'prior-budgets.json', budgets)
         write_new(continuation/'manifest.json', seal({
-            'schema': 'recovery-search-resumption-v1', 'source_root': out.relative_to(ROOT).as_posix(),
+            'schema': 'recovery-search-resumption-v2', 'source_root': out.relative_to(ROOT).as_posix(),
+            'previous_continuation': prior_continuation,
             'source_manifest_sha256': m['sha256'], 'source_implementation': m['implementation'],
             'implementation': {Path(__file__).relative_to(ROOT).as_posix(): sha(__file__)},
             'protocol': {'path': PROTOCOL.relative_to(ROOT).as_posix(), 'sha256': sha(PROTOCOL)},
             'prior_budgets_sha256': sha(continuation/'prior-budgets.json'), 'anchors': anchors,
             'pending': list(located.values()), 'additional_budget': {'rollout': 0, 'model_call': 0},
             'scope': 'Exact deterministic replay of existing artifacts, then the unmodified remaining search schedule. '
-                     'No repeated native trials or model requests; two observed incomplete outer receipts are not certified successes.'}))
+                     'No repeated native trials or model requests; incomplete outer receipts are not certified successes.'}))
         print(json.dumps({'prepared': True, 'pending_native_records': len(located), 'anchored_files': len(anchors),
                           'prior_rollouts': sum(b['consumed']['rollout'] for b in budgets.values()),
                           'prior_model_requests': sum(b['consumed']['model_call'] for b in budgets.values())}))
@@ -224,6 +246,9 @@ def run(continuation):
         raise ValueError('search still has a live owner or native worker')
     published(continuation, 'manifest.json')
     with suite_lock(out):
+        prior = m.get('previous_continuation')
+        if prior is not None and previous_record(ROOT/prior['root'], out) != prior:
+            raise ValueError('previous continuation provenance changed')
         if (m['implementation'] != {Path(__file__).relative_to(ROOT).as_posix(): sha(__file__)}
                 or sha(ROOT/m['protocol']['path']) != m['protocol']['sha256']
                 or sha(continuation/'prior-budgets.json') != m['prior_budgets_sha256']
@@ -270,6 +295,7 @@ def run(continuation):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path)
+    parser.add_argument('--previous', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--run', action='store_true')
     args = parser.parse_args()
@@ -279,7 +305,7 @@ def main():
     if args.run:
         run(continuation)
     elif args.source is not None:
-        prepare(args.source.resolve(), continuation)
+        prepare(args.source.resolve(), continuation, args.previous)
     else:
         parser.error('--source is required for preparation')
 

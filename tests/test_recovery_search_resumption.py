@@ -37,6 +37,39 @@ class SearchResumptionTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 other.open('xb')
 
+    def test_numeric_history_keys_follow_json_representation_without_rewriting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'histories.json'
+            value = {0: [{'valid': True, 'score': 0.0}], 1: []}
+            write_new(path, value)
+            before = sha(path)
+            write_equal(path, value)
+            self.assertEqual(sha(path), before)
+            with self.assertRaisesRegex(ValueError, 'differs'):
+                write_equal(path, {0: [{'valid': 1, 'score': 0.0}], 1: []})
+            with self.assertRaisesRegex(ValueError, 'differs'):
+                write_equal(path, {0: [{'valid': True, 'score': 1.0}], 1: []})
+            self.assertEqual(sha(path), before)
+
+    def test_actual_seed_history_reconstructs_without_a_native_trial(self):
+        out = ROOT/'runs/recovery-independent-search-v1-20261115'
+        target = out/'learning/seed/histories.json'
+        if not target.exists():
+            self.skipTest('recorded seed history unavailable')
+        manifest = read(out/'manifest.json')
+        histories = {i: [] for i in range(3)}
+        for case in manifest['cases']:
+            if case['split'] != 'development':
+                continue
+            pair_path = out/'acquisition/seed/warm'/case['id']/'pair.json'
+            pair = read(pair_path)
+            histories[case['program']].append({'candidate': case['condition'], **pair['evidence'],
+                'pair_path': pair_path.relative_to(out).as_posix(), 'pair_sha256': sha(pair_path)})
+        self.assertNotEqual(read(target), histories)
+        before = sha(target)
+        write_equal(target, histories)
+        self.assertEqual(sha(target), before)
+
     def test_complete_inner_result_cannot_certify_an_unobserved_exit(self):
         process = missing_process_record('a'*64)
         result = {'status': 'completed', 'error': None}
