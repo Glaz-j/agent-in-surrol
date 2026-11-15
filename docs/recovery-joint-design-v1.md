@@ -1,0 +1,100 @@
+# Joint recovery behavior and applicability: implementation design
+
+Status: prototype components, not a frozen experimental protocol and not an
+evaluated new algorithm. The completed historical study, running fixed candidate
+bank, checkpoint coverage diagnostic and frozen independent-search protocol keep
+their existing implementations and budgets.
+
+## Learning object
+
+Hold base action edits and checkpoint layout fixed, initially using the strongest
+historical `actions_simple` base. For each recovery body, learn a separate
+applicability function from paired whole-continuation outcomes. A model proposal
+can replace actual recovery behavior, including multiple motions, gripper actions
+and observations. It cannot rewrite the source continuation or the evaluator.
+
+The first implementation uses a small cluster-balanced regression tree as the
+applicability learner. Trees, counterfactual labels and generated robot recovery
+code are existing mechanisms, not claimed new contributions. The research
+hypothesis concerns the joint update loop and transfer beyond a fixed behavior
+library; [the novelty audit](recovery-discovery-novelty-audit-v1.md) defines the
+necessary competing mechanisms.
+
+## Native-compatible compilation
+
+`repro/recovery_joint/compiler.py` changes only a candidate's recovery body and
+monitor expression. Source action edits, statement sequence, continuation and
+checkpoint layout are unchanged. Both fixed and learned triggers use the
+existing fixed-check transport and pay for a fresh state query at every available
+checked boundary. This prototype therefore does not promise fewer observations
+or lower latency from avoiding checks.
+
+The applicability model reads eight public quantities: reached status, fraction
+of the action cap consumed, residual distance in action units, jaw command,
+cached holding state, cache age, remaining physical budget and arm count. Task
+names, seeds, absolute coordinates and checkpoint indices are absent from its
+features. The native ninth feature, whether the last action was a gripper action,
+is intentionally omitted because the existing monitor arguments do not expose
+an equivalent value. Its removal is explicit rather than approximated.
+
+Tree predicates compile into the existing monitor expression. Cache age is
+reconstructed from the cached state's remaining steps minus the current budget;
+the current fresh observation and the checkpoint occur at the same physical
+step. Tests compare the compiled predicate and tree predictor. Full native
+preflight is still required before a new study.
+
+Generated recovery code uses public local context, relative geometry and native
+budget checks. Identity/private fields, evaluator success flags and source-global
+variables are rejected. The existing candidate validator and native runtime
+remain responsible for additional code constraints. This is not a proof that
+all accepted programs generalize or that Python has been completely sandboxed.
+
+## Training labels must describe the body being fitted
+
+For each exact recovery body, use a compiled training candidate whose monitor
+is literally `True`. At a sampled reachable checkpoint, perform one fresh-state
+`check`, invoking that body, then run the remaining source with no further
+interventions. Compare with the same candidate under no interventions, preserving
+the exact initial state and physical prefix. Account for the full prefix, repair,
+suffix, observation queries and every failed attempt.
+
+Labels bind the exact body digest, `action=check`, `probe_monitor=True` and
+`continuation_policy=none`. The learner rejects mixed-body labels, direct-repair
+labels using stale state, or labels gated by an older monitor. In particular,
+the running historical coverage bank cannot simply be relabelled as training
+data for a new body's unconditional behavior: it retains the historical monitor.
+It diagnoses missed opportunities and informs the next acquisition protocol.
+
+Each scene cluster receives equal total fitting weight regardless of how many
+checkpoints were sampled. Tree leaves require support from multiple clusters;
+out-of-support inputs abstain from recovery. These are empirical modeling
+choices and must be applied equally to fixed-library and generated-body arms.
+They do not establish a safety or statistical coverage guarantee.
+
+## Joint loop to implement and evaluate
+
+1. Acquire paired point/body trials on a small, prespecified development split.
+   Cover reachable sites before treating an absence of positive labels as an
+   inability of the available behavior to recover.
+2. Fit each body's applicability and validate its repeated use in full episodes
+   on separate calibration scenes. Single-intervention benefits need not add up
+   when multiple repairs share a 50-step horizon.
+3. Give the generator the exact body, source suffix, paired outcomes and costs,
+   distinguishing uncovered states, harmful applicability and states where all
+   tested bodies fail. Generate new physical behavior for the latter, while
+   retaining the fixed base action/layout contract.
+4. Pay for new labels for every changed body, refit applicability and repeat
+   within a common discovery budget. Freeze winners before withheld evaluation.
+
+Required arms are simple recovery, fixed recovery library with learned
+applicability, generated bodies with fixed applicability, jointly generated
+bodies with learned applicability, and budget-matched unguided resampling.
+Use common body-learning components for the fixed-library comparator. Report
+all paid discovery, calibration and deployment cost, not just winning candidates.
+
+The body proposer, effect-tree learner and compiler are implemented. The paid
+joint-loop runner, complete study audit, native preflight, independent learned
+controller results and transfer study are not yet implemented or completed.
+The three independent searches already frozen elsewhere remain a separate
+test of the earlier search pipeline and must not be called repetitions of this
+new joint method.
