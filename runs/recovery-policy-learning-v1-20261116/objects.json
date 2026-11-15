@@ -1,0 +1,264 @@
+{
+  "base": {
+    "pair": {
+      "id": "bounded_completion_release_first",
+      "rationale": "This candidate deliberately shares the revised action, alarm and bounded endpoint-completion repair with the transition-cut candidate, while testing a cheaper release-first layout. The actual held-object failure had 11 steps remaining after an unfinished delivery, so completing an endpoint is a more directly supported intervention than restoring the previous live-offset correction. The failed grasp run, in contrast, consumed two repair invocations with zero physical steps; the revision removes its speculative empty-jaw reopen branch and retains an explicit post-lift missing-attachment alarm. Previous broader checkpoints added queries and repeated alarms without changing the supplied failed physical outcomes, and their fixed evaluation cost was higher despite the same 8/9 success count and zero observed regressions. This layout admits only two new cuts and ranks opportunities before release ahead of approach/closure cuts. It tests whether fewer observations can preserve useful late intervention opportunities; it does not assert native improvement or label every alarm in a successful control unnecessary.",
+      "policy_rules": [
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.8*CAP_UNIT)",
+          "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=1.0*CAP_UNIT)",
+          "selection": "all",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_UNIT": "pure_expression"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.3*CAP_UNIT)",
+          "after": "robo.move_to(CAP_TARGET, gripper=1, step_clip=0.4*CAP_UNIT)",
+          "selection": "all",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_UNIT": "pure_expression"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP)",
+          "after": "robo.move_to(CAP_TARGET, gripper=-1, max_steps=CAP_CAP+3)",
+          "selection": "last",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_CAP": "number"
+          }
+        },
+        {
+          "before": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP)",
+          "after": "robo.move_to(CAP_TARGET, -1, max_steps=CAP_CAP+3)",
+          "selection": "last",
+          "capture_types": {
+            "CAP_TARGET": "expression",
+            "CAP_CAP": "number"
+          }
+        }
+      ],
+      "monitor_expression": "bool(result is not None and target is not None and not result.reached and state.arm == arm and not state.terminated and not state.truncated and not result.terminated and not result.truncated and budget > 0)",
+      "repair_body": "if result is None or target is None or result.reached or result.terminated or result.truncated:\n    return result\nif state.terminated or state.truncated or state.arm != arm or budget < 1:\n    return result\nsteps = min(6, int(budget))\nresult = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\nreturn result",
+      "failure_boundary": "Reducing the cut limit to two can omit a receiving-arm approach checkpoint, especially when earlier lexical sites tie. An outer compound successor is only a structural opportunity, not proof that release is next, and no cut can inspect its interior. Original cell endings remain and can still duplicate observations. The pair does not retry a failed lift or correct held-object offsets after a reached move, so some alarms remain unresolved and some failures may remain silent. Endpoint continuation cannot repair a bad original plan. The retained action rewrites and budget reserves are not validated under every attenuation or workspace limit; a repair can still consume the budget needed by unchanged source statements. Cached-state guards can conservatively decline repair before refreshing, while fresh-state queries still cost resources. Reusing the original target avoids changing source variables but cannot make obsolete source goals correct. The prior negative repair/model values and zero-step interventions do not establish that all future interventions are useless. No outcome is inferred from missing monitor output at legal termination."
+    },
+    "layout": {
+      "priority_expression": "14 if observe and next_release else 13 if move and (next_release or next_compound) else 10 if move and next_grip else 0",
+      "max_new_boundaries": 2
+    }
+  },
+  "bodies": [
+    {
+      "id": "fixed_simple",
+      "body": "if result is None or target is None or result.reached or result.terminated or result.truncated:\n    return result\nif state.terminated or state.truncated or state.arm != arm or budget < 1:\n    return result\nsteps = min(6, int(budget))\nresult = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\nreturn result",
+      "origin": "fixed",
+      "ref": {
+        "path": "runs/recovery-winner-ablation-historical-v1-20261115/plans.json",
+        "sha256": "9513030081820204cba83ad082d11824a32ec0ef54704717ea049d7b974537ae"
+      }
+    },
+    {
+      "id": "fixed_historical",
+      "body": "if result is None or target is None or budget < 2 or state.terminated or state.truncated or result.terminated or result.truncated or result.reached:\n    return result\nif gripper < 0 and not state.holding:\n    return result\nprogress = np.linalg.norm(np.asarray(result.start_xyz)-np.asarray(target)) - np.linalg.norm(np.asarray(result.final_xyz)-np.asarray(target))\nif progress <= 0.0002*state.world_scale*max(1, result.steps_used):\n    return result\nstate = robo.state(arm=arm)\nremaining = int(min(budget, state.steps_left))\nif state.arm != arm or state.terminated or state.truncated or remaining < 2:\n    return result\nendpoint = np.asarray(target, dtype=float)\ndistance = np.linalg.norm(endpoint-np.asarray(state.tip_pos))\nif distance <= max(0.0004*state.world_scale, tol if tol is not None else 0.0002*state.world_scale):\n    return result\nif gripper >= 0:\n    if state.holding or state.grasp_point is None or np.linalg.norm(endpoint-np.asarray(state.grasp_point)) > 0.01*state.world_scale:\n        return result\n    steps = min(6, remaining-20)\nelse:\n    if not state.holding:\n        return result\n    fixture = state.place_point is not None and np.linalg.norm(np.asarray(state.place_point)[:2]-np.asarray(state.desired_goal)[:2]) > 0.0002*state.world_scale\n    if fixture:\n        if np.linalg.norm(endpoint[:2]-np.asarray(state.place_point)[:2]) > 0.005*state.world_scale or endpoint[2] <= state.place_point[2]+0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-7)\n    else:\n        if np.linalg.norm(endpoint-np.asarray(state.desired_goal)) > 0.005*state.world_scale:\n            return result\n        steps = min(10, remaining-1)\nrepair_speed = min(speed, 0.004*state.world_scale) if speed is not None else 0.004*state.world_scale\nif steps < 1 or repair_speed <= 0 or distance > steps*repair_speed*0.6:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=gripper, arm=arm, target_yaw=yaw if result.angle_reached else None, target_pitch=pitch if result.angle_reached else None, tol=tol, step_clip=repair_speed, max_steps=steps)\nreturn result",
+      "origin": "fixed",
+      "ref": {
+        "path": "runs/recovery-winner-ablation-historical-v1-20261115/plans.json",
+        "sha256": "9513030081820204cba83ad082d11824a32ec0ef54704717ea049d7b974537ae"
+      }
+    },
+    {
+      "id": "generated_0",
+      "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nstart_step = state.step\navailable = int(min(budget, state.steps_left))\nendpoint = np.asarray(target, dtype=float).copy()\ntip = np.asarray(state.tip_pos, dtype=float)\neps = float(tol) if tol is not None else 0.02 * u\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - np.asarray(state.desired_goal)[:2]) > 0.02 * u\napproach = gripper >= 0 and not state.holding and state.grasp_point is not None\nif approach:\n    grasp = np.asarray(state.grasp_point, dtype=float)\n    if np.linalg.norm(endpoint - grasp) > 0.2 * u:\n        return result\n    if np.linalg.norm(tip[:2] - grasp[:2]) > 0.3 * u or tip[2] < grasp[2] - eps:\n        return result\n    if np.linalg.norm(tip - grasp) <= eps and result.angle_reached:\n        return result\n    endpoint = grasp.copy()\n    if state.n_arms > 1:\n        reserve = 32\n    else:\n        lifted = grasp.copy()\n        lifted[2] += 3.5 * u\n        travel = np.linalg.norm(place[:2] - grasp[:2]) if fixture else np.linalg.norm(place - lifted)\n        travel_speed = 0.8 * u if fixture else 0.4 * u\n        reserve = 4 + 9 + int(math.ceil(travel / travel_speed)) + (6 if fixture else 0) + 1\n    clip = min(0.4 * u, float(speed)) if speed is not None else 0.4 * u\n    command = 1\nelse:\n    if gripper >= 0 or not state.holding or result.reached:\n        return result\n    if fixture:\n        if np.linalg.norm(endpoint[:2] - place[:2]) > 0.5 * u or endpoint[2] < place[2] + u:\n            return result\n        reserve = 7\n    else:\n        if np.linalg.norm(endpoint - place) > 0.5 * u:\n            return result\n        reserve = 2\n    clip = min(0.7 * u, float(speed)) if speed is not None else 0.4 * u\n    command = -1\nif clip <= 0 or available <= reserve:\n    return result\nlimit = min(8, available - reserve)\nfor attempt in range(4):\n    if state.terminated or state.truncated:\n        return result\n    spent = state.step - start_step\n    left = int(min(state.steps_left, available - spent))\n    steps = min(2, limit - spent, left - reserve)\n    if steps < 1:\n        return result\n    if approach:\n        if state.holding or state.grasp_point is None:\n            return result\n        live = np.asarray(state.grasp_point, dtype=float)\n        if np.linalg.norm(live - endpoint) > 0.2 * u:\n            return result\n        endpoint = live.copy()\n    elif not state.holding:\n        return result\n    before_tip = np.asarray(state.tip_pos, dtype=float)\n    result = robo.move_to(endpoint.tolist(), gripper=command, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=clip, max_steps=int(steps))\n    state = robo.state(arm=arm)\n    if result.terminated or result.truncated or state.terminated or state.truncated:\n        return result\n    if result.reached:\n        return result\n    if np.linalg.norm(np.asarray(state.tip_pos) - before_tip) < 0.01 * u:\n        return result\nreturn result",
+      "origin": "initial",
+      "proposal_id": "contact_completion_with_phase_reserve_v1",
+      "ref": {
+        "path": "runs/recovery-joint-initial-proposals-v1-20261115/proposals/0/submission.json",
+        "sha256": "dff355c1f310149e2fea451b33f9e4b29136f81825062742a0cf6232256b100a"
+      }
+    },
+    {
+      "id": "generated_1",
+      "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nif state.n_arms != 1 or gripper >= 0 or state.holding or state.grasp_point is None:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nendpoint = np.asarray(target, dtype=float).copy()\norigin = np.asarray(result.start_xyz, dtype=float)\ntip = np.asarray(state.tip_pos, dtype=float)\ngrasp = np.asarray(state.grasp_point, dtype=float).copy()\neps = float(tol) if tol is not None else 0.02 * u\nif endpoint[2] - origin[2] < 0.5 * u or np.linalg.norm(endpoint[:2] - origin[:2]) > 0.2 * u:\n    return result\nif tip[2] - grasp[2] < u or np.linalg.norm(tip[:2] - grasp[:2]) > 0.15 * u:\n    return result\nif np.linalg.norm(endpoint[:2] - grasp[:2]) > 0.2 * u:\n    return result\nif endpoint[2] - grasp[2] < 1.5 * u or endpoint[2] - grasp[2] > 4 * u:\n    return result\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - np.asarray(state.desired_goal)[:2]) > 0.02 * u\nif fixture:\n    reserve = int(math.ceil(np.linalg.norm(place[:2] - endpoint[:2]) / (0.8 * u))) + 6\nelse:\n    reserve = int(math.ceil(np.linalg.norm(place - endpoint) / (0.4 * u))) + 2\nreserve = max(8, reserve)\nstart_step = state.step\navailable = int(min(budget, state.steps_left))\nlift_steps = int(math.ceil(np.linalg.norm(endpoint - grasp) / u))\ndown_steps = int(math.ceil(np.linalg.norm(tip - grasp) / u)) + 1\nif lift_steps > 5 or down_steps > 6:\n    return result\nif available < reserve + down_steps + 3 + lift_steps:\n    return result\nalign_yaw = yaw\nif result.rot_kind == 'yaw' and state.object_yaw is not None:\n    a = float(state.object_yaw)\n    current = float(state.tip_euler[2])\n    choices = [a, a + math.pi]\n    errors = [abs(math.atan2(math.sin(v - current), math.cos(v - current))) for v in choices]\n    align_yaw = choices[0] if errors[0] <= errors[1] else choices[1]\n    if min(errors) > 0.35:\n        return result\nresult = robo.move_to(grasp.tolist(), gripper=1, arm=arm, target_yaw=align_yaw, target_pitch=pitch, tol=tol, step_clip=u, max_steps=down_steps)\nstate = robo.state(arm=arm)\nif result.terminated or result.truncated or state.terminated or state.truncated:\n    return result\nleft = int(min(state.steps_left, available - (state.step - start_step)))\nif not result.reached or not result.angle_reached or state.grasp_point is None:\n    return result\nif np.linalg.norm(np.asarray(state.tip_pos) - np.asarray(state.grasp_point)) > max(eps, 0.04 * u):\n    return result\nif left < reserve + 3 + lift_steps:\n    return result\nclosure = robo.set_gripper(True, arm=arm, steps=3)\nstate = robo.state(arm=arm)\nif closure.terminated or closure.truncated or state.terminated or state.truncated:\n    return result\nleft = int(min(state.steps_left, available - (state.step - start_step)))\nsteps = min(5, left - reserve)\nif steps < lift_steps:\n    return result\nresult = robo.move_to(endpoint.tolist(), gripper=-1, arm=arm, target_yaw=None, target_pitch=None, tol=tol, step_clip=u, max_steps=int(steps))\nstate = robo.state(arm=arm)\nif result.terminated or result.truncated or state.terminated or state.truncated:\n    return result\nif not state.holding:\n    return result\nreturn result",
+      "origin": "initial",
+      "proposal_id": "vertical_empty_lift_reacquisition_v1",
+      "ref": {
+        "path": "runs/recovery-joint-initial-proposals-v1-20261115/proposals/0/submission.json",
+        "sha256": "dff355c1f310149e2fea451b33f9e4b29136f81825062742a0cf6232256b100a"
+      }
+    },
+    {
+      "id": "matched_0",
+      "proposal_id": "coarse_fine_live_contact_completion_v2",
+      "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nif gripper is None or gripper < 0 or state.holding or state.grasp_point is None:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nendpoint = np.asarray(target, dtype=float)\ngrasp = np.asarray(state.grasp_point, dtype=float).copy()\ntip = np.asarray(state.tip_pos, dtype=float)\neps = float(tol) if tol is not None else 0.02 * u\nif np.linalg.norm(endpoint - grasp) > 0.25 * u:\n    return result\nif np.linalg.norm(tip - grasp) <= eps:\n    return result\nif tip[2] < grasp[2] - eps or tip[2] - grasp[2] > 1.8 * u:\n    return result\nif np.linalg.norm(tip[:2] - grasp[:2]) > 0.3 * u:\n    return result\nif state.jaw_opening < 0.3:\n    return result\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - np.asarray(state.desired_goal)[:2]) > 0.02 * u\nreserve = 32 if fixture else 24\nif state.n_arms == 2:\n    other = robo.state(arm=1-arm)\n    if other.terminated or other.truncated or other.holding:\n        return result\n    reserve = 30\nelif state.n_arms != 1:\n    return result\navailable = int(min(budget, state.steps_left))\nlimit = min(6, available - reserve)\nif limit < 3:\n    return result\nstart_step = state.step\nalign_yaw = yaw\nalign_pitch = pitch\nif result.rot_kind == 'yaw':\n    align_pitch = None\n    if state.object_yaw is not None:\n        a = float(state.object_yaw)\n        current = float(state.tip_euler[2])\n        choices = [a, a + math.pi]\n        errors = [abs(math.atan2(math.sin(v-current), math.cos(v-current))) for v in choices]\n        align_yaw = choices[0] if errors[0] <= errors[1] else choices[1]\nelse:\n    align_yaw = None\nfor phase in range(2):\n    if state.terminated or state.truncated or state.holding or state.grasp_point is None:\n        return result\n    spent = state.step - start_step\n    left = int(min(state.steps_left, available-spent))\n    allowance = min(limit-spent, left-reserve)\n    if allowance < 1:\n        return result\n    live = np.asarray(state.grasp_point, dtype=float)\n    tip = np.asarray(state.tip_pos, dtype=float)\n    if np.linalg.norm(live-grasp) > 0.15*u or tip[2] < live[2]-eps:\n        return result\n    if np.linalg.norm(tip[:2]-live[:2]) > 0.3*u:\n        return result\n    waypoint = live.copy()\n    clip = 0.4*u\n    steps = allowance\n    if phase == 0 and tip[2] > live[2]+0.35*u:\n        waypoint[2] += 0.25*u\n        clip = u\n        steps = min(2, allowance-2)\n        if steps < 1:\n            return result\n    elif phase == 0:\n        continue\n    before = tip.copy()\n    result = robo.move_to(waypoint.tolist(), gripper=1, arm=arm, target_yaw=align_yaw, target_pitch=align_pitch, tol=tol, step_clip=clip, max_steps=int(steps))\n    state = robo.state(arm=arm)\n    if result.terminated or result.truncated or state.terminated or state.truncated:\n        return result\n    if np.linalg.norm(np.asarray(state.tip_pos)-before) < 0.01*u and not result.reached:\n        return result\nreturn result",
+      "origin": "matched",
+      "ref": {
+        "path": "runs/recovery-joint-refinement-v1-20261115/proposals/matched/submission.json",
+        "sha256": "654ae15cc0e32522c3c68f5869cbd2541be92f7cdfa5747e54afc23d99f1c5a7"
+      }
+    },
+    {
+      "id": "matched_1",
+      "proposal_id": "held_delivery_tracked_offset_servo_v2",
+      "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nif gripper is None or gripper >= 0 or not state.holding:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nendpoint = np.asarray(target, dtype=float).copy()\ntip = np.asarray(state.tip_pos, dtype=float)\ngoal = np.asarray(state.desired_goal, dtype=float)\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2]-goal[:2]) > 0.02*u\neps = float(tol) if tol is not None else 0.02*u\nif np.linalg.norm(tip-endpoint) > 0.6*u:\n    return result\nif fixture:\n    if state.object_pos is None:\n        return result\n    if np.linalg.norm(endpoint[:2]-place[:2]) > 0.4*u:\n        return result\n    if endpoint[2] < place[2]+u or tip[2] < place[2]+u:\n        return result\n    if np.linalg.norm(endpoint[:2]-np.asarray(result.start_xyz)[:2]) < 0.5*u:\n        return result\n    reserve = 7\n    threshold = max(eps, 0.12*u)\nelse:\n    if np.linalg.norm(endpoint-goal) > 0.25*u:\n        return result\n    reserve = 2\n    threshold = max(eps, 0.05*u)\nif state.n_arms == 2:\n    other = robo.state(arm=1-arm)\n    if other.terminated or other.truncated or other.holding:\n        return result\navailable = int(min(budget, state.steps_left))\nlimit = min(4, available-reserve)\nif limit < 1:\n    return result\nstart_step = state.step\nheight = float(tip[2])\nlast_error = None\nfor attempt in range(2):\n    if state.terminated or state.truncated or not state.holding:\n        return result\n    spent = state.step-start_step\n    left = int(min(state.steps_left, available-spent))\n    allowance = min(limit-spent, left-reserve)\n    if allowance < 1:\n        return result\n    tip = np.asarray(state.tip_pos, dtype=float)\n    goal = np.asarray(state.desired_goal, dtype=float)\n    if fixture:\n        if state.object_pos is None:\n            return result\n        error = goal-np.asarray(state.object_pos, dtype=float)\n        error[2] = 0.0\n    else:\n        error = goal-np.asarray(state.achieved_goal, dtype=float)\n    magnitude = float(np.linalg.norm(error))\n    if magnitude <= threshold or magnitude > 1.5*u:\n        return result\n    if last_error is not None and magnitude >= last_error-0.01*u:\n        return result\n    clip = 0.5*u if fixture else 0.4*u\n    if magnitude > 0.7*clip*allowance:\n        return result\n    corrected = tip+error\n    if fixture:\n        corrected[2] = height\n    if np.linalg.norm(corrected-endpoint) > 1.5*u:\n        return result\n    steps = min(2, allowance)\n    last_error = magnitude\n    result = robo.move_to(corrected.tolist(), gripper=-1, arm=arm, target_yaw=None, target_pitch=None, tol=tol, step_clip=clip, max_steps=int(steps))\n    state = robo.state(arm=arm)\n    if result.terminated or result.truncated or state.terminated or state.truncated:\n        return result\nreturn result",
+      "origin": "matched",
+      "ref": {
+        "path": "runs/recovery-joint-refinement-v1-20261115/proposals/matched/submission.json",
+        "sha256": "654ae15cc0e32522c3c68f5869cbd2541be92f7cdfa5747e54afc23d99f1c5a7"
+      }
+    },
+    {
+      "id": "unfed_0",
+      "proposal_id": "live_carried_link_delivery_trim_v2",
+      "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nif gripper >= 0 or not state.holding or state.grasp_point is None:\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nendpoint = np.asarray(target, dtype=float)\ngoal = np.asarray(state.desired_goal, dtype=float)\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - goal[:2]) > 0.02 * u\nif fixture:\n    if np.linalg.norm(endpoint[:2] - place[:2]) > 0.6 * u or endpoint[2] < place[2] + u:\n        return result\n    reserve = 7\nelse:\n    if state.n_arms != 1 or np.linalg.norm(endpoint - goal) > 0.3 * u:\n        return result\n    reserve = 2\nif np.linalg.norm(np.asarray(state.tip_pos) - endpoint) > u:\n    return result\navailable = int(min(budget, state.steps_left))\nstart_step = state.step\nlimit = min(6, available - reserve)\nif limit < 2:\n    return result\nprecision = min(float(tol), 0.02 * u) if tol is not None else 0.02 * u\nif precision <= 0:\n    return result\nfor attempt in range(3):\n    if state.terminated or state.truncated or not state.holding or state.grasp_point is None:\n        return result\n    spent = state.step - start_step\n    left = int(min(state.steps_left, available - spent))\n    steps = min(2, limit - spent, left - reserve)\n    if steps < 1:\n        return result\n    tip = np.asarray(state.tip_pos, dtype=float)\n    if fixture:\n        if state.place_point is None:\n            return result\n        error = np.asarray(state.place_point, dtype=float) - np.asarray(state.grasp_point, dtype=float)\n        error[2] = 0.0\n        command = tip + error\n        command[2] = endpoint[2]\n    else:\n        error = np.asarray(state.desired_goal, dtype=float) - np.asarray(state.achieved_goal, dtype=float)\n        command = tip + error\n    magnitude = float(np.linalg.norm(error))\n    if magnitude <= max(precision, 0.04 * u) or magnitude > 1.5 * u:\n        return result\n    result = robo.move_to(command.tolist(), gripper=-1, arm=arm, target_yaw=None, target_pitch=None, tol=precision, step_clip=0.4 * u, max_steps=int(steps))\n    state = robo.state(arm=arm)\n    if result.terminated or result.truncated or state.terminated or state.truncated:\n        return result\n    if not state.holding or state.grasp_point is None:\n        return result\n    if fixture:\n        if state.place_point is None:\n            return result\n        after = np.linalg.norm(np.asarray(state.place_point)[:2] - np.asarray(state.grasp_point)[:2])\n    else:\n        after = np.linalg.norm(np.asarray(state.desired_goal) - np.asarray(state.achieved_goal))\n    if after >= magnitude - 0.01 * u:\n        return result\nreturn result",
+      "origin": "no_new_feedback",
+      "ref": {
+        "path": "runs/recovery-joint-refinement-v1-20261115/proposals/no_new_feedback/submission.json",
+        "sha256": "9294cfe3fdd767f31c65e80311cfaa0ab28d50e38d16c6be1bcbc9a6a3620102"
+      }
+    },
+    {
+      "id": "unfed_1",
+      "proposal_id": "open_jaw_hover_realign_before_closure_v2",
+      "body": "if result is None or target is None or state.arm != arm:\n    return result\nif state.terminated or state.truncated or result.terminated or result.truncated:\n    return result\nif state.n_arms != 1 or gripper < 0 or state.holding or state.grasp_point is None:\n    return result\nif state.jaw_opening < 0.45 or result.rot_kind != 'yaw':\n    return result\nu = 0.01 * state.world_scale\nif u <= 0:\n    return result\nendpoint = np.asarray(target, dtype=float)\ngrasp = np.asarray(state.grasp_point, dtype=float)\ntip = np.asarray(state.tip_pos, dtype=float)\nprecision = min(float(tol), 0.02 * u) if tol is not None else 0.02 * u\nif precision <= 0:\n    return result\nif np.linalg.norm(endpoint - grasp) > 0.3 * u:\n    return result\nif tip[2] < grasp[2] - precision or tip[2] > grasp[2] + u:\n    return result\nif np.linalg.norm(tip[:2] - grasp[:2]) > 0.6 * u:\n    return result\nalign = yaw\nangle_error = 0.0\nif state.object_yaw is not None:\n    current = float(state.tip_euler[2])\n    a = float(state.object_yaw)\n    candidates = [a, a + math.pi]\n    errors = [abs(math.atan2(math.sin(v - current), math.cos(v - current))) for v in candidates]\n    choice = 0 if errors[0] <= errors[1] else 1\n    align = candidates[choice]\n    angle_error = errors[choice]\nif np.linalg.norm(tip[:2] - grasp[:2]) <= 0.08 * u and angle_error <= 0.10:\n    return result\nif angle_error > 1.1:\n    return result\nplace = np.asarray(state.place_point if state.place_point is not None else state.desired_goal, dtype=float)\ngoal = np.asarray(state.desired_goal, dtype=float)\nfixture = np.linalg.norm(place[:2] - goal[:2]) > 0.02 * u\nlifted = endpoint.copy()\nlifted[2] += 3.5 * u\nif fixture:\n    travel = int(math.ceil(np.linalg.norm(place[:2] - lifted[:2]) / (0.8 * u)))\n    reserve = 4 + 9 + travel + 6 + 3\nelse:\n    travel = int(math.ceil(np.linalg.norm(goal - lifted) / (0.4 * u)))\n    reserve = 4 + 9 + travel + 3\navailable = int(min(budget, state.steps_left))\nstart_step = state.step\nheight = max(tip[2], grasp[2]) + 0.6 * u\nrequired = 2 + 2 + int(math.ceil((height - grasp[2]) / (0.4 * u))) + 1\nlimit = min(9, available - reserve)\nif limit < required:\n    return result\nanchor = grasp.copy()\nfor phase in range(3):\n    if state.terminated or state.truncated or state.holding or state.grasp_point is None:\n        return result\n    spent = state.step - start_step\n    left = int(min(state.steps_left, available - spent))\n    live = np.asarray(state.grasp_point, dtype=float)\n    if np.linalg.norm(live - anchor) > 0.15 * u:\n        return result\n    if phase == 0:\n        command = np.asarray(state.tip_pos, dtype=float).copy()\n        command[2] = height\n        phase_cap = 2\n        clip = 0.6 * u\n        pending = required - 2\n    elif phase == 1:\n        command = live.copy()\n        command[2] = height\n        phase_cap = 2\n        clip = 0.6 * u\n        pending = int(math.ceil((height - live[2]) / (0.4 * u))) + 1\n    else:\n        command = live.copy()\n        phase_cap = 5\n        clip = 0.4 * u\n        pending = 0\n    steps = min(phase_cap, limit - spent - pending, left - reserve - pending)\n    if steps < 1:\n        return result\n    result = robo.move_to(command.tolist(), gripper=1, arm=arm, target_yaw=align, target_pitch=None, tol=precision, step_clip=clip, max_steps=int(steps))\n    state = robo.state(arm=arm)\n    if result.terminated or result.truncated or state.terminated or state.truncated:\n        return result\n    if not result.reached:\n        return result\n    if phase == 1 and not result.angle_reached:\n        return result\nreturn result",
+      "origin": "no_new_feedback",
+      "ref": {
+        "path": "runs/recovery-joint-refinement-v1-20261115/proposals/no_new_feedback/submission.json",
+        "sha256": "9294cfe3fdd767f31c65e80311cfaa0ab28d50e38d16c6be1bcbc9a6a3620102"
+      }
+    }
+  ],
+  "generation_dispositions": {
+    "matched": {
+      "proposal_status": "valid_proposal",
+      "bodies": {
+        "coarse_fine_live_contact_completion_v2": "compiled",
+        "held_delivery_tracked_offset_servo_v2": "compiled"
+      }
+    },
+    "no_new_feedback": {
+      "proposal_status": "valid_proposal",
+      "bodies": {
+        "live_carried_link_delivery_trim_v2": "compiled",
+        "open_jaw_hover_realign_before_closure_v2": "compiled"
+      }
+    }
+  },
+  "inherited_costs": {
+    "initial_generation": {
+      "audit_path": "results/recovery-joint-initial-proposals-v1-20261115/final-audit.json",
+      "audit_sha256": "162541af9c9b7cc846437128f0e0600c4acef130887446fbf1e27128dc261212",
+      "model_attempts": 1,
+      "known_tokens": 36261,
+      "unknown_token_attempts": 0,
+      "scope": "Shared initial generation cost, paid before this pilot; historical base discovery is additional."
+    },
+    "pilot_native": {
+      "attempts": 682,
+      "physical_steps": 31778,
+      "state_queries": 5828,
+      "invalid_executions": 0,
+      "unknown_cost_episodes": 0,
+      "new_model_requests": 0
+    },
+    "refinement_generation": {
+      "schema": "joint-recovery-generation-audit-v1",
+      "snapshot_verified": true,
+      "budget": {
+        "owner": "recovery_joint_refinement_v1",
+        "limits": {
+          "rollout": 0,
+          "model_call": 2
+        },
+        "consumed": {
+          "rollout": 0,
+          "model_call": 2
+        },
+        "unsettled": 0,
+        "attempts": [
+          {
+            "claim": {
+              "id": "model_call-0000",
+              "kind": "model_call",
+              "slot": 0,
+              "owner": "recovery_joint_refinement_v1",
+              "budget_sha256": "a9c8139f5e23aa3e19bc257154180fa3c94be326d2bdbcfc710b2250d96e7d9b",
+              "proposal_sha256": "6d139641747f765f1338bd0e6efea44bc857bae12886a3489142b6479274a449",
+              "sha256": "81bc96a0c82fe84cc42ed2307d6460ae293649a10efcee1c2c0b7904c7ff92ca"
+            },
+            "receipt": {
+              "claim_sha256": "81bc96a0c82fe84cc42ed2307d6460ae293649a10efcee1c2c0b7904c7ff92ca",
+              "status": "completed",
+              "evidence_sha256": "3bb9d1fa72ab8b566305aaffe6c1cfcd0ca8d22a8e147b21d281b39050be2a64",
+              "costs": {
+                "tokens": 42885,
+                "wall_s": 177.16419196400238,
+                "http_attempts": 1
+              },
+              "sha256": "e3236676a94967fdf9428705a57a73df67301f462bb559dfb23084e6d24ff80c"
+            }
+          },
+          {
+            "claim": {
+              "id": "model_call-0001",
+              "kind": "model_call",
+              "slot": 1,
+              "owner": "recovery_joint_refinement_v1",
+              "budget_sha256": "a9c8139f5e23aa3e19bc257154180fa3c94be326d2bdbcfc710b2250d96e7d9b",
+              "proposal_sha256": "9ffbd03c54e27d138492b18362ceabb40774c9c4ef3327315cf9b80cbaac1358",
+              "sha256": "83b4886fa64e8321cebcbd533ac8299dc0482dc054d149c538ae6c1ce7fc8e09"
+            },
+            "receipt": {
+              "claim_sha256": "83b4886fa64e8321cebcbd533ac8299dc0482dc054d149c538ae6c1ce7fc8e09",
+              "status": "completed",
+              "evidence_sha256": "b1ffa89af33881bc5b7ac0261564f2e41f4ac1c7ea176d0239770e75434820b9",
+              "costs": {
+                "tokens": 19981,
+                "wall_s": 103.45494980399963,
+                "http_attempts": 1
+              },
+              "sha256": "aa206bca8fc0fcfde13eded6e07e3f054e34eee72c2263e11c41fd4beb6cba99"
+            }
+          }
+        ]
+      },
+      "model_attempts_verified": 2,
+      "calls": [
+        {
+          "path": "proposals/matched",
+          "claim_sha256": "81bc96a0c82fe84cc42ed2307d6460ae293649a10efcee1c2c0b7904c7ff92ca",
+          "status": "valid_proposal",
+          "tokens": {
+            "input_tokens": 37787,
+            "output_tokens": 5098,
+            "total_tokens": 42885,
+            "cached_input_tokens": 0,
+            "reasoning_output_tokens": 2588
+          },
+          "wall_s": 177.16419196400238
+        },
+        {
+          "path": "proposals/no_new_feedback",
+          "claim_sha256": "83b4886fa64e8321cebcbd533ac8299dc0482dc054d149c538ae6c1ce7fc8e09",
+          "status": "valid_proposal",
+          "tokens": {
+            "input_tokens": 16522,
+            "output_tokens": 3459,
+            "total_tokens": 19981,
+            "cached_input_tokens": 0,
+            "reasoning_output_tokens": 1034
+          },
+          "wall_s": 103.45494980399963
+        }
+      ],
+      "known_tokens": 62866,
+      "unknown_token_attempts": 0,
+      "auditor_sha256": "890b4ac1f097f465407a43a76b4d5cda9df5f41762f3f169f8a8f732696afa9e",
+      "scope": "Generation request/response/validation/cost audit; prompt provenance and selection audited by study."
+    },
+    "other_research_overhead_ref": "results/recovery-context-preflight-v1-20261115/final-audit.json",
+    "scope": "Known shared generation and pilot costs; other historical program-discovery costs remain in upstream references, not claimed to be zero."
+  }
+}
