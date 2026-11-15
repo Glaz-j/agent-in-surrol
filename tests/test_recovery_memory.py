@@ -25,8 +25,11 @@ class ShadowBindingTests(unittest.TestCase):
             block, _ = shadow_block(source, instrumented, [0,1,2], selected, 3)
             scope = {'s': state(1.), 'g': np.array([0.,0.,1.]), 'high': 1.15, 'u': .05, 'np': np,
                      'json': json, 'pl_observe': lambda: (queries.append(1) or state(2.))}
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(io.StringIO()) as output:
                 exec(compile(ast.fix_missing_locations(ast.Module(body=block, type_ignores=[])), '<memory>', 'exec'), scope)
+            event = json.loads(output.getvalue().split(' ', 1)[1])
+            for name in event['before']:
+                self.assertEqual(event['after'][name], event['fresh' if name in selected else 'before'][name])
             self.assertEqual(scope['g'][2], expected_g)
             self.assertAlmostEqual(scope['high'], expected_high)
         self.assertEqual(len(queries), 3)

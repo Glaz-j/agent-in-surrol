@@ -70,7 +70,7 @@ def shadow_block(original, instrumented, recipes, selected, statement):
     for name in selected:
         nodes.extend(ast.parse(name+' = '+mapping[name]).body)
     event = ('print("MEMORY_PATCH_EVENT " + json.dumps({"statement": '+str(statement)+
-             ', "selected_roots": '+repr(selected)+', "before": pl_memory_before, "fresh": pl_memory_fresh}, sort_keys=True))')
+             ', "selected_roots": '+repr(selected)+', "before": pl_memory_before, "fresh": pl_memory_fresh, "after": '+before+'}, sort_keys=True))')
     nodes.extend(ast.parse(event).body)
     return nodes, {'statement': statement, 'recipes': recipes, 'available_roots': roots,
                    'selected_roots': selected, 'observation_roots': sorted(k for k,v in observations.items() if v)}
