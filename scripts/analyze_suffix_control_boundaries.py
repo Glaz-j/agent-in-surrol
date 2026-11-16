@@ -11,6 +11,7 @@ from repro.program_learning.artifacts import read, sha, digest, seal, verify_sea
 from scripts.analyze_suffix_control_context import analyze as context_analysis, RUN, PROOF
 from scripts.run_suffix_pair_controls import ARMS
 from scripts.run_recovery_refresh_probe_preflight import semantic_trace
+from scripts.analyze_grasp_refinement_controls import recovery_witnesses
 
 
 def shared_boundary(episodes):
@@ -58,13 +59,16 @@ def analyze():
     proof = verify_seal(read(PROOF)); manifest = verify_seal(read(RUN/'manifest.json'))
     if not proof['comparison_valid']:
         raise ValueError('complete valid controller study required')
-    episodes = {}
+    episodes, physical = {}, []
     for row in proof['records']:
         directory = RUN/row['arm']/row['case']; native = read(directory/'result.json')
         episodes[row['arm'], row['case']] = {
             'trace': semantic_trace(directory), 'actions': read(directory/'actions.json'),
             'initial_scene_sha256': native['initial_scene_sha256'],
             'initial_observation_sha256': native['initial_observation_sha256']}
+        physical.append({'arm': row['arm'], 'case': row['case'],
+                         'qualified_success': row['qualified_success'],
+                         'recoveries': recovery_witnesses(directory, row['repairs'])})
     if len(episodes) != 64:
         raise ValueError('complete unique 64-slot inventory required')
     records = []
@@ -78,7 +82,9 @@ def analyze():
                                 'matched_local_intervention_established': False})
     return seal({'schema': 'suffix-controls-observable-prefix-boundaries-v1',
                  'script_sha256': sha(__file__), 'primary_audit_sha256': sha(PROOF),
+                 'recovery_witness_implementation_sha256': sha(ROOT/'scripts/analyze_grasp_refinement_controls.py'),
                  'context_analysis_sha256': context['sha256'], 'records': records,
+                 'physical_recovery_witnesses': physical,
                  'new_native_attempts': 0, 'new_model_calls': 0,
                  'scope': 'All four same-controller variant pairs and six two-controller quartets per source/condition. '
                           'Exact public execution prefixes and requested/applied actions are audit evidence only. '

@@ -61,3 +61,8 @@ extra observation, a source motion, or a recovery action; it is not automaticall
 a preallocated intervention site. The report therefore never labels a matched
 local treatment effect. It supplies concrete timing and prefix evidence for
 deciding whether a later local experiment can be constructed.
+
+The boundary report also joins every audited recovery to its actual physical
+call intervals using the existing tested recovery-witness extractor. It records
+attachment changes at primitive boundaries and remaining native steps after
+each intervention. It does not infer unobserved within-primitive contacts.
