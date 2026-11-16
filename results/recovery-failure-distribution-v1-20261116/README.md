@@ -49,6 +49,17 @@ Investigate new multi-step repair behavior and remaining-program feasibility
 before launching a new learned-method transfer study. Reserved final scenes
 remain unused by this screen.
 
+## Follow-up: continuation costs
+
+The [complete 48-case continuation analysis](continuation-costs.json) verifies
+all source evidence and separates original calls from recovery calls. The four
+attachment-gaining failures have only 6 / 6 / 23 / 20 steps left after that
+repair, versus observed clean suffix costs of 13 / 13 / 32 / 32. These are
+descriptive references, not causal minimum-time estimates. Two bimanual cases
+also spend six repair steps with almost no net tip motion. See the
+[interpretation and next interface check](../../docs/recovery-continuation-costs-v1.md).
+No additional model or native execution was used.
+
 ## Original pre-execution freeze record
 
 # Fixed recovery failure distribution: frozen 192-slot development screen
