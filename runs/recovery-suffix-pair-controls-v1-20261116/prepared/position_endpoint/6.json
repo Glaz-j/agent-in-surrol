@@ -1,0 +1,707 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 101,
+    "task": "PegTransfer",
+    "bundle_path": "results/recovery-fresh-source-bundles-v1-20261116/source-101.json",
+    "bundle_file_sha256": "7be86d335585e8c2dbbdbeb4a4315a98ad0e95b49b9b89a0276fb0bd7537ecda",
+    "source_policy_sha256": "738082bd0499af3b9e01a7f062387798400a692fb1e3789da703fd2cf87ffdf3",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_9dfac716fd7bb59a_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"import math\\nimport json\\npl_clock = [0]\\npl_cache = [None for i in range(robo.n_arms)]\\npl_cache_clock = [0 for i in range(robo.n_arms)]\\npl_counter = [0]\\npl_repair_count = [0]\\npl_mode = 'always'\\npl_probe = -1\\npl_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]\\npl_threshold = 0.0\\n\\ndef pl_observe(arm=0, step=-1):\\n    observed = robo.state(arm=arm, step=step)\\n    if step == -1:\\n        pl_clock[0] = observed.step\\n        pl_cache[arm] = observed\\n        pl_cache_clock[arm] = observed.step\\n    return observed\\n\\ndef pl_grip(close=True, *, arm=0, steps=4):\\n    response = robo.set_gripper(close, arm=arm, steps=steps)\\n    pl_clock[0] += response.steps_used\\n    return response\\n\\ndef pl_both(xyz0, gripper0, xyz1, gripper1, *, target_angle0=None, target_angle1=None, tol=None, step_clip=None, max_steps=40):\\n    response = robo.move_to_both(xyz0, gripper0, xyz1, gripper1, target_angle0=target_angle0, target_angle1=target_angle1, tol=tol, step_clip=step_clip, max_steps=max_steps)\\n    pl_clock[0] += max(response.first.steps_used, response.second.steps_used)\\n    return response\\n\\ndef pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\\n    return bool(bool(result is not None and target is not None and (not result.reached) and (state.arm == arm) and (not state.terminated) and (not state.truncated) and (not result.terminated) and (not result.truncated) and (budget > 0)))\\n\\ndef pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\\n    if result is None or target is None or result.reached or result.terminated or result.truncated:\\n        return result\\n    if state.terminated or state.truncated or state.arm != arm or (budget < 1):\\n        return result\\n    steps = min(6, int(budget))\\n    result = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\\n    return result\\n\\ndef pl_move(xyz, gripper, *, arm=0, target_yaw=None, target_pitch=None, tol=None, step_clip=None, max_steps=40):\\n    result = robo.move_to(xyz, gripper, arm=arm, target_yaw=target_yaw, target_pitch=target_pitch, tol=tol, step_clip=step_clip, max_steps=max_steps)\\n    pl_clock[0] += result.steps_used\\n    index = pl_counter[0]\\n    pl_counter[0] += 1\\n    cache_miss = pl_cache[arm] is None\\n    if cache_miss:\\n        pl_observe(arm)\\n    previous = pl_cache[arm]\\n    checkpoint_step = pl_clock[0]\\n    age = max(0, pl_clock[0] - pl_cache_clock[arm])\\n    remaining = max(0, previous.steps_left - age)\\n    features = [float(result.reached), min(2.0, result.steps_used / max(1, max_steps)), min(10.0, result.final_dist / max(1e-06, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0]\\n    score = pl_coefficients[0]\\n    for i in range(len(features)):\\n        score += pl_coefficients[i + 1] * features[i]\\n    check = False\\n    if pl_mode == 'always':\\n        check = True\\n    elif pl_mode == 'probe':\\n        check = index == pl_probe\\n    elif pl_mode == 'threshold':\\n        check = not result.reached\\n    elif pl_mode == 'periodic':\\n        check = index % 2 == 0\\n    elif pl_mode == 'learned':\\n        check = score > pl_threshold\\n    allowed = not result.terminated and (not result.truncated) and (remaining > 0)\\n    check = bool(check and allowed)\\n    fired = False\\n    repaired = False\\n    repair_steps = 0\\n    if check:\\n        state = pl_observe(arm)\\n        budget = state.steps_left\\n        fired = pl_monitor(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\\n        if fired and (not state.terminated) and (not state.truncated) and (budget > 0) and (pl_repair_count[0] < 2):\\n            pl_repair_count[0] += 1\\n            before_repair_step = state.step\\n            result = pl_repair(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\\n            after_repair = pl_observe(arm)\\n            repair_steps = after_repair.step - before_repair_step\\n            repaired = True\\n    event = {'index': index, 'step': checkpoint_step, 'features': features, 'score': float(score), 'check': check, 'allowed': bool(allowed), 'fired': bool(fired), 'repaired': repaired, 'repair_steps': repair_steps, 'cache_miss': cache_miss}\\n    print('MONITOR_EVENT ' + json.dumps(event, sort_keys=True))\\n    return result\\npl_online_used = 0\\n\\ndef pl_online_decide(before, fresh, direct, roots, single, open_command, step, scale, used, spec):\\n    payload = pl_binding_features(spec, before, fresh, step=step, horizon=50, scale=scale, used=used)\\n    unchanged = json.dumps(payload, sort_keys=True)\\n    operations = pl_binding_policy(payload['bindings'], payload['context'])\\n    if json.dumps(payload, sort_keys=True) != unchanged:\\n        raise ValueError('binding policy changed its inputs')\\n    if not isinstance(operations, list) or len(operations) != len(spec['private_roots']):\\n        raise ValueError('one operation per source binding required')\\n    for operation, binding in zip(operations, payload['bindings']):\\n        if operation not in ('keep', 'refresh', 'refresh_xy', 'refresh_z'):\\n            raise ValueError('unknown binding operation')\\n        if operation in ('refresh_xy', 'refresh_z') and binding['kind'] != 'vector3':\\n            raise ValueError('coordinate edit requires a vector')\\n    if (used >= 1 or step >= 50) and any([operation != 'keep' for operation in operations]):\\n        raise ValueError('binding update budget exceeded')\\n    by_name = dict(zip(spec['private_roots'], operations))\\n    selected = sorted([name for name in roots if by_name[name] != 'keep'])\\n    return (selected, bool(selected), operations, by_name)\\n\\ndef pl_binding_features(spec, before, fresh, *, step, horizon, scale, used=0):\\n    if set(before) != set(spec['private_roots']) or set(fresh) != set(before):\\n        raise ValueError('binding snapshot coverage differs')\\n    if not (isinstance(scale, (int, float)) and (not isinstance(scale, bool)) and math.isfinite(scale) and (scale > 0) and isinstance(step, int) and (not isinstance(step, bool)) and (0 <= step <= horizon) and isinstance(horizon, int) and (not isinstance(horizon, bool)) and (horizon > 0) and isinstance(used, int) and (not isinstance(used, bool)) and (used >= 0)):\\n        raise ValueError('invalid public time, scale or update count')\\n    rows = []\\n    for name, meta in zip(spec['private_roots'], spec['descriptors']):\\n        a, b = (before[name], fresh[name])\\n        state = meta['observation_object']\\n        vector = isinstance(a, list) and isinstance(b, list) and (len(a) == len(b) == 3)\\n        scalar = isinstance(a, (int, float)) and isinstance(b, (int, float)) and (not isinstance(a, bool)) and (not isinstance(b, bool))\\n        if state:\\n            if not isinstance(a, dict) or not isinstance(b, dict):\\n                raise ValueError('observation snapshot required')\\n            kind = 'observation'\\n            delta = []\\n        elif vector:\\n            if not all([isinstance(v, (int, float)) and (not isinstance(v, bool)) and math.isfinite(v) for v in a + b]):\\n                raise ValueError('finite vector required')\\n            kind = 'vector3'\\n            delta = [(y - x) / scale for x, y in zip(a, b)]\\n        elif scalar:\\n            if not math.isfinite(a) or not math.isfinite(b):\\n                raise ValueError('finite scalar required')\\n            kind = 'scalar'\\n            delta = [(b - a) / scale]\\n        else:\\n            raise ValueError('unsupported binding value shape')\\n        observed = [spec['private_roots'][i] for i in meta['observation_dependencies']]\\n        rows.append({**meta, 'kind': kind, 'scaled_delta': delta, 'scaled_delta_norm': math.sqrt(sum([v * v for v in delta])), 'fresh_holding': [bool(fresh[n]['holding']) for n in observed], 'observation_age_fractions': [max(0, step - before[n]['step']) / horizon for n in observed]})\\n    return {'bindings': rows, 'context': {'remaining_fraction': max(0, horizon - step) / horizon, 'updates_left': max(0, 1 - used), 'single_arm_motion': spec['single_arm_motion'], 'open_command': spec['open_command']}}\\n\\ndef pl_binding_policy(bindings, context):\\n    ops = ['keep' for binding in bindings]\\n    if context['updates_left'] == 0 or context['remaining_fraction'] == 0 or (not context['single_arm_motion']):\\n        return ops\\n    chosen = []\\n    distance = 0.0\\n    for index, binding in enumerate(bindings):\\n        if binding['kind'] == 'vector3' and binding['direct_field'] in ('grasp_point', 'object_pos', 'tip_pos', 'place_point', 'desired_goal'):\\n            chosen.append(index)\\n            distance = max(distance, binding['scaled_delta_norm'])\\n    if chosen and len(chosen) < len(bindings) and (distance >= 0.001):\\n        for index, binding in enumerate(bindings):\\n            if index in chosen:\\n                ops[index] = 'refresh'\\n    return ops\\n\\ndef pl_binding_commit(old, fresh, operation):\\n    if operation == 'refresh':\\n        return fresh\\n    if operation not in ('refresh_xy', 'refresh_z'):\\n        raise ValueError('unsupported committed binding operation')\\n    if isinstance(old, np.ndarray):\\n        if np.asarray(old).shape != (3,):\\n            raise ValueError('three-vector array required')\\n        changed = np.array(old, copy=True)\\n    elif isinstance(old, (list, tuple)) and len(old) == 3:\\n        changed = list(old)\\n    else:\\n        raise ValueError('unsupported coordinate container')\\n    for coordinate in (0, 1) if operation == 'refresh_xy' else (2,):\\n        changed[coordinate] = fresh[coordinate]\\n    return tuple(changed) if isinstance(old, tuple) else changed\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_9dfac716fd7bb59a_02",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"s = pl_observe()\\nprint(s)\\nu = 0.01 * s.world_scale\\ng = np.array(s.grasp_point)\\np = np.array(s.place_point)\\nhigh = g[2] + 3.5 * u\\nprint('Plan: hover/align ~9, descend ~9, close 4, lift ~9, transport ~7, release 6; total ~44 steps.')\\npl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\\npl_memory_shadow_1 = pl_observe()\\npl_memory_shadow_2 = 0.01 * pl_memory_shadow_1.world_scale\\npl_memory_shadow_0 = np.array(pl_memory_shadow_1.grasp_point)\\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 's': {'step': pl_memory_shadow_1.step, 'steps_left': pl_memory_shadow_1.steps_left, 'arm': pl_memory_shadow_1.arm, 'n_arms': pl_memory_shadow_1.n_arms, 'holding': pl_memory_shadow_1.holding, 'tip_pos': pl_memory_shadow_1.tip_pos, 'tip_euler': pl_memory_shadow_1.tip_euler, 'jaw_opening': pl_memory_shadow_1.jaw_opening, 'object_pos': pl_memory_shadow_1.object_pos, 'object_yaw': pl_memory_shadow_1.object_yaw, 'grasp_point': pl_memory_shadow_1.grasp_point, 'desired_goal': pl_memory_shadow_1.desired_goal, 'place_point': pl_memory_shadow_1.place_point}, 'u': np.asarray(pl_memory_shadow_2, dtype=float).tolist()}\\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g'], ['g', 's', 'u'], True, True, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': ['argument_target_yaw'], 'suffix_direct_roles': ['argument_target_yaw'], 'intervening_motion_statements': 0}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip', 'target_z'], 'suffix_direct_roles': ['argument_step_clip'], 'intervening_motion_statements': 0}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['target_x', 'target_y', 'target_z'], 'suffix_direct_roles': ['target_vector', 'target_x', 'target_y'], 'intervening_motion_statements': 0}], 'single_arm_motion': True, 'open_command': True, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 7, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\\npl_online_used += int(pl_online_trigger)\\nif 'g' in pl_online_selected:\\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\\nif 's' in pl_online_selected:\\n    s = pl_binding_commit(s, pl_memory_shadow_1, pl_binding_by_name['s'])\\nif 'u' in pl_online_selected:\\n    u = pl_binding_commit(u, pl_memory_shadow_2, pl_binding_by_name['u'])\\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 7, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\\nprint(pl_move([g[0], g[1], g[2] + 2.5 * u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8 * u, max_steps=12))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_9dfac716fd7bb59a_03",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"pl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\\npl_memory_shadow_1 = pl_observe()\\npl_memory_shadow_2 = 0.01 * pl_memory_shadow_1.world_scale\\npl_memory_shadow_0 = np.array(pl_memory_shadow_1.grasp_point)\\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 's': {'step': pl_memory_shadow_1.step, 'steps_left': pl_memory_shadow_1.steps_left, 'arm': pl_memory_shadow_1.arm, 'n_arms': pl_memory_shadow_1.n_arms, 'holding': pl_memory_shadow_1.holding, 'tip_pos': pl_memory_shadow_1.tip_pos, 'tip_euler': pl_memory_shadow_1.tip_euler, 'jaw_opening': pl_memory_shadow_1.jaw_opening, 'object_pos': pl_memory_shadow_1.object_pos, 'object_yaw': pl_memory_shadow_1.object_yaw, 'grasp_point': pl_memory_shadow_1.grasp_point, 'desired_goal': pl_memory_shadow_1.desired_goal, 'place_point': pl_memory_shadow_1.place_point}, 'u': np.asarray(pl_memory_shadow_2, dtype=float).tolist()}\\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g'], ['g', 's', 'u'], True, True, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': ['argument_target_yaw'], 'suffix_direct_roles': [], 'intervening_motion_statements': 1}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip'], 'suffix_direct_roles': ['argument_step_clip'], 'intervening_motion_statements': 1}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['target_vector'], 'suffix_direct_roles': ['target_x', 'target_y'], 'intervening_motion_statements': 1}], 'single_arm_motion': True, 'open_command': True, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 8, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\\npl_online_used += int(pl_online_trigger)\\nif 'g' in pl_online_selected:\\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\\nif 's' in pl_online_selected:\\n    s = pl_binding_commit(s, pl_memory_shadow_1, pl_binding_by_name['s'])\\nif 'u' in pl_online_selected:\\n    u = pl_binding_commit(u, pl_memory_shadow_2, pl_binding_by_name['u'])\\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 8, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\\nprint('Descend', pl_move(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3 * u, max_steps=11))\\nprint('Close', pl_grip(True, steps=4))\\npl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\\npl_memory_shadow_2 = pl_observe()\\npl_memory_shadow_3 = 0.01 * pl_memory_shadow_2.world_scale\\npl_memory_shadow_0 = np.array(pl_memory_shadow_2.grasp_point)\\npl_memory_shadow_1 = pl_memory_shadow_0[2] + 3.5 * pl_memory_shadow_3\\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 'high': np.asarray(pl_memory_shadow_1, dtype=float).tolist(), 's': {'step': pl_memory_shadow_2.step, 'steps_left': pl_memory_shadow_2.steps_left, 'arm': pl_memory_shadow_2.arm, 'n_arms': pl_memory_shadow_2.n_arms, 'holding': pl_memory_shadow_2.holding, 'tip_pos': pl_memory_shadow_2.tip_pos, 'tip_euler': pl_memory_shadow_2.tip_euler, 'jaw_opening': pl_memory_shadow_2.jaw_opening, 'object_pos': pl_memory_shadow_2.object_pos, 'object_yaw': pl_memory_shadow_2.object_yaw, 'grasp_point': pl_memory_shadow_2.grasp_point, 'desired_goal': pl_memory_shadow_2.desired_goal, 'place_point': pl_memory_shadow_2.place_point}, 'u': np.asarray(pl_memory_shadow_3, dtype=float).tolist()}\\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g'], ['g', 'high', 's', 'u'], True, False, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g', 'high'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 3}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': ['argument_step_clip'], 'intervening_motion_statements': 3}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['target_x', 'target_y'], 'suffix_direct_roles': [], 'intervening_motion_statements': 3}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['grasp_point', 'world_scale'], 'operators': ['Add', 'Mult'], 'coordinate_reads': [2], 'dependencies': [1, 2], 'observation_dependencies': [0], 'current_roles': ['target_z'], 'suffix_direct_roles': ['target_z'], 'intervening_motion_statements': 3}], 'single_arm_motion': True, 'open_command': False, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 10, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\\npl_online_used += int(pl_online_trigger)\\nif 'g' in pl_online_selected:\\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\\nif 'high' in pl_online_selected:\\n    high = pl_binding_commit(high, pl_memory_shadow_1, pl_binding_by_name['high'])\\nif 's' in pl_online_selected:\\n    s = pl_binding_commit(s, pl_memory_shadow_2, pl_binding_by_name['s'])\\nif 'u' in pl_online_selected:\\n    u = pl_binding_commit(u, pl_memory_shadow_3, pl_binding_by_name['u'])\\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 10, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\\nprint('Lift', pl_move([g[0], g[1], high], gripper=-1, max_steps=11))\\nprint(pl_observe())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_9dfac716fd7bb59a_04",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"p = np.array(pl_observe().place_point)\\npl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 'p': np.asarray(p, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\\npl_memory_shadow_3 = pl_observe()\\npl_memory_shadow_4 = 0.01 * pl_memory_shadow_3.world_scale\\npl_memory_shadow_0 = np.array(pl_memory_shadow_3.grasp_point)\\npl_memory_shadow_1 = pl_memory_shadow_0[2] + 3.5 * pl_memory_shadow_4\\npl_memory_shadow_2 = np.array(pl_observe().place_point)\\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 'high': np.asarray(pl_memory_shadow_1, dtype=float).tolist(), 'p': np.asarray(pl_memory_shadow_2, dtype=float).tolist(), 's': {'step': pl_memory_shadow_3.step, 'steps_left': pl_memory_shadow_3.steps_left, 'arm': pl_memory_shadow_3.arm, 'n_arms': pl_memory_shadow_3.n_arms, 'holding': pl_memory_shadow_3.holding, 'tip_pos': pl_memory_shadow_3.tip_pos, 'tip_euler': pl_memory_shadow_3.tip_euler, 'jaw_opening': pl_memory_shadow_3.jaw_opening, 'object_pos': pl_memory_shadow_3.object_pos, 'object_yaw': pl_memory_shadow_3.object_yaw, 'grasp_point': pl_memory_shadow_3.grasp_point, 'desired_goal': pl_memory_shadow_3.desired_goal, 'place_point': pl_memory_shadow_3.place_point}, 'u': np.asarray(pl_memory_shadow_4, dtype=float).tolist()}\\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g', 'p'], ['g', 'high', 'p', 's', 'u'], True, False, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g', 'high', 'p'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip'], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['grasp_point', 'world_scale'], 'operators': ['Add', 'Mult'], 'coordinate_reads': [2], 'dependencies': [1, 2], 'observation_dependencies': [0], 'current_roles': ['target_z'], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': 'place_point', 'origin_fields': ['place_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [], 'current_roles': ['target_x', 'target_y'], 'suffix_direct_roles': [], 'intervening_motion_statements': 0}], 'single_arm_motion': True, 'open_command': False, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 13, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\\npl_online_used += int(pl_online_trigger)\\nif 'g' in pl_online_selected:\\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\\nif 'high' in pl_online_selected:\\n    high = pl_binding_commit(high, pl_memory_shadow_1, pl_binding_by_name['high'])\\nif 'p' in pl_online_selected:\\n    p = pl_binding_commit(p, pl_memory_shadow_2, pl_binding_by_name['p'])\\nif 's' in pl_online_selected:\\n    s = pl_binding_commit(s, pl_memory_shadow_3, pl_binding_by_name['s'])\\nif 'u' in pl_online_selected:\\n    u = pl_binding_commit(u, pl_memory_shadow_4, pl_binding_by_name['u'])\\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 13, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 'p': np.asarray(p, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\\nprint('Transport', pl_move([p[0], p[1], high], gripper=-1, step_clip=0.8 * u, max_steps=10))\\nif not robo.done:\\n    print('Release', pl_grip(False, steps=6))\\nprint(pl_observe())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_9dfac716fd7bb59a_05",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"Transferred the block onto the target peg and released it. The simulator confirmed success at step 38 of 50.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "e66ab4c4666fd2ebe8811a1a7e9eaf1885eefac0493cbe525978d37b0211b77a",
+    "proposal_refs": [
+      {
+        "path": "docs/recovery-suffix-pair-controls-v1.md",
+        "sha256": "23c683e18a88eea59ec715488f97c6889ba2c216913b54a54239c89294f0a0b6"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "PegTransfer",
+      "source_bundle_sha256": "98d00f7ce1b791e6976f3fc370c68562ef1d48c23a2d84eeafe23fbed0fec5b7",
+      "parent_policy_sha256": "738082bd0499af3b9e01a7f062387798400a692fb1e3789da703fd2cf87ffdf3",
+      "cells": [
+        {
+          "title": "monitor-runtime",
+          "code": "import math\nimport json\npl_clock = [0]\npl_cache = [None for i in range(robo.n_arms)]\npl_cache_clock = [0 for i in range(robo.n_arms)]\npl_counter = [0]\npl_repair_count = [0]\npl_mode = 'always'\npl_probe = -1\npl_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]\npl_threshold = 0.0\n\ndef pl_observe(arm=0, step=-1):\n    observed = robo.state(arm=arm, step=step)\n    if step == -1:\n        pl_clock[0] = observed.step\n        pl_cache[arm] = observed\n        pl_cache_clock[arm] = observed.step\n    return observed\n\ndef pl_grip(close=True, *, arm=0, steps=4):\n    response = robo.set_gripper(close, arm=arm, steps=steps)\n    pl_clock[0] += response.steps_used\n    return response\n\ndef pl_both(xyz0, gripper0, xyz1, gripper1, *, target_angle0=None, target_angle1=None, tol=None, step_clip=None, max_steps=40):\n    response = robo.move_to_both(xyz0, gripper0, xyz1, gripper1, target_angle0=target_angle0, target_angle1=target_angle1, tol=tol, step_clip=step_clip, max_steps=max_steps)\n    pl_clock[0] += max(response.first.steps_used, response.second.steps_used)\n    return response\n\ndef pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\n    return bool(bool(result is not None and target is not None and (not result.reached) and (state.arm == arm) and (not state.terminated) and (not state.truncated) and (not result.terminated) and (not result.truncated) and (budget > 0)))\n\ndef pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget):\n    if result is None or target is None or result.reached or result.terminated or result.truncated:\n        return result\n    if state.terminated or state.truncated or state.arm != arm or (budget < 1):\n        return result\n    steps = min(6, int(budget))\n    result = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=speed, max_steps=steps)\n    return result\n\ndef pl_move(xyz, gripper, *, arm=0, target_yaw=None, target_pitch=None, tol=None, step_clip=None, max_steps=40):\n    result = robo.move_to(xyz, gripper, arm=arm, target_yaw=target_yaw, target_pitch=target_pitch, tol=tol, step_clip=step_clip, max_steps=max_steps)\n    pl_clock[0] += result.steps_used\n    index = pl_counter[0]\n    pl_counter[0] += 1\n    cache_miss = pl_cache[arm] is None\n    if cache_miss:\n        pl_observe(arm)\n    previous = pl_cache[arm]\n    checkpoint_step = pl_clock[0]\n    age = max(0, pl_clock[0] - pl_cache_clock[arm])\n    remaining = max(0, previous.steps_left - age)\n    features = [float(result.reached), min(2.0, result.steps_used / max(1, max_steps)), min(10.0, result.final_dist / max(1e-06, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0]\n    score = pl_coefficients[0]\n    for i in range(len(features)):\n        score += pl_coefficients[i + 1] * features[i]\n    check = False\n    if pl_mode == 'always':\n        check = True\n    elif pl_mode == 'probe':\n        check = index == pl_probe\n    elif pl_mode == 'threshold':\n        check = not result.reached\n    elif pl_mode == 'periodic':\n        check = index % 2 == 0\n    elif pl_mode == 'learned':\n        check = score > pl_threshold\n    allowed = not result.terminated and (not result.truncated) and (remaining > 0)\n    check = bool(check and allowed)\n    fired = False\n    repaired = False\n    repair_steps = 0\n    if check:\n        state = pl_observe(arm)\n        budget = state.steps_left\n        fired = pl_monitor(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\n        if fired and (not state.terminated) and (not state.truncated) and (budget > 0) and (pl_repair_count[0] < 2):\n            pl_repair_count[0] += 1\n            before_repair_step = state.step\n            result = pl_repair(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget)\n            after_repair = pl_observe(arm)\n            repair_steps = after_repair.step - before_repair_step\n            repaired = True\n    event = {'index': index, 'step': checkpoint_step, 'features': features, 'score': float(score), 'check': check, 'allowed': bool(allowed), 'fired': bool(fired), 'repaired': repaired, 'repair_steps': repair_steps, 'cache_miss': cache_miss}\n    print('MONITOR_EVENT ' + json.dumps(event, sort_keys=True))\n    return result\npl_online_used = 0\n\ndef pl_online_decide(before, fresh, direct, roots, single, open_command, step, scale, used, spec):\n    payload = pl_binding_features(spec, before, fresh, step=step, horizon=50, scale=scale, used=used)\n    unchanged = json.dumps(payload, sort_keys=True)\n    operations = pl_binding_policy(payload['bindings'], payload['context'])\n    if json.dumps(payload, sort_keys=True) != unchanged:\n        raise ValueError('binding policy changed its inputs')\n    if not isinstance(operations, list) or len(operations) != len(spec['private_roots']):\n        raise ValueError('one operation per source binding required')\n    for operation, binding in zip(operations, payload['bindings']):\n        if operation not in ('keep', 'refresh', 'refresh_xy', 'refresh_z'):\n            raise ValueError('unknown binding operation')\n        if operation in ('refresh_xy', 'refresh_z') and binding['kind'] != 'vector3':\n            raise ValueError('coordinate edit requires a vector')\n    if (used >= 1 or step >= 50) and any([operation != 'keep' for operation in operations]):\n        raise ValueError('binding update budget exceeded')\n    by_name = dict(zip(spec['private_roots'], operations))\n    selected = sorted([name for name in roots if by_name[name] != 'keep'])\n    return (selected, bool(selected), operations, by_name)\n\ndef pl_binding_features(spec, before, fresh, *, step, horizon, scale, used=0):\n    if set(before) != set(spec['private_roots']) or set(fresh) != set(before):\n        raise ValueError('binding snapshot coverage differs')\n    if not (isinstance(scale, (int, float)) and (not isinstance(scale, bool)) and math.isfinite(scale) and (scale > 0) and isinstance(step, int) and (not isinstance(step, bool)) and (0 <= step <= horizon) and isinstance(horizon, int) and (not isinstance(horizon, bool)) and (horizon > 0) and isinstance(used, int) and (not isinstance(used, bool)) and (used >= 0)):\n        raise ValueError('invalid public time, scale or update count')\n    rows = []\n    for name, meta in zip(spec['private_roots'], spec['descriptors']):\n        a, b = (before[name], fresh[name])\n        state = meta['observation_object']\n        vector = isinstance(a, list) and isinstance(b, list) and (len(a) == len(b) == 3)\n        scalar = isinstance(a, (int, float)) and isinstance(b, (int, float)) and (not isinstance(a, bool)) and (not isinstance(b, bool))\n        if state:\n            if not isinstance(a, dict) or not isinstance(b, dict):\n                raise ValueError('observation snapshot required')\n            kind = 'observation'\n            delta = []\n        elif vector:\n            if not all([isinstance(v, (int, float)) and (not isinstance(v, bool)) and math.isfinite(v) for v in a + b]):\n                raise ValueError('finite vector required')\n            kind = 'vector3'\n            delta = [(y - x) / scale for x, y in zip(a, b)]\n        elif scalar:\n            if not math.isfinite(a) or not math.isfinite(b):\n                raise ValueError('finite scalar required')\n            kind = 'scalar'\n            delta = [(b - a) / scale]\n        else:\n            raise ValueError('unsupported binding value shape')\n        observed = [spec['private_roots'][i] for i in meta['observation_dependencies']]\n        rows.append({**meta, 'kind': kind, 'scaled_delta': delta, 'scaled_delta_norm': math.sqrt(sum([v * v for v in delta])), 'fresh_holding': [bool(fresh[n]['holding']) for n in observed], 'observation_age_fractions': [max(0, step - before[n]['step']) / horizon for n in observed]})\n    return {'bindings': rows, 'context': {'remaining_fraction': max(0, horizon - step) / horizon, 'updates_left': max(0, 1 - used), 'single_arm_motion': spec['single_arm_motion'], 'open_command': spec['open_command']}}\n\ndef pl_binding_policy(bindings, context):\n    ops = ['keep' for binding in bindings]\n    if context['updates_left'] == 0 or context['remaining_fraction'] == 0 or (not context['single_arm_motion']):\n        return ops\n    chosen = []\n    distance = 0.0\n    for index, binding in enumerate(bindings):\n        if binding['kind'] == 'vector3' and binding['direct_field'] in ('grasp_point', 'object_pos', 'tip_pos', 'place_point', 'desired_goal'):\n            chosen.append(index)\n            distance = max(distance, binding['scaled_delta_norm'])\n    if chosen and len(chosen) < len(bindings) and (distance >= 0.001):\n        for index, binding in enumerate(bindings):\n            if index in chosen:\n                ops[index] = 'refresh'\n    return ops\n\ndef pl_binding_commit(old, fresh, operation):\n    if operation == 'refresh':\n        return fresh\n    if operation not in ('refresh_xy', 'refresh_z'):\n        raise ValueError('unsupported committed binding operation')\n    if isinstance(old, np.ndarray):\n        if np.asarray(old).shape != (3,):\n            raise ValueError('three-vector array required')\n        changed = np.array(old, copy=True)\n    elif isinstance(old, (list, tuple)) and len(old) == 3:\n        changed = list(old)\n    else:\n        raise ValueError('unsupported coordinate container')\n    for coordinate in (0, 1) if operation == 'refresh_xy' else (2,):\n        changed[coordinate] = fresh[coordinate]\n    return tuple(changed) if isinstance(old, tuple) else changed"
+        },
+        {
+          "title": "cell-0",
+          "code": "s = pl_observe()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\np = np.array(s.place_point)\nhigh = g[2] + 3.5 * u\nprint('Plan: hover/align ~9, descend ~9, close 4, lift ~9, transport ~7, release 6; total ~44 steps.')\npl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\npl_memory_shadow_1 = pl_observe()\npl_memory_shadow_2 = 0.01 * pl_memory_shadow_1.world_scale\npl_memory_shadow_0 = np.array(pl_memory_shadow_1.grasp_point)\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 's': {'step': pl_memory_shadow_1.step, 'steps_left': pl_memory_shadow_1.steps_left, 'arm': pl_memory_shadow_1.arm, 'n_arms': pl_memory_shadow_1.n_arms, 'holding': pl_memory_shadow_1.holding, 'tip_pos': pl_memory_shadow_1.tip_pos, 'tip_euler': pl_memory_shadow_1.tip_euler, 'jaw_opening': pl_memory_shadow_1.jaw_opening, 'object_pos': pl_memory_shadow_1.object_pos, 'object_yaw': pl_memory_shadow_1.object_yaw, 'grasp_point': pl_memory_shadow_1.grasp_point, 'desired_goal': pl_memory_shadow_1.desired_goal, 'place_point': pl_memory_shadow_1.place_point}, 'u': np.asarray(pl_memory_shadow_2, dtype=float).tolist()}\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g'], ['g', 's', 'u'], True, True, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': ['argument_target_yaw'], 'suffix_direct_roles': ['argument_target_yaw'], 'intervening_motion_statements': 0}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip', 'target_z'], 'suffix_direct_roles': ['argument_step_clip'], 'intervening_motion_statements': 0}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['target_x', 'target_y', 'target_z'], 'suffix_direct_roles': ['target_vector', 'target_x', 'target_y'], 'intervening_motion_statements': 0}], 'single_arm_motion': True, 'open_command': True, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 7, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\npl_online_used += int(pl_online_trigger)\nif 'g' in pl_online_selected:\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\nif 's' in pl_online_selected:\n    s = pl_binding_commit(s, pl_memory_shadow_1, pl_binding_by_name['s'])\nif 'u' in pl_online_selected:\n    u = pl_binding_commit(u, pl_memory_shadow_2, pl_binding_by_name['u'])\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 7, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\nprint(pl_move([g[0], g[1], g[2] + 2.5 * u], gripper=1, target_yaw=s.object_yaw, step_clip=0.8 * u, max_steps=12))"
+        },
+        {
+          "title": "cell-1",
+          "code": "pl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\npl_memory_shadow_1 = pl_observe()\npl_memory_shadow_2 = 0.01 * pl_memory_shadow_1.world_scale\npl_memory_shadow_0 = np.array(pl_memory_shadow_1.grasp_point)\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 's': {'step': pl_memory_shadow_1.step, 'steps_left': pl_memory_shadow_1.steps_left, 'arm': pl_memory_shadow_1.arm, 'n_arms': pl_memory_shadow_1.n_arms, 'holding': pl_memory_shadow_1.holding, 'tip_pos': pl_memory_shadow_1.tip_pos, 'tip_euler': pl_memory_shadow_1.tip_euler, 'jaw_opening': pl_memory_shadow_1.jaw_opening, 'object_pos': pl_memory_shadow_1.object_pos, 'object_yaw': pl_memory_shadow_1.object_yaw, 'grasp_point': pl_memory_shadow_1.grasp_point, 'desired_goal': pl_memory_shadow_1.desired_goal, 'place_point': pl_memory_shadow_1.place_point}, 'u': np.asarray(pl_memory_shadow_2, dtype=float).tolist()}\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g'], ['g', 's', 'u'], True, True, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': ['argument_target_yaw'], 'suffix_direct_roles': [], 'intervening_motion_statements': 1}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip'], 'suffix_direct_roles': ['argument_step_clip'], 'intervening_motion_statements': 1}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['target_vector'], 'suffix_direct_roles': ['target_x', 'target_y'], 'intervening_motion_statements': 1}], 'single_arm_motion': True, 'open_command': True, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 8, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\npl_online_used += int(pl_online_trigger)\nif 'g' in pl_online_selected:\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\nif 's' in pl_online_selected:\n    s = pl_binding_commit(s, pl_memory_shadow_1, pl_binding_by_name['s'])\nif 'u' in pl_online_selected:\n    u = pl_binding_commit(u, pl_memory_shadow_2, pl_binding_by_name['u'])\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 8, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\nprint('Descend', pl_move(g.tolist(), gripper=1, target_yaw=s.object_yaw, step_clip=0.3 * u, max_steps=11))\nprint('Close', pl_grip(True, steps=4))\npl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\npl_memory_shadow_2 = pl_observe()\npl_memory_shadow_3 = 0.01 * pl_memory_shadow_2.world_scale\npl_memory_shadow_0 = np.array(pl_memory_shadow_2.grasp_point)\npl_memory_shadow_1 = pl_memory_shadow_0[2] + 3.5 * pl_memory_shadow_3\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 'high': np.asarray(pl_memory_shadow_1, dtype=float).tolist(), 's': {'step': pl_memory_shadow_2.step, 'steps_left': pl_memory_shadow_2.steps_left, 'arm': pl_memory_shadow_2.arm, 'n_arms': pl_memory_shadow_2.n_arms, 'holding': pl_memory_shadow_2.holding, 'tip_pos': pl_memory_shadow_2.tip_pos, 'tip_euler': pl_memory_shadow_2.tip_euler, 'jaw_opening': pl_memory_shadow_2.jaw_opening, 'object_pos': pl_memory_shadow_2.object_pos, 'object_yaw': pl_memory_shadow_2.object_yaw, 'grasp_point': pl_memory_shadow_2.grasp_point, 'desired_goal': pl_memory_shadow_2.desired_goal, 'place_point': pl_memory_shadow_2.place_point}, 'u': np.asarray(pl_memory_shadow_3, dtype=float).tolist()}\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g'], ['g', 'high', 's', 'u'], True, False, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g', 'high'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 3}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': ['argument_step_clip'], 'intervening_motion_statements': 3}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['target_x', 'target_y'], 'suffix_direct_roles': [], 'intervening_motion_statements': 3}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['grasp_point', 'world_scale'], 'operators': ['Add', 'Mult'], 'coordinate_reads': [2], 'dependencies': [1, 2], 'observation_dependencies': [0], 'current_roles': ['target_z'], 'suffix_direct_roles': ['target_z'], 'intervening_motion_statements': 3}], 'single_arm_motion': True, 'open_command': False, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 10, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\npl_online_used += int(pl_online_trigger)\nif 'g' in pl_online_selected:\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\nif 'high' in pl_online_selected:\n    high = pl_binding_commit(high, pl_memory_shadow_1, pl_binding_by_name['high'])\nif 's' in pl_online_selected:\n    s = pl_binding_commit(s, pl_memory_shadow_2, pl_binding_by_name['s'])\nif 'u' in pl_online_selected:\n    u = pl_binding_commit(u, pl_memory_shadow_3, pl_binding_by_name['u'])\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 10, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\nprint('Lift', pl_move([g[0], g[1], high], gripper=-1, max_steps=11))\nprint(pl_observe())"
+        },
+        {
+          "title": "cell-2",
+          "code": "p = np.array(pl_observe().place_point)\npl_memory_before = {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 'p': np.asarray(p, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}\npl_memory_shadow_3 = pl_observe()\npl_memory_shadow_4 = 0.01 * pl_memory_shadow_3.world_scale\npl_memory_shadow_0 = np.array(pl_memory_shadow_3.grasp_point)\npl_memory_shadow_1 = pl_memory_shadow_0[2] + 3.5 * pl_memory_shadow_4\npl_memory_shadow_2 = np.array(pl_observe().place_point)\npl_memory_fresh = {'g': np.asarray(pl_memory_shadow_0, dtype=float).tolist(), 'high': np.asarray(pl_memory_shadow_1, dtype=float).tolist(), 'p': np.asarray(pl_memory_shadow_2, dtype=float).tolist(), 's': {'step': pl_memory_shadow_3.step, 'steps_left': pl_memory_shadow_3.steps_left, 'arm': pl_memory_shadow_3.arm, 'n_arms': pl_memory_shadow_3.n_arms, 'holding': pl_memory_shadow_3.holding, 'tip_pos': pl_memory_shadow_3.tip_pos, 'tip_euler': pl_memory_shadow_3.tip_euler, 'jaw_opening': pl_memory_shadow_3.jaw_opening, 'object_pos': pl_memory_shadow_3.object_pos, 'object_yaw': pl_memory_shadow_3.object_yaw, 'grasp_point': pl_memory_shadow_3.grasp_point, 'desired_goal': pl_memory_shadow_3.desired_goal, 'place_point': pl_memory_shadow_3.place_point}, 'u': np.asarray(pl_memory_shadow_4, dtype=float).tolist()}\npl_online_selected, pl_online_trigger, pl_binding_operations, pl_binding_by_name = pl_online_decide(pl_memory_before, pl_memory_fresh, ['g', 'p'], ['g', 'high', 'p', 's', 'u'], True, False, pl_clock[0], robo.world_scale, pl_online_used, {'schema': 'canonical-binding-context-v1', 'private_roots': ['s', 'u', 'g', 'high', 'p'], 'descriptors': [{'observation_object': True, 'direct_field': None, 'origin_fields': [], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['world_scale'], 'operators': ['Mult'], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': ['argument_step_clip'], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': 'grasp_point', 'origin_fields': ['grasp_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [0], 'observation_dependencies': [0], 'current_roles': [], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': None, 'origin_fields': ['grasp_point', 'world_scale'], 'operators': ['Add', 'Mult'], 'coordinate_reads': [2], 'dependencies': [1, 2], 'observation_dependencies': [0], 'current_roles': ['target_z'], 'suffix_direct_roles': [], 'intervening_motion_statements': 4}, {'observation_object': False, 'direct_field': 'place_point', 'origin_fields': ['place_point'], 'operators': [], 'coordinate_reads': [], 'dependencies': [], 'observation_dependencies': [], 'current_roles': ['target_x', 'target_y'], 'suffix_direct_roles': [], 'intervening_motion_statements': 0}], 'single_arm_motion': True, 'open_command': False, 'limitations': 'Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding.'})\nprint('BINDING_POLICY_SITE ' + json.dumps({'statement': 13, 'step': pl_clock[0], 'used_before': pl_online_used, 'trigger': pl_online_trigger, 'operations': pl_binding_operations}, sort_keys=True))\npl_online_used += int(pl_online_trigger)\nif 'g' in pl_online_selected:\n    g = pl_binding_commit(g, pl_memory_shadow_0, pl_binding_by_name['g'])\nif 'high' in pl_online_selected:\n    high = pl_binding_commit(high, pl_memory_shadow_1, pl_binding_by_name['high'])\nif 'p' in pl_online_selected:\n    p = pl_binding_commit(p, pl_memory_shadow_2, pl_binding_by_name['p'])\nif 's' in pl_online_selected:\n    s = pl_binding_commit(s, pl_memory_shadow_3, pl_binding_by_name['s'])\nif 'u' in pl_online_selected:\n    u = pl_binding_commit(u, pl_memory_shadow_4, pl_binding_by_name['u'])\nprint('MEMORY_PATCH_EVENT ' + json.dumps({'statement': 13, 'selected_roots': pl_online_selected, 'before': pl_memory_before, 'fresh': pl_memory_fresh, 'after': {'g': np.asarray(g, dtype=float).tolist(), 'high': np.asarray(high, dtype=float).tolist(), 'p': np.asarray(p, dtype=float).tolist(), 's': {'step': s.step, 'steps_left': s.steps_left, 'arm': s.arm, 'n_arms': s.n_arms, 'holding': s.holding, 'tip_pos': s.tip_pos, 'tip_euler': s.tip_euler, 'jaw_opening': s.jaw_opening, 'object_pos': s.object_pos, 'object_yaw': s.object_yaw, 'grasp_point': s.grasp_point, 'desired_goal': s.desired_goal, 'place_point': s.place_point}, 'u': np.asarray(u, dtype=float).tolist()}}, sort_keys=True))\nprint('Transport', pl_move([p[0], p[1], high], gripper=-1, step_clip=0.8 * u, max_steps=10))\nif not robo.done:\n    print('Release', pl_grip(False, steps=6))\nprint(pl_observe())"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "Transferred the block onto the target peg and released it. The simulator confirmed success at step 38 of 50."
+      },
+      "candidate_sha256": "9dfac716fd7bb59ab41dcb933c3f45417dd5dd10c76e396a463069c1b05d3842"
+    },
+    "sha256": "2376d20cc6db49ca10d674d6c1b8ddb58813220d803749c717405137cd549ef8"
+  },
+  "policy_edits": [],
+  "mode": "always",
+  "probe": -1,
+  "coefficients": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "threshold": 0.0,
+  "features": [
+    "reached",
+    "fraction_cap_used",
+    "residual_in_action_units",
+    "closed_jaw",
+    "cached_holding",
+    "cached_age_fraction",
+    "remaining_fraction",
+    "two_arm_fraction"
+  ],
+  "binding_refresh": {
+    "mode": "none",
+    "endpoint": true,
+    "plan": {
+      "schema": "observation-binding-refresh-plan-v1",
+      "source_graph_sha256": "52cd9e342ec37bfe35b69d942cbaf6586d33109788390e1e4bbf89db85183b5e",
+      "motions": [
+        {
+          "statement": 7,
+          "recipes": [
+            0,
+            2,
+            3
+          ],
+          "method": "move_to",
+          "refreshed_bindings": [
+            "g",
+            "s",
+            "u"
+          ]
+        },
+        {
+          "statement": 8,
+          "recipes": [
+            0,
+            2,
+            3
+          ],
+          "method": "move_to",
+          "refreshed_bindings": [
+            "g",
+            "s",
+            "u"
+          ]
+        },
+        {
+          "statement": 10,
+          "recipes": [
+            0,
+            2,
+            3,
+            5
+          ],
+          "method": "move_to",
+          "refreshed_bindings": [
+            "g",
+            "high",
+            "s",
+            "u"
+          ]
+        },
+        {
+          "statement": 13,
+          "recipes": [
+            0,
+            2,
+            3,
+            5,
+            12
+          ],
+          "method": "move_to",
+          "refreshed_bindings": [
+            "g",
+            "high",
+            "p",
+            "s",
+            "u"
+          ]
+        }
+      ],
+      "scope": "Syntactic observation-derived recipes, not proven invalid bindings."
+    },
+    "inserted": [],
+    "source_action_edits": [],
+    "task_or_seed_dispatch": false,
+    "source_scope": "Only the original source observation/assignment recipes are re-executed.",
+    "endpoint_scope": "Existing two-invocation, six-step endpoint continuation; native horizon unchanged."
+  },
+  "binding_policy": {
+    "schema": "generated-binding-policy-v1",
+    "body": "ops = ['keep' for binding in bindings]\nif context['updates_left'] == 0 or context['remaining_fraction'] == 0 or not context['single_arm_motion']:\n    return ops\nchosen = []\ndistance = 0.0\nfor index, binding in enumerate(bindings):\n    if binding['kind'] == 'vector3' and binding['direct_field'] in ('grasp_point', 'object_pos', 'tip_pos', 'place_point', 'desired_goal'):\n        chosen.append(index)\n        distance = max(distance, binding['scaled_delta_norm'])\nif chosen and len(chosen) < len(bindings) and distance >= 0.001:\n    for index, binding in enumerate(bindings):\n        if index in chosen:\n            ops[index] = 'refresh'\nreturn ops",
+    "body_sha256": "9e6b6b6fb137e8189b38f0da54f9eeb77931cd7e6676cec6faf307f98a1772b3",
+    "blocks": [
+      {
+        "statement": 7,
+        "recipes": [
+          0,
+          2,
+          3
+        ],
+        "available_roots": [
+          "g",
+          "s",
+          "u"
+        ],
+        "selected_roots": [],
+        "observation_roots": [
+          "s"
+        ],
+        "direct_roots": [
+          "g"
+        ],
+        "single": true,
+        "open_command": true,
+        "context": {
+          "schema": "canonical-binding-context-v1",
+          "private_roots": [
+            "s",
+            "u",
+            "g"
+          ],
+          "descriptors": [
+            {
+              "observation_object": true,
+              "direct_field": null,
+              "origin_fields": [],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "argument_target_yaw"
+              ],
+              "suffix_direct_roles": [
+                "argument_target_yaw"
+              ],
+              "intervening_motion_statements": 0
+            },
+            {
+              "observation_object": false,
+              "direct_field": null,
+              "origin_fields": [
+                "world_scale"
+              ],
+              "operators": [
+                "Mult"
+              ],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "argument_step_clip",
+                "target_z"
+              ],
+              "suffix_direct_roles": [
+                "argument_step_clip"
+              ],
+              "intervening_motion_statements": 0
+            },
+            {
+              "observation_object": false,
+              "direct_field": "grasp_point",
+              "origin_fields": [
+                "grasp_point"
+              ],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "target_x",
+                "target_y",
+                "target_z"
+              ],
+              "suffix_direct_roles": [
+                "target_vector",
+                "target_x",
+                "target_y"
+              ],
+              "intervening_motion_statements": 0
+            }
+          ],
+          "single_arm_motion": true,
+          "open_command": true,
+          "limitations": "Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding."
+        }
+      },
+      {
+        "statement": 8,
+        "recipes": [
+          0,
+          2,
+          3
+        ],
+        "available_roots": [
+          "g",
+          "s",
+          "u"
+        ],
+        "selected_roots": [],
+        "observation_roots": [
+          "s"
+        ],
+        "direct_roots": [
+          "g"
+        ],
+        "single": true,
+        "open_command": true,
+        "context": {
+          "schema": "canonical-binding-context-v1",
+          "private_roots": [
+            "s",
+            "u",
+            "g"
+          ],
+          "descriptors": [
+            {
+              "observation_object": true,
+              "direct_field": null,
+              "origin_fields": [],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "argument_target_yaw"
+              ],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 1
+            },
+            {
+              "observation_object": false,
+              "direct_field": null,
+              "origin_fields": [
+                "world_scale"
+              ],
+              "operators": [
+                "Mult"
+              ],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "argument_step_clip"
+              ],
+              "suffix_direct_roles": [
+                "argument_step_clip"
+              ],
+              "intervening_motion_statements": 1
+            },
+            {
+              "observation_object": false,
+              "direct_field": "grasp_point",
+              "origin_fields": [
+                "grasp_point"
+              ],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "target_vector"
+              ],
+              "suffix_direct_roles": [
+                "target_x",
+                "target_y"
+              ],
+              "intervening_motion_statements": 1
+            }
+          ],
+          "single_arm_motion": true,
+          "open_command": true,
+          "limitations": "Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding."
+        }
+      },
+      {
+        "statement": 10,
+        "recipes": [
+          0,
+          2,
+          3,
+          5
+        ],
+        "available_roots": [
+          "g",
+          "high",
+          "s",
+          "u"
+        ],
+        "selected_roots": [],
+        "observation_roots": [
+          "s"
+        ],
+        "direct_roots": [
+          "g"
+        ],
+        "single": true,
+        "open_command": false,
+        "context": {
+          "schema": "canonical-binding-context-v1",
+          "private_roots": [
+            "s",
+            "u",
+            "g",
+            "high"
+          ],
+          "descriptors": [
+            {
+              "observation_object": true,
+              "direct_field": null,
+              "origin_fields": [],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 3
+            },
+            {
+              "observation_object": false,
+              "direct_field": null,
+              "origin_fields": [
+                "world_scale"
+              ],
+              "operators": [
+                "Mult"
+              ],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [],
+              "suffix_direct_roles": [
+                "argument_step_clip"
+              ],
+              "intervening_motion_statements": 3
+            },
+            {
+              "observation_object": false,
+              "direct_field": "grasp_point",
+              "origin_fields": [
+                "grasp_point"
+              ],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "target_x",
+                "target_y"
+              ],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 3
+            },
+            {
+              "observation_object": false,
+              "direct_field": null,
+              "origin_fields": [
+                "grasp_point",
+                "world_scale"
+              ],
+              "operators": [
+                "Add",
+                "Mult"
+              ],
+              "coordinate_reads": [
+                2
+              ],
+              "dependencies": [
+                1,
+                2
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "target_z"
+              ],
+              "suffix_direct_roles": [
+                "target_z"
+              ],
+              "intervening_motion_statements": 3
+            }
+          ],
+          "single_arm_motion": true,
+          "open_command": false,
+          "limitations": "Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding."
+        }
+      },
+      {
+        "statement": 13,
+        "recipes": [
+          0,
+          2,
+          3,
+          5,
+          12
+        ],
+        "available_roots": [
+          "g",
+          "high",
+          "p",
+          "s",
+          "u"
+        ],
+        "selected_roots": [],
+        "observation_roots": [
+          "s"
+        ],
+        "direct_roots": [
+          "g",
+          "p"
+        ],
+        "single": true,
+        "open_command": false,
+        "context": {
+          "schema": "canonical-binding-context-v1",
+          "private_roots": [
+            "s",
+            "u",
+            "g",
+            "high",
+            "p"
+          ],
+          "descriptors": [
+            {
+              "observation_object": true,
+              "direct_field": null,
+              "origin_fields": [],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 4
+            },
+            {
+              "observation_object": false,
+              "direct_field": null,
+              "origin_fields": [
+                "world_scale"
+              ],
+              "operators": [
+                "Mult"
+              ],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "argument_step_clip"
+              ],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 4
+            },
+            {
+              "observation_object": false,
+              "direct_field": "grasp_point",
+              "origin_fields": [
+                "grasp_point"
+              ],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [
+                0
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 4
+            },
+            {
+              "observation_object": false,
+              "direct_field": null,
+              "origin_fields": [
+                "grasp_point",
+                "world_scale"
+              ],
+              "operators": [
+                "Add",
+                "Mult"
+              ],
+              "coordinate_reads": [
+                2
+              ],
+              "dependencies": [
+                1,
+                2
+              ],
+              "observation_dependencies": [
+                0
+              ],
+              "current_roles": [
+                "target_z"
+              ],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 4
+            },
+            {
+              "observation_object": false,
+              "direct_field": "place_point",
+              "origin_fields": [
+                "place_point"
+              ],
+              "operators": [],
+              "coordinate_reads": [],
+              "dependencies": [],
+              "observation_dependencies": [],
+              "current_roles": [
+                "target_x",
+                "target_y"
+              ],
+              "suffix_direct_roles": [],
+              "intervening_motion_statements": 0
+            }
+          ],
+          "single_arm_motion": true,
+          "open_command": false,
+          "limitations": "Syntactic dependencies and direct uses, not inferred intent; suffix uses stop at rebinding."
+        }
+      }
+    ],
+    "source_statements_sha256": "71b606e0196d89135103b86e25a7985f5fb54de9dc478d5a5facfe1bd5ad7b36",
+    "native_header_sha256": "8e5d43585b1761b693d452b48882190c171ff5f6f74d7277bfac4c11de180fc5",
+    "operations": [
+      "keep",
+      "refresh",
+      "refresh_xy",
+      "refresh_z"
+    ],
+    "update_budget": 1,
+    "scope": "Generated pure binding policy; original source, observation schedule and physical recovery retained. Private variable names are only used by the compiler to apply ordered operations."
+  }
+}
