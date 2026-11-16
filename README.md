@@ -36,6 +36,13 @@ separate these effects and retain all ten failures. Joint-success steps fall
 only 1.14% while queries rise 0.49%; this is a stronger fixed baseline, not a
 learned algorithm, substantial efficiency gain or established transfer result.
 
+The [48-case early-yield ablation](results/recovery-yield-only-v1-20261116/README.md)
+is now frozen to isolate the role of repeated-target suppression. A separate
+[complete-cohort feedback projection](docs/recovery-feedback-projection-v1.md)
+retains all original physical intervals and all stronger-comparator outcomes
+within the existing request byte cap, with explicit precision/observation
+omissions. No new generation request has been sent with this payload.
+
 **2026-11-16: all 48 motion-segmentation transparency checks pass.**
 Angle-free single-arm segmentation preserves every physical action, initial/final
 state, coalesced public return, outcome and physical/query cost: 35/48 successes,

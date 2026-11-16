@@ -60,6 +60,22 @@ also spend six repair steps with almost no net tip motion. See the
 [interpretation and next interface check](../../docs/recovery-continuation-costs-v1.md).
 No additional model or native execution was used.
 
+## Follow-up: bounded model feedback
+
+The [declared lossy projection](projected-feedback-v1.json) keeps all 48 cases,
+192 slots, 184 valid physical trajectories and 1,571 physical intervals, with
+exact 7,602-step / 2,143-query accounting. It adds the exact fixed-progress
+wrapper and all 48 of that stronger comparator's outcome/cost rows (its detailed
+traces are not projected). Lengths and angles use integer micro-units; every
+retained field is checked against the complete source. Query snapshots and other
+omissions are documented in the [projection contract](../../docs/recovery-feedback-projection-v1.md).
+
+The concrete historical synthesis envelope is **121,256 bytes**, below the
+existing 128,000-byte local request cap. Four integrity tests pass. This is a
+local wire-size check, not a provider context-capacity claim or a transmitted
+request. No new model or native execution was used; the next actual synthesis
+must freeze its own contract and recheck the final payload.
+
 ## Original pre-execution freeze record
 
 # Fixed recovery failure distribution: frozen 192-slot development screen
