@@ -14,8 +14,30 @@ All requests fit the unchanged 128,000-byte cap. The two matched user-message
 payloads are identical. The no-outcome branch also excludes result-bearing
 comparator prose. Four focused tests cover this separation, byte limits,
 identifier-only schema constraints and rejection of runtime-context access in
-the blind branch. No model request or native candidate execution has occurred
-at this freeze.
+the blind branch.
+
+## Settled generation results
+
+All three requests have settled and passed the complete accounting audit:
+
+| Branch | Original result | Known tokens |
+|---|---|---:|
+| matched_context | Complete tool response rejected by monitor scope validation | 63,708 |
+| matched_blind | ReadTimeout after 300 seconds; no returned candidate | Unknown |
+| unfed_context | Complete tool response rejected by monitor scope validation | 11,905 |
+
+Total: **three HTTP attempts, 75,613 known tokens plus one unknown token cost,
+zero native attempts, zero automatic retries**. The original checker accepted
+zero requests. Both returned pairs use list-comprehension iteration variables
+that the inherited monitor checker incorrectly classifies as undeclared inputs.
+All original statuses, responses and costs remain unchanged.
+
+A [separate post-generation scope correction](../../docs/recovery-runtime-suffix-scope-correction-v1.md)
+revalidates the exact returned code without new model calls or edits to generated
+bodies/predicates. Compilation and native efficacy remain separate stages. The
+missing blind output cannot supply a context treatment comparison.
+
+[Complete original generation audit](final-audit.json).
 
 Maximum generation cost: **three model/HTTP attempts**, no automatic retries or
 manual output repair. Compile each accepted pair on all six source programs,

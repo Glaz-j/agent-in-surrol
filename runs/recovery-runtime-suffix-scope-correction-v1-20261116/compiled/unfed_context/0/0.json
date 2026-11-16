@@ -1,0 +1,322 @@
+{
+  "program": {
+    "schema": "program-learning-program-v1",
+    "kind": "candidate",
+    "source": 100,
+    "task": "NeedlePick",
+    "bundle_path": "results/recovery-fresh-source-bundles-v1-20261116/source-100.json",
+    "bundle_file_sha256": "9b9cd14b0f090e54b54abcee94e4915a748db3508acf33ecda63cb72a0ed09c8",
+    "source_policy_sha256": "adcebb7ba4d6866cef969755ce1c78f476a30363d2389f9ef6fb9712266e7d7a",
+    "responses": [
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_473e878338e45fdf_01",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"import json\\npl_clock = [0]\\npl_cache = [None for i in range(robo.n_arms)]\\npl_cache_clock = [0 for i in range(robo.n_arms)]\\npl_counter = [0]\\npl_repair_count = [0]\\npl_mode = 'always'\\npl_probe = -1\\npl_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]\\npl_threshold = 0.0\\n\\ndef pl_observe(arm=0, step=-1):\\n    observed = robo.state(arm=arm, step=step)\\n    if step == -1:\\n        pl_clock[0] = observed.step\\n        pl_cache[arm] = observed\\n        pl_cache_clock[arm] = observed.step\\n    return observed\\n\\ndef pl_grip(close=True, *, arm=0, steps=4):\\n    response = robo.set_gripper(close, arm=arm, steps=steps)\\n    pl_clock[0] += response.steps_used\\n    return response\\n\\ndef pl_both(xyz0, gripper0, xyz1, gripper1, *, target_angle0=None, target_angle1=None, tol=None, step_clip=None, max_steps=40):\\n    response = robo.move_to_both(xyz0, gripper0, xyz1, gripper1, target_angle0=target_angle0, target_angle1=target_angle1, tol=tol, step_clip=step_clip, max_steps=max_steps)\\n    pl_clock[0] += max(response.first.steps_used, response.second.steps_used)\\n    return response\\n\\ndef pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget, continuation):\\n    return bool(bool(result is not None and target is not None and (state.arm == arm) and (not state.terminated) and (not state.truncated) and (not result.terminated) and (not result.truncated) and (not result.reached or ((yaw is not None or pitch is not None) and (not result.angle_reached))) and (gripper > 0 or state.holding) and (math.dist(state.tip_pos, target) <= 0.02 * state.world_scale) and (math.dist(result.start_xyz, target) - math.dist(state.tip_pos, target) > 0.0003 * state.world_scale or ((yaw is not None or pitch is not None) and (not result.angle_reached))) and (budget >= 3 + max(2 if continuation[0] else 8, min(16, 2 + len(continuation[1]) + len([op for op in continuation[1] if op[0] in (1, 2)]) + 2 * len([op for op in continuation[1] if op[0] == 3]))))))\\n\\ndef pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget, continuation):\\n    if result is None or target is None or state.arm != arm:\\n        return result\\n    if state.terminated or state.truncated or result.terminated or result.truncated:\\n        return result\\n    scale = float(state.world_scale)\\n    if scale <= 0 or (gripper <= 0 and (not state.holding)):\\n        return result\\n    rotating = (yaw is not None or pitch is not None) and (not result.angle_reached)\\n    if result.reached and (not rotating):\\n        return result\\n    distance = math.dist(state.tip_pos, target)\\n    if distance > 0.02 * scale:\\n        return result\\n    if math.dist(result.start_xyz, target) - distance <= 0.0003 * scale and (not rotating):\\n        return result\\n    ops = continuation[1]\\n    reserve = max(2 if continuation[0] else 8, min(16, 2 + len(ops) + len([op for op in ops if op[0] in (1, 2)]) + 2 * len([op for op in ops if op[0] == 3])))\\n    limit = min(9, int(budget) - reserve, int(state.steps_left) - reserve)\\n    if limit < 3:\\n        return result\\n    repair_speed = min(0.01 * scale, float(speed) if speed is not None and float(speed) > 0 else 0.004 * scale)\\n    repair_tol = float(tol) if tol is not None and float(tol) > 0 else 0.0002 * scale\\n    if distance > 6 * repair_speed + repair_tol:\\n        return result\\n    origin = int(state.step)\\n    spent = 0\\n    current = state\\n    for attempt in range(3):\\n        room = min(limit - spent, int(current.steps_left) - reserve)\\n        if room < 3 or current.terminated or current.truncated:\\n            return result\\n        if gripper <= 0 and (not current.holding):\\n            return result\\n        before_distance = math.dist(current.tip_pos, target)\\n        result = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=repair_speed, max_steps=2)\\n        spent += int(result.steps_used)\\n        if result.terminated or result.truncated:\\n            return result\\n        rotating = (yaw is not None or pitch is not None) and (not result.angle_reached)\\n        if result.reached and (not rotating):\\n            return result\\n        if result.steps_used == 0 or limit - spent < 1:\\n            return result\\n        current = robo.state(arm=arm)\\n        spent = max(spent + 1, int(current.step) - origin)\\n        if current.terminated or current.truncated or current.steps_left <= reserve or (spent >= limit):\\n            return result\\n        if gripper <= 0 and (not current.holding):\\n            return result\\n        after_distance = math.dist(current.tip_pos, target)\\n        if not rotating and before_distance - after_distance <= max(0.0001 * scale, 0.25 * repair_tol):\\n            return result\\n    return result\\n\\ndef pl_move(xyz, gripper, *, arm=0, target_yaw=None, target_pitch=None, tol=None, step_clip=None, max_steps=40, continuation=None):\\n    result = robo.move_to(xyz, gripper, arm=arm, target_yaw=target_yaw, target_pitch=target_pitch, tol=tol, step_clip=step_clip, max_steps=max_steps)\\n    pl_clock[0] += result.steps_used\\n    index = pl_counter[0]\\n    pl_counter[0] += 1\\n    cache_miss = pl_cache[arm] is None\\n    if cache_miss:\\n        pl_observe(arm)\\n    previous = pl_cache[arm]\\n    checkpoint_step = pl_clock[0]\\n    age = max(0, pl_clock[0] - pl_cache_clock[arm])\\n    remaining = max(0, previous.steps_left - age)\\n    features = [float(result.reached), min(2.0, result.steps_used / max(1, max_steps)), min(10.0, result.final_dist / max(1e-06, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0]\\n    score = pl_coefficients[0]\\n    for i in range(len(features)):\\n        score += pl_coefficients[i + 1] * features[i]\\n    check = False\\n    if pl_mode == 'always':\\n        check = True\\n    elif pl_mode == 'probe':\\n        check = index == pl_probe\\n    elif pl_mode == 'threshold':\\n        check = not result.reached\\n    elif pl_mode == 'periodic':\\n        check = index % 2 == 0\\n    elif pl_mode == 'learned':\\n        check = score > pl_threshold\\n    allowed = not result.terminated and (not result.truncated) and (remaining > 0)\\n    check = bool(check and allowed)\\n    fired = False\\n    repaired = False\\n    repair_steps = 0\\n    if check:\\n        state = pl_observe(arm)\\n        budget = state.steps_left\\n        fired = pl_monitor(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget, continuation)\\n        if fired and (not state.terminated) and (not state.truncated) and (budget > 0) and (pl_repair_count[0] < 2):\\n            pl_repair_count[0] += 1\\n            before_repair_step = state.step\\n            result = pl_repair(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget, continuation)\\n            after_repair = pl_observe(arm)\\n            repair_steps = after_repair.step - before_repair_step\\n            repaired = True\\n    event = {'index': index, 'step': checkpoint_step, 'features': features, 'score': float(score), 'check': check, 'allowed': bool(allowed), 'fired': bool(fired), 'repaired': repaired, 'repair_steps': repair_steps, 'cache_miss': cache_miss, 'continuation': continuation}\\n    print('MONITOR_EVENT ' + json.dumps(event, sort_keys=True))\\n    return result\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_473e878338e45fdf_02",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"s = pl_observe()\\nprint(s)\\nu = 0.01 * s.world_scale\\ng = np.array(s.grasp_point)\\ngoal = np.array(s.place_point)\\nyaw = s.object_yaw\\nprint(pl_move((g + [0, 0, 2.5 * u]).tolist(), gripper=1, target_yaw=yaw, step_clip=0.8 * u, max_steps=10, continuation=(True, ((1, 0, 1, None, 12, False), (3, 0, -1, None, 4, False), (1, 0, -1, None, 12, False), (0, 0, None, None, None, False), (1, 0, -1, None, 6, False), (0, 0, None, None, None, False)))))\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_473e878338e45fdf_03",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"print('descend', pl_move(g.tolist(), gripper=1, target_yaw=yaw, step_clip=0.3 * u, max_steps=12, continuation=(True, ((3, 0, -1, None, 4, False), (1, 0, -1, None, 12, False), (0, 0, None, None, None, False), (1, 0, -1, None, 6, False), (0, 0, None, None, None, False)))))\\nprint('close', pl_grip(True, steps=4))\\nprint('lift', pl_move((g + [0, 0, 3.5 * u]).tolist(), gripper=-1, max_steps=12, continuation=(True, ((0, 0, None, None, None, False), (1, 0, -1, None, 6, False), (0, 0, None, None, None, False)))))\\nprint(pl_observe())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_473e878338e45fdf_04",
+            "type": "function",
+            "function": {
+              "name": "python",
+              "arguments": "{\"code\":\"print('transport', pl_move([goal[0], goal[1], g[2] + 3.5 * u], gripper=-1, step_clip=0.8 * u, max_steps=6, continuation=(True, ((0, 0, None, None, None, False),))))\\nprint(pl_observe())\"}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "repair_473e878338e45fdf_05",
+            "type": "function",
+            "function": {
+              "name": "finish",
+              "arguments": "{\"status\":\"success\",\"summary\":\"Grasped and lifted the needle, then carried its tracked point to the goal. The simulator confirmed success after 32 steps.\"}"
+            }
+          }
+        ]
+      }
+    ],
+    "max_episode_steps": 50,
+    "parent_program_sha256": "306a1bb4fae7f17ace58a2bd39fbfe01e4ca9c3d8e9403b9ae55f21bc484d25b",
+    "proposal_refs": [
+      {
+        "path": "runs/recovery-runtime-suffix-scope-correction-v1-20261116/proposals/unfed_context/submission.json",
+        "sha256": "92b6942e38f62e77ed6a46abeca70c42ff056080a450dae9ca30698420c16e16"
+      }
+    ],
+    "candidate": {
+      "schema": "pyrua-surrol-repair-policy-v1",
+      "task": "NeedlePick",
+      "source_bundle_sha256": "2be1f0b3b0c7789c46f3ff7459fdcafb8f537dbaa2822447a95fc8ecd4d69612",
+      "parent_policy_sha256": "adcebb7ba4d6866cef969755ce1c78f476a30363d2389f9ef6fb9712266e7d7a",
+      "cells": [
+        {
+          "title": "monitor-runtime",
+          "code": "import json\npl_clock = [0]\npl_cache = [None for i in range(robo.n_arms)]\npl_cache_clock = [0 for i in range(robo.n_arms)]\npl_counter = [0]\npl_repair_count = [0]\npl_mode = 'always'\npl_probe = -1\npl_coefficients = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]\npl_threshold = 0.0\n\ndef pl_observe(arm=0, step=-1):\n    observed = robo.state(arm=arm, step=step)\n    if step == -1:\n        pl_clock[0] = observed.step\n        pl_cache[arm] = observed\n        pl_cache_clock[arm] = observed.step\n    return observed\n\ndef pl_grip(close=True, *, arm=0, steps=4):\n    response = robo.set_gripper(close, arm=arm, steps=steps)\n    pl_clock[0] += response.steps_used\n    return response\n\ndef pl_both(xyz0, gripper0, xyz1, gripper1, *, target_angle0=None, target_angle1=None, tol=None, step_clip=None, max_steps=40):\n    response = robo.move_to_both(xyz0, gripper0, xyz1, gripper1, target_angle0=target_angle0, target_angle1=target_angle1, tol=tol, step_clip=step_clip, max_steps=max_steps)\n    pl_clock[0] += max(response.first.steps_used, response.second.steps_used)\n    return response\n\ndef pl_monitor(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget, continuation):\n    return bool(bool(result is not None and target is not None and (state.arm == arm) and (not state.terminated) and (not state.truncated) and (not result.terminated) and (not result.truncated) and (not result.reached or ((yaw is not None or pitch is not None) and (not result.angle_reached))) and (gripper > 0 or state.holding) and (math.dist(state.tip_pos, target) <= 0.02 * state.world_scale) and (math.dist(result.start_xyz, target) - math.dist(state.tip_pos, target) > 0.0003 * state.world_scale or ((yaw is not None or pitch is not None) and (not result.angle_reached))) and (budget >= 3 + max(2 if continuation[0] else 8, min(16, 2 + len(continuation[1]) + len([op for op in continuation[1] if op[0] in (1, 2)]) + 2 * len([op for op in continuation[1] if op[0] == 3]))))))\n\ndef pl_repair(state, previous, result, target, gripper, arm, yaw, pitch, tol, speed, cap, budget, continuation):\n    if result is None or target is None or state.arm != arm:\n        return result\n    if state.terminated or state.truncated or result.terminated or result.truncated:\n        return result\n    scale = float(state.world_scale)\n    if scale <= 0 or (gripper <= 0 and (not state.holding)):\n        return result\n    rotating = (yaw is not None or pitch is not None) and (not result.angle_reached)\n    if result.reached and (not rotating):\n        return result\n    distance = math.dist(state.tip_pos, target)\n    if distance > 0.02 * scale:\n        return result\n    if math.dist(result.start_xyz, target) - distance <= 0.0003 * scale and (not rotating):\n        return result\n    ops = continuation[1]\n    reserve = max(2 if continuation[0] else 8, min(16, 2 + len(ops) + len([op for op in ops if op[0] in (1, 2)]) + 2 * len([op for op in ops if op[0] == 3])))\n    limit = min(9, int(budget) - reserve, int(state.steps_left) - reserve)\n    if limit < 3:\n        return result\n    repair_speed = min(0.01 * scale, float(speed) if speed is not None and float(speed) > 0 else 0.004 * scale)\n    repair_tol = float(tol) if tol is not None and float(tol) > 0 else 0.0002 * scale\n    if distance > 6 * repair_speed + repair_tol:\n        return result\n    origin = int(state.step)\n    spent = 0\n    current = state\n    for attempt in range(3):\n        room = min(limit - spent, int(current.steps_left) - reserve)\n        if room < 3 or current.terminated or current.truncated:\n            return result\n        if gripper <= 0 and (not current.holding):\n            return result\n        before_distance = math.dist(current.tip_pos, target)\n        result = robo.move_to(target, gripper=gripper, arm=arm, target_yaw=yaw, target_pitch=pitch, tol=tol, step_clip=repair_speed, max_steps=2)\n        spent += int(result.steps_used)\n        if result.terminated or result.truncated:\n            return result\n        rotating = (yaw is not None or pitch is not None) and (not result.angle_reached)\n        if result.reached and (not rotating):\n            return result\n        if result.steps_used == 0 or limit - spent < 1:\n            return result\n        current = robo.state(arm=arm)\n        spent = max(spent + 1, int(current.step) - origin)\n        if current.terminated or current.truncated or current.steps_left <= reserve or (spent >= limit):\n            return result\n        if gripper <= 0 and (not current.holding):\n            return result\n        after_distance = math.dist(current.tip_pos, target)\n        if not rotating and before_distance - after_distance <= max(0.0001 * scale, 0.25 * repair_tol):\n            return result\n    return result\n\ndef pl_move(xyz, gripper, *, arm=0, target_yaw=None, target_pitch=None, tol=None, step_clip=None, max_steps=40, continuation=None):\n    result = robo.move_to(xyz, gripper, arm=arm, target_yaw=target_yaw, target_pitch=target_pitch, tol=tol, step_clip=step_clip, max_steps=max_steps)\n    pl_clock[0] += result.steps_used\n    index = pl_counter[0]\n    pl_counter[0] += 1\n    cache_miss = pl_cache[arm] is None\n    if cache_miss:\n        pl_observe(arm)\n    previous = pl_cache[arm]\n    checkpoint_step = pl_clock[0]\n    age = max(0, pl_clock[0] - pl_cache_clock[arm])\n    remaining = max(0, previous.steps_left - age)\n    features = [float(result.reached), min(2.0, result.steps_used / max(1, max_steps)), min(10.0, result.final_dist / max(1e-06, 0.01 * robo.world_scale)), float(gripper < 0), float(previous.holding), min(1.0, age / 50.0), min(1.0, remaining / 50.0), robo.n_arms / 2.0]\n    score = pl_coefficients[0]\n    for i in range(len(features)):\n        score += pl_coefficients[i + 1] * features[i]\n    check = False\n    if pl_mode == 'always':\n        check = True\n    elif pl_mode == 'probe':\n        check = index == pl_probe\n    elif pl_mode == 'threshold':\n        check = not result.reached\n    elif pl_mode == 'periodic':\n        check = index % 2 == 0\n    elif pl_mode == 'learned':\n        check = score > pl_threshold\n    allowed = not result.terminated and (not result.truncated) and (remaining > 0)\n    check = bool(check and allowed)\n    fired = False\n    repaired = False\n    repair_steps = 0\n    if check:\n        state = pl_observe(arm)\n        budget = state.steps_left\n        fired = pl_monitor(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget, continuation)\n        if fired and (not state.terminated) and (not state.truncated) and (budget > 0) and (pl_repair_count[0] < 2):\n            pl_repair_count[0] += 1\n            before_repair_step = state.step\n            result = pl_repair(state, previous, result, xyz, gripper, arm, target_yaw, target_pitch, tol, step_clip, max_steps, budget, continuation)\n            after_repair = pl_observe(arm)\n            repair_steps = after_repair.step - before_repair_step\n            repaired = True\n    event = {'index': index, 'step': checkpoint_step, 'features': features, 'score': float(score), 'check': check, 'allowed': bool(allowed), 'fired': bool(fired), 'repaired': repaired, 'repair_steps': repair_steps, 'cache_miss': cache_miss, 'continuation': continuation}\n    print('MONITOR_EVENT ' + json.dumps(event, sort_keys=True))\n    return result"
+        },
+        {
+          "title": "cell-0",
+          "code": "s = pl_observe()\nprint(s)\nu = 0.01 * s.world_scale\ng = np.array(s.grasp_point)\ngoal = np.array(s.place_point)\nyaw = s.object_yaw\nprint(pl_move((g + [0, 0, 2.5 * u]).tolist(), gripper=1, target_yaw=yaw, step_clip=0.8 * u, max_steps=10, continuation=(True, ((1, 0, 1, None, 12, False), (3, 0, -1, None, 4, False), (1, 0, -1, None, 12, False), (0, 0, None, None, None, False), (1, 0, -1, None, 6, False), (0, 0, None, None, None, False)))))"
+        },
+        {
+          "title": "cell-1",
+          "code": "print('descend', pl_move(g.tolist(), gripper=1, target_yaw=yaw, step_clip=0.3 * u, max_steps=12, continuation=(True, ((3, 0, -1, None, 4, False), (1, 0, -1, None, 12, False), (0, 0, None, None, None, False), (1, 0, -1, None, 6, False), (0, 0, None, None, None, False)))))\nprint('close', pl_grip(True, steps=4))\nprint('lift', pl_move((g + [0, 0, 3.5 * u]).tolist(), gripper=-1, max_steps=12, continuation=(True, ((0, 0, None, None, None, False), (1, 0, -1, None, 6, False), (0, 0, None, None, None, False)))))\nprint(pl_observe())"
+        },
+        {
+          "title": "cell-2",
+          "code": "print('transport', pl_move([goal[0], goal[1], g[2] + 3.5 * u], gripper=-1, step_clip=0.8 * u, max_steps=6, continuation=(True, ((0, 0, None, None, None, False),))))\nprint(pl_observe())"
+        }
+      ],
+      "finish": {
+        "status": "success",
+        "summary": "Grasped and lifted the needle, then carried its tracked point to the goal. The simulator confirmed success after 32 steps."
+      },
+      "candidate_sha256": "473e878338e45fdf33048a64ee2e115d55ad5db182c0443d4163d84dedeb5268"
+    },
+    "sha256": "1057ac971963b3a823a514cb99d25082ddae6f544fcc1f36c9c187fff4be5baa"
+  },
+  "policy_edits": [],
+  "mode": "always",
+  "probe": -1,
+  "coefficients": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "threshold": 0.0,
+  "features": [
+    "reached",
+    "fraction_cap_used",
+    "residual_in_action_units",
+    "closed_jaw",
+    "cached_holding",
+    "cached_age_fraction",
+    "remaining_fraction",
+    "two_arm_fraction"
+  ],
+  "runtime_suffix": {
+    "schema": "runtime-operation-suffix-v1",
+    "masked": false,
+    "body_sha256": "4d1e1fe6bc41fafbeb8f903e68ec35e1e37e37afadd556a3801c381a29da4f48",
+    "monitor_expression": "bool(result is not None and target is not None and state.arm == arm and not state.terminated and not state.truncated and not result.terminated and not result.truncated and (not result.reached or ((yaw is not None or pitch is not None) and not result.angle_reached)) and (gripper > 0 or state.holding) and math.dist(state.tip_pos, target) <= 0.02 * state.world_scale and (math.dist(result.start_xyz, target) - math.dist(state.tip_pos, target) > 0.0003 * state.world_scale or ((yaw is not None or pitch is not None) and not result.angle_reached)) and budget >= 3 + max(2 if continuation[0] else 8, min(16, 2 + len(continuation[1]) + len([op for op in continuation[1] if op[0] in (1, 2)]) + 2 * len([op for op in continuation[1] if op[0] == 3]))))",
+    "sites": [
+      {
+        "statement": 6,
+        "descriptor": [
+          true,
+          [
+            [
+              1,
+              0,
+              1,
+              null,
+              12,
+              false
+            ],
+            [
+              3,
+              0,
+              -1,
+              null,
+              4,
+              false
+            ],
+            [
+              1,
+              0,
+              -1,
+              null,
+              12,
+              false
+            ],
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ],
+            [
+              1,
+              0,
+              -1,
+              null,
+              6,
+              false
+            ],
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ]
+          ]
+        ],
+        "barrier": null
+      },
+      {
+        "statement": 7,
+        "descriptor": [
+          true,
+          [
+            [
+              3,
+              0,
+              -1,
+              null,
+              4,
+              false
+            ],
+            [
+              1,
+              0,
+              -1,
+              null,
+              12,
+              false
+            ],
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ],
+            [
+              1,
+              0,
+              -1,
+              null,
+              6,
+              false
+            ],
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ]
+          ]
+        ],
+        "barrier": null
+      },
+      {
+        "statement": 9,
+        "descriptor": [
+          true,
+          [
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ],
+            [
+              1,
+              0,
+              -1,
+              null,
+              6,
+              false
+            ],
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ]
+          ]
+        ],
+        "barrier": null
+      },
+      {
+        "statement": 11,
+        "descriptor": [
+          true,
+          [
+            [
+              0,
+              0,
+              null,
+              null,
+              null,
+              false
+            ]
+          ]
+        ],
+        "barrier": null
+      }
+    ],
+    "source_preservation_after_removing_context": {
+      "source_cells": 3,
+      "restored_source_ast_sha256": [
+        "beeb4aae2eb6ad898b4372fbccff86ecef174874d595ced751e9786676f61da6",
+        "43010f8da23b1a7841c5a2bf4d7766f2aad9a4700f4f3e9f19eb6f4e4931e685",
+        "1007ccf7c87d72915532b83f2af9e0a3139d334192d74a931c2e76b6051c19d1"
+      ],
+      "only_native_api_wrapping": true
+    },
+    "restored_runtime_ast_sha256": "ad8544cdd1c2f67665ec81fbf5ae40dec7dcc3de0d459e36e088a79ef22850f3",
+    "context_sha256": "c7af72b91c8ef1249c412c94b916da8d37d87dc5034102d87674e94130d63a4f",
+    "scope": "Only API wrapping and literal read-only context arguments added. No action arguments, source variables, checkpoint positions or native budgets changed. Context caps are source declarations, not predicted costs or necessary continuation conditions."
+  }
+}
