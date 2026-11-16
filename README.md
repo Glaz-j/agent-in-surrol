@@ -4,6 +4,11 @@
 
 把 PyRUA-Lean 的交互式代码控制接入 SurRoL，覆盖单臂、双臂、相机运动和目标跟踪，并提供接口对照、固定程序回放、程序修复与完整审计证据。
 
+**2026-11-16 主研究路线纠正：以完整原生在线 PyRUA 为主基线，研究保持完成能力的成本与延迟优化。**
+固定程序回放只作辅助消融；下文历史 215/220、35/48、38/48 等恢复结果不证明优于原生在线 PyRUA。
+新方法必须保留在线生成、执行反馈与修订能力，并与同预算的原生流程及朴素在线优化比较。
+见[新实验路线、旧机制取舍与测量约束](docs/online-pyrua-efficiency-route-20261116.md)。该路线尚未启动新实验。
+
 ## Paper
 
 **[Beyond Success Rates: Efficient and Reusable Robot Programs in SurRoL](paper/main.pdf)**
