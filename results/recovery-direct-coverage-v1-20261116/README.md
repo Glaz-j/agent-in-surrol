@@ -1,4 +1,19 @@
-# Direct native recovery attachment: all 18 applications compile
+# Direct native recovery attachment: all six replays preserve execution
+
+All **six native replays passed** the complete audit. Disabled-monitor attachment
+preserves each original program's complete physical actions, semantic public
+trace, final state, initial state, outcome and costs. All six succeed, totaling
+**214 physical steps, 38 public queries and zero model calls**. There are no
+invalid executions, unknown costs, retries or recovery interventions.
+
+The [complete audit](final-audit.json) verifies all 18 compiled applications
+and binds every [native execution artifact](../../runs/recovery-direct-coverage-v1-20261116).
+This clears direct attachment for a development screen on all six sources,
+including the previously unsupported source-101 BiPegTransfer program.
+Enabled recovery efficacy and transfer are still untested by this preflight;
+retain the stronger xy-plus-regrasp comparator on its supported sources.
+
+## Frozen plan before execution
 
 All six source-100/101 programs compile with the unchanged native monitor
 compiler under three pairs: disabled instrumentation, fixed endpoint recovery
