@@ -21,3 +21,11 @@ Run from the repository root with `pdflatex` and `bibtex` available. The builder
 Final figures include task-by-configuration success, separate usage buckets, completion-versus-time, paired robustness changes, and scene-level three-generation outcome patterns. Final tables additionally show the framework/effort comparisons and all observed failure categories. The full manuscript requires the complete audited matrix and trace-linked failure analysis, not merely a passing analysis script.
 
 The scientific narrative is: shared robot capabilities and information; faithful differences between agent interfaces; measured success and resource tradeoffs; return on additional reasoning; stability under controlled changes; conclusions limited to the tested interface and fixed ten-task suite. Interface disclosure explains the structured state and derived geometric helpers. No new algorithm or clinical capability is claimed.
+
+For the final interpretation of repeated CodeAct actions, the additional
+[proxy source review](../../results/agent-evaluation-codeact-block-audit-210-v1-20261117/proxy-source-review.md)
+documents upstream message-text concatenation in the pinned service converter.
+The current PDF already limits attribution to the received service payload;
+this follow-up supplies source-level detail without changing its bound results.
+Final discussion must distinguish interface-plus-transport behavior from a
+model-only or abstract-framework explanation of the failures.

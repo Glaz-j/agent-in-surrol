@@ -38,6 +38,12 @@ The payloads locate repetition at the service-response boundary, not in local
 block extraction. They cannot distinguish model generation from upstream proxy
 transformation. No runtime change, trial replacement or deduplication was made.
 
+The subsequent [pinned proxy source review](proxy-source-review.md) confirms
+that non-stream conversion concatenates upstream message text and discards
+message boundaries. This explains why the downstream payload alone cannot
+identify the origin of repeated blocks; it does not establish that conversion
+caused the observed failures or change this audit's denominator.
+
 Reproduce against the seven-batch release at commit `0cfba88da4` (later release
 directories contain additional episodes and therefore produce a larger audit):
 
