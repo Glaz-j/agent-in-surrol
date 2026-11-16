@@ -43,3 +43,21 @@ boundary experiment described in `recovery-suffix-mechanism-pilot-v1.md`.
 Zero headroom rules out a completion-selection advantage for this library on
 this pair and condition; it does not rule out other recovery programs. Neither
 case admits a learned algorithm to the final benchmark.
+
+## Shared observable boundaries
+
+`scripts/analyze_suffix_control_boundaries.py` separately examines all four
+same-controller variant pairs and all six controller-pair quartets for each
+source/condition: 80 comparisons in total. It locates the first differing
+public call after an exact common trace prefix, excluding only wall time.
+It checks initial scene/observation hashes, the complete public boundary state
+for every arm, the clock, and every requested/applied action before that clock.
+Exhausted traces and completely identical traces do not supply a divergence
+boundary. A matching endpoint alone cannot replace a matching action prefix.
+
+These are observable-prefix witnesses, not an assertion that all simulator
+internal state or program memory matches. The first differing call may be an
+extra observation, a source motion, or a recovery action; it is not automatically
+a preallocated intervention site. The report therefore never labels a matched
+local treatment effect. It supplies concrete timing and prefix evidence for
+deciding whether a later local experiment can be constructed.
