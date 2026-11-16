@@ -1,3 +1,21 @@
+# Closed: startup wiring failure, no interface admission
+
+The full 48-slot run and accounting audit have completed. All 48 attempts failed
+before entering the native executor: the worker accessed `native.host`, but the
+executor imports `host` locally inside its execution function. There are no
+successful native episode records and no parity result. The six isolated unit
+tests did not cover worker setup; a dedicated wiring test is added in v2.
+
+The sealed ledger retains all 48 invalid attempts, zero model calls, and **48
+unknown-cost attempts**. Summed known steps/queries are zero; this is not a claim
+that unknown costs were measured as zero. All process logs show the same startup
+exception. There were no automatic retries or edits to the frozen v1 runtime.
+
+[Full failed-run audit](final-audit.json) ·
+[Corrected v2 protocol](../../docs/recovery-interruptible-motion-preflight-v2.md)
+
+## Original freeze record
+
 # Angle-free motion segmentation: frozen 48-case transparency preflight
 
 The complete paired schedule and implementation are frozen before execution.
