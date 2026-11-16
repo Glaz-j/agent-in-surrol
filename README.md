@@ -8,7 +8,8 @@
 固定程序回放只作辅助消融；下文历史 215/220、35/48、38/48 等恢复结果不证明优于原生在线 PyRUA。
 新方法必须保留在线生成、执行反馈与修订能力，并与同预算的原生流程及朴素在线优化比较。
 当前按用户确认的[原理与收益空间筛选](docs/online-methods-principle-screen-v3-20261116.md)选择候选，避免逐一投入低收益方向，再融合有效机制。
-优先进行 GEPA 有界小试、AgentPRO 可行性检查；其余方向暂缓。当前处于接入阶段，尚无新方法在线成绩。
+GEPA 的[原生预检已通过、有界开发搜索已启动](results/online-gepa-development-v1-20261116/report.md)，尚无候选增益结论。
+[AgentPRO 可行性检查](results/agentpro-feasibility-v1-20261116/report.md)已完成，暂缓完整框架，等待是否存在超出提示优化的独立收益；其余方向暂缓。
 原生在线轨迹的[零新增调用分析](results/native-online-profile-v1-20261116/report.md)与[测量约束](docs/online-pyrua-efficiency-route-20261116.md)作为实验基础。
 
 ## Paper
