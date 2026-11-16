@@ -26,6 +26,17 @@
 
 ## Recovery research: online source-state repair
 
+**2026-11-16: all 48 motion-segmentation transparency checks pass.**
+Angle-free single-arm segmentation preserves every physical action, initial/final
+state, coalesced public return, outcome and physical/query cost: 35/48 successes,
+2,050 steps and 609 queries. Explicit rotations and simultaneous-arm calls stay
+intact. [Complete qualification](results/recovery-interruptible-motion-preflight-v2-20261116/README.md)
+includes the separately retained v1 startup failure. The next
+[fixed progress-control screen](results/recovery-motion-progress-control-v1-20261116/README.md)
+tests paid holding probes and early yields on the same complete development grid;
+this is a strong comparator, not a learned recovery result.
+
+
 **2026-11-16: the 184-attempt recovery distribution is complete and audited.**
 Original / endpoint / direct regrasp succeed on 16 / 26 / 35 of 48 cases.
 On 40 common-support cases, direct regrasp and xy + regrasp both succeed on
