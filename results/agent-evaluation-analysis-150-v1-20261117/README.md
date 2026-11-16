@@ -28,4 +28,4 @@ python scripts/plot_agent_evaluation.py \
   --out NEW_ANALYSIS_DIRECTORY/figures
 ```
 
-The figures were generated with the pinned WSL Python environment (NumPy 1.26.4, Matplotlib 3.11.2), without altering the active experiment runtime. The corresponding [paper working draft](../../paper/evaluation/working-draft.pdf) binds this snapshot and links the versioned failure evidence. Final paper conclusions still require the complete matrix.
+The figures were generated with the pinned WSL Python environment (NumPy 1.26.4, Matplotlib 3.11.2), without altering the active experiment runtime. The corresponding [150-episode paper snapshot](https://github.com/Glaz-j/pyrua-surrol/blob/9f1a881223/paper/evaluation/working-draft.pdf) is preserved in Git history and links the versioned failure evidence. The [current manuscript guide](../../paper/evaluation/README.md) identifies the newer bound snapshot. Final paper conclusions still require the complete matrix.
