@@ -41,3 +41,10 @@ changes, measured grasp losses, clean/fault outcome differences and physical
 recovery followed by full-task completion. Its three focused tests pass; it
 requires the complete primary audit before producing results and changes no
 running experiment input.
+
+A [complete-feedback builder](../../docs/recovery-distribution-feedback-v1.md)
+is also ready for the finished audit. Its
+[24-trajectory historical check](../recovery-distribution-feedback-preflight-v1-20261116/README.md)
+retains all normalized motion/query evidence under exact state/trajectory
+sharing. This adds no model request and makes no claim about the ongoing
+screen's outcomes or the eventual request's context size.
