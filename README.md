@@ -7,7 +7,9 @@
 **2026-11-16 主研究路线纠正：以完整原生在线 PyRUA 为主基线，研究保持完成能力的成本与延迟优化。**
 固定程序回放只作辅助消融；下文历史 215/220、35/48、38/48 等恢复结果不证明优于原生在线 PyRUA。
 新方法必须保留在线生成、执行反馈与修订能力，并与同预算的原生流程及朴素在线优化比较。
-见[新实验路线、旧机制取舍与测量约束](docs/online-pyrua-efficiency-route-20261116.md)。该路线尚未启动新实验。
+当前按用户确认的[九种通用代码智能体方法探索路线](docs/online-methods-exploration-v2-20261116.md)逐项适配与独立评估，再融合有效机制。
+第一批为 GEPA、AgentPRO、SWE-Pruner；当前处于官方代码核验与接入阶段，尚无新方法在线成绩。
+原生在线轨迹的[零新增调用分析](results/native-online-profile-v1-20261116/report.md)与[测量约束](docs/online-pyrua-efficiency-route-20261116.md)作为实验基础。
 
 ## Paper
 
