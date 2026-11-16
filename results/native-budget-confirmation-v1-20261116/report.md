@@ -1,6 +1,6 @@
 # 固定high/low：100场景配对确认
 
-2026-11-16。执行前冻结记录；本版尚无确认结果。完整设计见[确认计划](../../docs/native-budget-confirmation-plan-20261116.md)。
+2026-11-16。协议已随提交`39a6365410`推送，随后启动200局配对执行；本版尚无完整确认结果。完整设计见[确认计划](../../docs/native-budget-confirmation-plan-20261116.md)。
 
 冻结内容哈希：`ea041ea47d120c12923f88086ba7c6b500dc7546e5c8c7cbdfb537a43ec8deea`。
 
@@ -32,6 +32,7 @@
 ```text
 python scripts/run_with_local_proxy.py repro.budget_confirmation.study run --freeze results/native-budget-confirmation-v1-20261116/protocol.json --out runs/native-budget-confirmation-v1-20261116
 python scripts/audit_budget_confirmation.py --freeze results/native-budget-confirmation-v1-20261116/protocol.json --run runs/native-budget-confirmation-v1-20261116 --out results/native-budget-confirmation-v1-20261116/audit.json
+python scripts/render_budget_confirmation_report.py --audit results/native-budget-confirmation-v1-20261116/audit.json --out results/native-budget-confirmation-v1-20261116/findings.md
 ```
 
 完整审计需要200次尝试全部留存并与冻结矩阵一致；中断记录不得包装成完整比较。
