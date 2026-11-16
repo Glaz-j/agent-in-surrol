@@ -7,9 +7,9 @@
 **2026-11-16 主研究路线纠正：以完整原生在线 PyRUA 为主基线，研究保持完成能力的成本与延迟优化。**
 固定程序回放只作辅助消融；下文历史 215/220、35/48、38/48 等恢复结果不证明优于原生在线 PyRUA。
 新方法必须保留在线生成、执行反馈与修订能力，并与同预算的原生流程及朴素在线优化比较。
-当前按用户确认的[原理与收益空间筛选](docs/online-methods-principle-screen-v3-20261116.md)选择候选，避免逐一投入低收益方向，再融合有效机制。
-GEPA 的[原生预检已通过、有界开发搜索已启动](results/online-gepa-development-v1-20261116/report.md)，尚无候选增益结论。
-[AgentPRO 可行性检查](results/agentpro-feasibility-v1-20261116/report.md)已完成，暂缓完整框架，等待是否存在超出提示优化的独立收益；其余方向暂缓。
+当前按[研究目标 v4](docs/online-pyrua-research-goal-v4-20261116.md)推进：保留 GEPA 强对照，先核验逐轮推理预算的可控性和净收益，静态提示精简为低成本备选；不再逐一实现九种方法。
+GEPA 的[原生预检已通过；开发搜索因策略长度校验中断](results/online-gepa-development-v1-20261116/report.md)，已消耗13次评分和1次反思，尚无候选增益结论。
+[AgentPRO 可行性检查](results/agentpro-feasibility-v1-20261116/report.md)已完成，暂缓完整框架，等待是否存在超出提示优化的独立收益。前提验证仅在原生在线失败证据支持时进入。
 原生在线轨迹的[零新增调用分析](results/native-online-profile-v1-20261116/report.md)与[测量约束](docs/online-pyrua-efficiency-route-20261116.md)作为实验基础。
 
 ## Paper
