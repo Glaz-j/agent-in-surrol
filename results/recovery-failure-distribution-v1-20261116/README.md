@@ -34,3 +34,10 @@ passes. Preparation was performed in the pinned native WSL environment; a
 Windows preparation check stopped at the platform implementation guard before
 creating the run directory or executing any episode. No results are available
 at this freeze. Completed execution will be audited before interpretation.
+
+The [paired failure-catalogue analysis](../../docs/recovery-failure-catalogue-v1.md)
+was added during the original-controller runs. It will separate actual command
+changes, measured grasp losses, clean/fault outcome differences and physical
+recovery followed by full-task completion. Its three focused tests pass; it
+requires the complete primary audit before producing results and changes no
+running experiment input.
