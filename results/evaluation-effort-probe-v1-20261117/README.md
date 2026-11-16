@@ -55,6 +55,8 @@ The combined cap remains 12 client generation attempts. Initial-context low
 therefore has at most one successful observation instead of two; this missingness
 must remain visible in the report. The first attempt's usage remains unknown.
 
-Status before continuation: **1 failed client attempt, 11 unsent requests,
-0 new robot episodes**. `scripts/complete_evaluation_effort_probe.py` and its
-offline test enforce no overwrite, no replacement, and stopping on another fault.
+Final status: **1 failed client attempt, 11 completed requests,
+0 new robot episodes**. [Findings](findings.md) and [audit](audit.json) retain all
+12 attempts. `scripts/complete_evaluation_effort_probe.py` and its offline test
+enforce no overwrite, no replacement, and stopping on another fault. Its audit
+CLI currently requires an absolute `--out` run-directory path.
