@@ -1,13 +1,34 @@
 # PyRUA-SurRoL
 
-**Efficient and reusable robot programs across all ten SurRoL tasks.**
+**A controlled evaluation of Astra-powered robot agents across ten SurRoL tasks.**
 
-把 PyRUA-Lean 的交互式代码控制接入 SurRoL，覆盖单臂、双臂、相机运动和目标跟踪，并提供接口对照、固定程序回放、程序修复与完整审计证据。
+在相同 Astra 路由、结构化状态与机器人原语下，比较直接工具调用、ReAct、Code as Policies、CodeAct 和原生在线 PyRUA-Lean，覆盖单臂、双臂、相机运动和目标跟踪。
 
-**2026-11-16 主研究路线纠正：以完整原生在线 PyRUA 为主基线，研究保持完成能力的成本与延迟优化。**
+## Current study: online-agent evaluation
+
+**当前目标是完成评测论文，比较成功率、请求推理强度、资源用量、耗时与稳定性。** 正式协议包含五方法 × low/medium/high，以及等义指令、执行扰动、重复生成三个独立面板，共 2,700 次正式运行。基础数据是十任务各十个初始场景；跨方法、推理配置和面板的运行次数不等于独立场景数量。
+
+| 入口 | 内容 |
+|---|---|
+| [已审计进度](results/agent-evaluation-formal-v1-20261117/progress.md) | 已发布批次、完整覆盖分母、成功/失败与请求用量；这是当前进度的唯一维护入口 |
+| [冻结协议与原始证据](results/agent-evaluation-formal-v1-20261117/README.md) | 不可变场景、方法、预算、运行顺序与逐批证据 |
+| [正式工作清单](docs/surrol-agent-evaluation-workplan-v1-20261117.md) | 论文逻辑、必做面板与可选扩展边界 |
+| [方法来源与适配卡](docs/surrol-agent-evaluation-method-cards-v1-20261117.md) | 保留机制、接口差异、原生在线与固定程序回放的区分 |
+| [预登记分析方案](docs/surrol-agent-evaluation-analysis-plan-v1-20261117.md) | 配对比较、用量、时间、鲁棒性与生成稳定性分析 |
+| [评测论文工作稿与构建说明](paper/evaluation/README.md) | ICLR 版式 LaTeX、PDF、图表与绑定的数据快照；目前不是完整评测终稿 |
+
+评测论文题目为 **Evaluating Astra-Powered Robot Agents in SurRoL: Success, Reasoning Effort, and Execution Cost**。作者为 **Zhaoye Wu（吴昭烨），School of Informatics, Xiamen University（厦门大学信息学院）**。
+
+正式实验仍在进行。工作稿只使用其说明中明确绑定的已审计快照；新发布批次不会自动改变旧 PDF。全部正式矩阵完成后再给出最终方法排名、统计比较与配置建议。所有组使用包含派生几何信息的共同接口，因此结果解释限定在该信息条件下。
+
+当前核心评测仅使用 SurRoL；ASPIRE、GEPA 和新的恢复算法不是完成论文的前置条件。下方保留此前研究及其原始结果，供追溯；历史固定程序回放成绩不填入当前在线评测表。
+
+## Historical research: online efficiency and program reuse
+
+**2026-11-16 阶段记录：以完整原生在线 PyRUA 为主基线，研究保持完成能力的成本与延迟优化。**
 固定程序回放只作辅助消融；下文历史 215/220、35/48、38/48 等恢复结果不证明优于原生在线 PyRUA。
 新方法必须保留在线生成、执行反馈与修订能力，并与同预算的原生流程及朴素在线优化比较。
-当前按[研究目标 v4](docs/online-pyrua-research-goal-v4-20261116.md)推进：保留 GEPA 强对照，先核验逐轮推理预算的可控性和净收益，静态提示精简为低成本备选；不再逐一实现九种方法。
+该阶段按[研究目标 v4](docs/online-pyrua-research-goal-v4-20261116.md)推进：保留 GEPA 强对照，先核验逐轮推理预算的可控性和净收益，静态提示精简为低成本备选；后续已转入上方受控评测路线。
 GEPA 的[首段因策略长度校验中断](results/online-gepa-development-v1-20261116/report.md)后，[契约修复搜索已完成并审计](results/online-gepa-development-v2-20261116/report.md)，累计39次评分、2次反思。验证两组均10/10，调用37→35，但输出tokens增加27.6%、未缓存输入增加169.2%；通过原开发门槛，暂因整体效率证据不足而不追加筛选或融合。
 [AgentPRO 可行性检查](results/agentpro-feasibility-v1-20261116/report.md)已完成，暂缓完整框架，等待是否存在超出提示优化的独立收益。前提验证仅在原生在线失败证据支持时进入。
 原生在线轨迹的[零新增调用分析](results/native-online-profile-v1-20261116/report.md)与[测量约束](docs/online-pyrua-efficiency-route-20261116.md)作为实验基础。
@@ -16,7 +37,7 @@ GEPA 的[首段因策略长度校验中断](results/online-gepa-development-v1-2
 [100场景配对确认已全部完成并审计](results/native-budget-confirmation-v1-20261116/report.md)：10任务×10全新场景，原生high为99/100，固定low为100/100，协议均100/100。low调用397→361（−9.1%）、输出tokens减少26.2%、未缓存输入减少3.5%、缓存输入减少15.0%；协议时间合计减少15.9%，中位数与P90也下降。固定low通过预登记采用标准，保留为当前环境的效率配置和后续强对照；这不等于已证明可靠性更高或形成通用新算法。见[完整表格与配对不确定性](results/native-budget-confirmation-v1-20261116/findings.md)及[唯一失败的公开轨迹](results/native-budget-confirmation-v1-20261116/discordances.json)。
 [136局原生在线失败复查](results/native-online-failure-review-v1-20261116/report.md)已完成，零新增模型调用：正常组一次BiPegTransfer真实失败与一次物理完成后的服务故障分开记录；“未到位仍闭爪”见于3个失败局，也见于14个成功局，不能直接当作可靠升级条件。前提验证保留为条件研究线索。
 
-## Paper
+## Historical paper: recovery and reuse
 
 **[Beyond Success Rates: Efficient and Reusable Robot Programs in SurRoL](paper/main.pdf)**
 
