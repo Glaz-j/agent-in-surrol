@@ -1,4 +1,4 @@
-# Three-level service diagnostic: prepared, not executed
+# Three-level service diagnostic: interrupted and bounded continuation registered
 
 This is the evaluation workplan's bounded service check, not a robot benchmark.
 It reuses two already-exposed native-online request contexts: the first model
@@ -39,4 +39,22 @@ probe via `scripts/run_with_local_proxy.py`. Keep raw receipts under a new run
 directory; independently audit completed receipts before publishing any finding.
 Do not overwrite an interrupted attempt or silently complete it with a second run.
 
-Status at preparation: **0 of 12 diagnostic requests, 0 new robot episodes**.
+The first registered request failed with `ConnectError` before a response was
+received. The runner stopped as specified. Both the Windows proxy and WSL bridge
+were initially absent. After restoring them, the bridge exposed a missing
+`WSLInterop` binary-format registration; Windows Python could not execute from
+WSL. Restoring that runtime registration made the authenticated models endpoint
+return HTTP 200 with `gpt-6-astra` listed. The proxy remains version 8.0.38.
+The underlying interoperability failure is also documented in the
+[Microsoft WSL issue tracker](https://github.com/microsoft/WSL/issues/41796).
+No provider credentials or routing configuration were changed.
+
+`continuation.json` retains and hashes the interrupted attempt, then authorizes
+only the previously unsent indices 2–12. Index 1 is not retried or replaced.
+The combined cap remains 12 client generation attempts. Initial-context low
+therefore has at most one successful observation instead of two; this missingness
+must remain visible in the report. The first attempt's usage remains unknown.
+
+Status before continuation: **1 failed client attempt, 11 unsent requests,
+0 new robot episodes**. `scripts/complete_evaluation_effort_probe.py` and its
+offline test enforce no overwrite, no replacement, and stopping on another fault.
