@@ -1,0 +1,129 @@
+% Evaluation manuscript section. Results are populated only from the full audit.
+\section{Evaluation protocol}
+\label{sec:evaluation-protocol}
+
+\paragraph{Research questions.}
+We examine how an agent's interaction interface changes task completion and
+resource use when the underlying model and robot capabilities are held fixed.
+The study separates three questions: whether executable-code interfaces improve
+over direct tool interaction; whether additional requested reasoning effort
+earns its computational cost; and whether the observed tradeoffs persist under
+equivalent instructions, execution deficits, and fresh program generation.
+These questions concern the ten-task SurRoL suite and its disclosed control
+interface, rather than generalization to unseen robot platforms.
+
+\paragraph{Tasks and shared information.}
+SurRoL provides surgical robot learning tasks and dVRK-compatible control
+interfaces \citep{xu2021surrol}. We evaluate NeedleReach, NeedlePick,
+GauzeRetrieve, PegTransfer, NeedleRegrasp, BiPegTransfer, ECMReach, MisOrient,
+StaticTrack, and ActiveTrack. The suite covers single-arm manipulation,
+bimanual manipulation, camera positioning and orientation, and tracking.
+Each configuration receives the same task information, structured observations,
+image policy, and robot primitives. The structured interface includes derived
+geometric information such as grasp and placement targets. Consequently,
+the comparison evaluates agent-level control with these capabilities available;
+it does not measure learned visual perception or clinical surgical performance.
+Native environment criteria determine completion. In particular, ActiveTrack's
+fixed-horizon tracking criterion is distinguished from goal-reaching completion.
+
+\paragraph{Five agent interfaces.}
+Direct tool calling selects one or more robot primitives through structured
+tool calls and receives their execution feedback. Legal multi-call responses
+are executed in order; there is no artificial one-primitive-per-request limit.
+The ReAct adaptation additionally provides an explicit planning action,
+following the interleaving of reasoning, acting, and observation
+\citep{yao2023react}. Planning does not advance the simulator or reveal a new
+observation. Its actual use is recorded, rather than inferred from a prompt label.
+
+Code as Policies (CaP) generates a top-level policy and recursively synthesizes
+undefined helper functions \citep{liang2023code}. Generated programs may inspect
+observations and implement feedback loops. We preserve this code-internal
+feedback without adding an external model-repair loop absent from the examined
+implementation. CodeAct uses textual executable-code actions, a persistent
+Python namespace, and execution feedback to generate or revise subsequent
+actions \citep{wang2024codeact}. Its original specialized model is replaced by
+the common Astra model. PyRUA-Lean uses its native online Python-cell and finish
+protocol, retaining local checks, retries, and requested observations
+\citep{si2026pyrua}. It is evaluated online, not by replaying previously successful
+programs. Both CodeAct and PyRUA can maintain variables and react to feedback;
+their comparison concerns the retained protocol and observation organization,
+not a fabricated distinction between feedback and no feedback.
+
+\paragraph{Model, persistence, and resource limits.}
+All generation roles use the same Astra route and the episode's requested low,
+medium, or high reasoning setting. The service probe documents the requests and
+reported usage; it does not independently establish every upstream engine
+setting. Each episode starts with a fresh conversation and program workspace.
+No test-time result updates prompts, skills, or memory for later instances.
+Helper synthesis, online repair, and finalization all count toward the common
+limit of 100 client requests and the 900-second agent budget. The requested
+8,192-token output setting is recorded separately from verified provider
+enforcement. Environment action limits are shared across methods within each
+task. Exceptions retain already-executed physical effects; the evaluation does
+not silently reset the scene to undo a failed program.
+
+\paragraph{Paired instances and four panels.}
+The normal panel (B0) consists of ten fresh initial scenes for each of ten tasks.
+All five methods and three reasoning settings operate on these same 100
+instances, yielding 1,500 episodes. Scene identity is verified from physical
+state, observations, initial images, and target trajectories where applicable,
+rather than from the integer seed alone. The frozen schedule interleaves
+configurations within shuffled scene blocks to reduce systematic service-order
+effects. Development scenes and prior historical results are kept separate.
+
+The equivalent-wording panel (B1) reuses the 100 initial states and changes only
+the task instruction, with one frozen semantically equivalent wording per
+instance. Two wordings per task are assigned evenly across its scenes. Task
+identifiers and geometric targets remain available, so this panel assesses
+wording sensitivity under the shared interface, not unrestricted language
+understanding. The attenuation panel (B2) reuses the same states and applies a
+development-calibrated execution-gain deficit at the shared environment layer.
+The affected channels and environment-step window are task-specific and frozen
+before formal evaluation. Jaw commands are not indiscriminately attenuated.
+The logged requested and applied actions establish actual disturbance exposure.
+B1 and B2 each compare five high-effort methods, adding 500 episodes per panel.
+
+The generation-stability panel (B3) selects two scenes per task in advance and
+adds two fresh high-effort generations per method. Together with each scene's
+B0-high attempt, these form three-attempt clusters on 20 scenes per method.
+The additional 200 episodes are independent agent sessions, not program replays
+or best-of-three selections. Thus the complete design contains 2,700 episodes
+but only 100 underlying task-scene instances. Panels are reported separately.
+
+\paragraph{Endpoints and accounting.}
+We report confirmed native completion among all attempted episodes, known
+native verdicts, and infrastructure failures separately. An unattempted case
+is missing; an unknown verdict is not fabricated as an observed task failure.
+Request-level receipts retain cached input, uncached input, output, and reported
+reasoning usage. Reasoning included in output is not added twice. Failed
+attempts and helper roles contribute to all-attempt accounting. Unknown usage
+remains unknown. Without a verified tariff, the cost report is a usage vector,
+not a dollar estimate or a sum that assigns equal prices to all token classes.
+
+Timing separates physical completion, agent-protocol return, and whole-process
+duration. Request waiting includes transport, service processing, and generation;
+it is not identified with internal model reasoning. Cumulative completion-time
+curves retain unsuccessful attempts in the denominator. Successful-episode
+latency is a conditional statistic, reported alongside overall completion.
+Natural provider caching is measured but not treated as a randomized cache
+intervention.
+
+\paragraph{Statistical analysis and audit.}
+Paired effects compare the same task-scene instances. We use 10,000 bootstrap
+draws that resample scene pairs within each fixed task, with analysis seed
+2026111707. This estimates variability within the ten-task suite, not
+generalization to new task families. Exact two-sided McNemar tests compare
+confirmed completion, with Holm correction within three prespecified families:
+12 PyRUA-versus-other-framework contrasts, five low-versus-high contrasts, and
+ten B1/B2-versus-clean contrasts. Unknown native outcomes receive a separate
+known-verdict sensitivity analysis. Resource comparisons disclose missing pairs;
+physical-success-time differences are explicitly conditional on joint success.
+All-success samples and degenerate empirical intervals do not establish
+equivalence or noninferiority.
+
+Published batch archives bind raw requests, responses, process receipts, native
+outcomes, and scene identities to the frozen protocol. Independent auditing
+checks coverage, source identities, request accounting, and cross-configuration
+pairing before data enter the analysis. The final release is generated from the
+complete audited matrix; partial snapshots are labeled and do not populate
+confirmatory hypothesis tests.
