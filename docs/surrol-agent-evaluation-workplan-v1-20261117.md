@@ -4,7 +4,7 @@
 
 2026-11-17用户通过新的Goal确认执行必做项目，取代此前暂停/仅审阅状态。按本文顺序完成源实现审查、服务核验、开发测量及不可变协议后分批执行，不再重复请求同一必做工作的授权。可选面板仍不自动加入。最终论文、数据分析和图表纳入交付，代码及已审计结果及时推送。
 
-当前实施记录：[五方法来源与适配卡](surrol-agent-evaluation-method-cards-v1-20261117.md)。[三档服务诊断](../results/evaluation-effort-probe-v1-20261117/findings.md)已保留12次尝试中的1次服务失败与11次完成响应，支持三档请求进入开发验证。五方法共享执行层通过9项无网络契约测试；[首个5局开发批次](../results/agent-evaluation-development-v1-20261117/README.md)已冻结，正式矩阵尚未执行，不能将接口验证记为任务排名。
+当前实施记录：[五方法来源与适配卡](surrol-agent-evaluation-method-cards-v1-20261117.md)。[三档服务诊断](../results/evaluation-effort-probe-v1-20261117/findings.md)已保留12次尝试中的1次服务失败与11次完成响应，支持三档请求进入开发验证。五方法共享执行层通过9项无网络契约测试；[首个5局开发批次](../results/agent-evaluation-development-v1-20261117/findings.md)已运行并审计，均完成该简单场景，消耗13次模型请求。ReAct没有输出可见思考，其机制仍需审查。正式矩阵尚未执行，不能将接口验证记为任务排名。
 
 ## 1. 论文定位与边界
 

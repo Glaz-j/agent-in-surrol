@@ -60,3 +60,7 @@ Final status: **1 failed client attempt, 11 completed requests,
 12 attempts. `scripts/complete_evaluation_effort_probe.py` and its offline test
 enforce no overwrite, no replacement, and stopping on another fault. Its audit
 CLI currently requires an absolute `--out` run-directory path.
+
+[evidence.tar.gz](evidence.tar.gz) retains both the original interruption and
+the eleven-request continuation, 76 files, SHA-256
+`a0316bf65f37cb714eb74acc38141640682465695683377fe401745c6f8dfe54`.
