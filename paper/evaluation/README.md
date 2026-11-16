@@ -29,3 +29,11 @@ The current PDF already limits attribution to the received service payload;
 this follow-up supplies source-level detail without changing its bound results.
 Final discussion must distinguish interface-plus-transport behavior from a
 model-only or abstract-framework explanation of the failures.
+
+The separate [300-episode outcome and review index](../../results/agent-evaluation-outcomes-300-v1-20261117/README.md)
+now consolidates observable stopping conditions and source-verified manual
+annotations for all 15 unsuccessful attempts in that published snapshot. It
+distinguishes service interruption from physical failure and reviewed cases from
+pending cases. Its nonexclusive descriptive labels are not causal estimates.
+This later evidence is available for the next manuscript update; it does not
+change the existing PDF's 270-episode scope.
