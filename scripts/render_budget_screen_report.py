@@ -45,8 +45,8 @@ def render(audit):
               '## 配对质量与继续研究门槛', '',
               f"相对同场景high，low新增环境失败{sum(p['environment_loss'] for p in pairs)}局，"
               f"新增协议失败{sum(p['protocol_loss'] for p in pairs)}局。",
-              f"预登记门槛：**{'通过' if comp['gate_passed'] else '未通过'}**。无新增失败、调用至少减少10%，"
-              '或输出至少减少10%且调用与总输入不增加；完整布尔判定保留于audit.json。', '',
+              f"预登记门槛：**{'通过' if comp['gate_passed'] else '未通过'}**。要求无新增失败，并满足以下之一：调用至少减少10%；"
+              '或输出至少减少10%且调用与总输入不增加。完整布尔判定保留于audit.json。', '',
               '小样本无新增失败不能证明成功率不下降。每个任务只有3个场景，'
               '不得将筛选结果称为成功率非劣或跨环境通用算法证据。', '',
               '| 任务 | high成功 | low成功 | high调用 | low调用 | high输出 | low输出 |',
