@@ -1,5 +1,18 @@
 # Schema-corrected refinement with identical messages and model settings
 
+The [final audit](final-audit.json) verifies both accepted submissions and
+reconstructs all **24 compiled applications**: four returned bodies, generated
+and fixed predicates, and three source programs. New cost is **two model calls,
+54,836 tokens, zero native rollouts**, with no retries. Matched consumed 44,630
+tokens and unfed 10,206; their costs are not treated as equal. All four bodies
+remain unmodified and eligible for the full 48-attempt physical screen.
+
+Including original synthesis and the request-schema failure, this local
+development chain has consumed six model calls and 148,698 tokens, plus the
+first screen's 12 native attempts (436 steps, 212 queries). These figures exclude
+earlier source acquisition and comparator construction, which remain separately
+reported. Accepted code and complete accounting do not establish physical gains.
+
 The [manifest](../../runs/recovery-grasp-refinement-v2-20261116/manifest.json)
 freezes two corrected requests. Each is mechanically compared with the previous
 failed-contract request: messages and model controls are identical; the only
