@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 import time
 
-from .gepa_adapter import attach_policy, write_new
+from .gepa_adapter import attach_policy, candidate_text, write_new
 
 
 def run_episode(case: dict, candidate: dict[str, str], out: Path, *, base_url: str,
@@ -35,6 +35,7 @@ def run_episode(case: dict, candidate: dict[str, str], out: Path, *, base_url: s
     from repro.confirmation.protocol import implementation
     from repro.stress.scenarios import specification
 
+    candidate_text(candidate)
     if case["task"] not in TASKS or type(case["seed"]) is not int or case["seed"] < 0:
         raise ValueError("invalid scene identity")
     if case.get("condition", "clean") != "clean":
@@ -124,3 +125,24 @@ def run_episode(case: dict, candidate: dict[str, str], out: Path, *, base_url: s
                                      for p in sorted(out.rglob("*")) if p.is_file() and p.name != "process.log"}
         write_new(out / "result.json", result)
     return result
+
+
+def main():
+    import argparse
+    import json
+    from .study import validate_freeze
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dispatch", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    dispatch = json.loads(args.dispatch.read_bytes())
+    freeze = validate_freeze(dispatch["freeze"])
+    if dispatch["case"] not in freeze["cases"] or dispatch["case"]["split"] == "screen":
+        raise ValueError("case outside frozen development partition")
+    result = run_episode(dispatch["case"], dispatch["candidate"], args.out,
+                         base_url=os.environ["OPENAI_BASE_URL"], api_key=os.environ["OPENAI_API_KEY"])
+    return 0 if result["status"] == "completed" and not result["infrastructure_failed"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
