@@ -26,14 +26,24 @@
 
 ## Recovery research: online source-state repair
 
+**2026-11-16: the fixed progress-control screen completes at 38/48, versus direct regrasp's 35/48.**
+All 48 native attempts pass audit, with three gains and no regressions; clean
+cases stay 12/12. Costs are 2,018 steps and 631 paid queries, with no model calls.
+All gains are from one BiPegTransfer source program. One follows an identical
+post-fault action prefix; two also change which command a fixed-time fault hits.
+The [complete results and mechanism analysis](results/recovery-motion-progress-control-v1-20261116/README.md)
+separate these effects and retain all ten failures. Joint-success steps fall
+only 1.14% while queries rise 0.49%; this is a stronger fixed baseline, not a
+learned algorithm, substantial efficiency gain or established transfer result.
+
 **2026-11-16: all 48 motion-segmentation transparency checks pass.**
 Angle-free single-arm segmentation preserves every physical action, initial/final
 state, coalesced public return, outcome and physical/query cost: 35/48 successes,
 2,050 steps and 609 queries. Explicit rotations and simultaneous-arm calls stay
 intact. [Complete qualification](results/recovery-interruptible-motion-preflight-v2-20261116/README.md)
-includes the separately retained v1 startup failure. The next
+includes the separately retained v1 startup failure. The subsequent
 [fixed progress-control screen](results/recovery-motion-progress-control-v1-20261116/README.md)
-tests paid holding probes and early yields on the same complete development grid;
+tested paid holding probes and early yields on the same complete development grid;
 this is a strong comparator, not a learned recovery result.
 
 
