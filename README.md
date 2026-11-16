@@ -12,6 +12,7 @@ GEPA 的[原生预检已通过；开发搜索因策略长度校验中断](result
 [AgentPRO 可行性检查](results/agentpro-feasibility-v1-20261116/report.md)已完成，暂缓完整框架，等待是否存在超出提示优化的独立收益。前提验证仅在原生在线失败证据支持时进入。
 原生在线轨迹的[零新增调用分析](results/native-online-profile-v1-20261116/report.md)与[测量约束](docs/online-pyrua-efficiency-route-20261116.md)作为实验基础。
 新增[代理能力核查与8次探测结果](results/reasoning-capability-probe-v1-20261116/report.md)：中途固定输入的 low/high 报告推理用量出现差异，尚无在线质量或提速结论。当前转换路径不转发客户端输出上限，且代理内部重试不在原客户端账本中；保留这些测量限制后再进入有界质量小试。
+下一关为已冻结的[20局原生在线 high/low 质量小试](results/native-budget-pilot-v1-20261116/report.md)，覆盖10任务的匹配开发场景，先检验失败、返工和用量，再决定是否扩大。
 
 ## Paper
 
