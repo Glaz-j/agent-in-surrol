@@ -27,8 +27,13 @@ def run_episode(case, out, *, base_url, api_key, provider=None):
     from .react import ReActToolkit
 
     if (case["method"] not in METHODS or case["effort"] not in EFFORTS or case["task"] not in TASKS
-            or type(case["seed"]) is not int or case["seed"] < 0 or case["condition"] != "clean"):
+            or type(case["seed"]) is not int or case["seed"] < 0
+            or case["condition"] not in ("clean", "rewrite", "attenuation")):
         raise ValueError("unsupported episode configuration")
+    if case["condition"] == "rewrite" and (type(case.get("language_variant")) is not int or case["language_variant"] not in (0, 1)):
+        raise ValueError("unregistered language variant")
+    if case["condition"] == "attenuation" and case.get("attenuation_gain") not in (.5, .75):
+        raise ValueError("unregistered attenuation gain")
     out = Path(out).absolute()
     out.mkdir(parents=True, exist_ok=False)
     result = {"schema": "surrol-agent-evaluation-episode-v1", "case": case,
@@ -44,10 +49,17 @@ def run_episode(case, out, *, base_url, api_key, provider=None):
         cell = host.Cell(case["task"], seed=case["seed"]).with_budget()
         with pinned_rng(case["seed"]) if case["task"] == "ActiveTrack" else contextlib.nullcontext():
             backend, _ = host.boot(cell, out)
+        if case["condition"] == "rewrite":
+            from repro.agent_evaluation_panels.language import apply_instruction
+            result["language_intervention"] = apply_instruction(backend, case["language_variant"])
         card = host.dump_card(backend, cell, out)
         result.update(capture_initial_state(backend, task=case["task"], seed=case["seed"],
             trajectory_seed=case["seed"], images=card.images, out_dir=out / "host_diagnostics"))
-        recorder = Recorder(backend, specification("clean"))
+        if case["condition"] == "attenuation":
+            from repro.agent_evaluation_panels.attenuation import Recorder as AttenuationRecorder
+            recorder = AttenuationRecorder(backend, case["attenuation_gain"])
+        else:
+            recorder = Recorder(backend, specification("clean"))
         measurement.attach(backend)
         robo = host.robot_cls_for(case["task"])(backend)
         workspace = out / "workspace"

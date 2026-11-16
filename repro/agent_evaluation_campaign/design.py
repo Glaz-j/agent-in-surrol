@@ -77,6 +77,7 @@ def batches(cases, episodes_per_batch=30):
             selected = indices[start:start + episodes_per_batch]
             result.append({"id": f"batch_{len(result):03d}_{panel}", "panel": panel,
                            "indices": selected, "max_client_requests": 100 * len(selected),
+                           "max_dispatches": 3, "max_total_reported_tokens": 9000000,
                            "reported_tokens_stop_after_episode": 3000000,
                            "max_wall_s": 7200, "outer_episode_deadline_s": 960})
     return result

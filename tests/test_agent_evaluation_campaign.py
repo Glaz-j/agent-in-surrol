@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import sys
 
 from repro.agent_evaluation_campaign.design import build_cases, batches, validate_cases, PANEL_COUNTS
 from repro.agent_evaluation_campaign.calibration_audit import audit
@@ -12,6 +14,7 @@ from repro.agent_evaluation_panels.attenuation import specification, transform
 from repro.agent_evaluation_panels.calibrate import select
 from repro.agent_evaluation.transport import encode
 from repro.paired.suite import TASKS
+from repro.agent_evaluation_campaign import runner
 
 
 class DesignTests(unittest.TestCase):
@@ -103,6 +106,68 @@ class CalibrationAuditTests(unittest.TestCase):
             (root / "summary.json").write_bytes(encode(summary))
             with self.assertRaisesRegex(ValueError, "registered transform"):
                 audit(root / "protocol.json", root)
+
+
+@unittest.skipUnless(sys.platform == "linux", "production dispatcher uses Linux process ownership")
+class DispatcherTests(unittest.TestCase):
+    def plan(self):
+        return {"sha256": "unit-protocol", "cases": [{"id": "case_0"}, {"id": "case_1"}],
+                "batches": [{"id": "batch_000_B0", "indices": [0, 1], "max_dispatches": 3,
+                             "max_total_reported_tokens": 9000, "reported_tokens_stop_after_episode": 3000,
+                             "max_wall_s": 60, "outer_episode_deadline_s": 1}],
+                "reported_campaign_tokens_stop_after_episode": 30000, "max_formal_client_requests": 200}
+
+    def executor(self, calls, provider_failure=False):
+        def execute(command, cwd, log, timeout):
+            index = int(command[command.index("--index") + 1])
+            calls.append(index)
+            episode = Path(command[command.index("--out") + 1])
+            request = episode / "requests/request_001"
+            request.mkdir(parents=True)
+            failed = provider_failure and index == 0
+            record = {"usage": None if failed else {"total_tokens": 100}}
+            for name in ("claim.json", "record.json"):
+                (request / name).write_bytes(encode(record))
+            result = {"status": "provider_error" if failed else "completed", "success": index == 1,
+                      "provider_failed": failed, "host_error_type": None}
+            (episode / "result.json").write_bytes(encode(result))
+            Path(log).write_text("synthetic process receipt\n")
+            return {"exit_code": 2 if failed else 0, "timed_out": False, "pid": 123, "wall_s": .01}
+        return execute
+
+    def test_task_failure_does_not_remove_next_case_or_repeat_completed_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+            with patch.object(runner, "validate", return_value=self.plan()), patch.object(runner, "preflight"), \
+                    patch.object(runner, "run_process", side_effect=self.executor(calls)):
+                result = runner.run(Path(tmp) / "unused_protocol.json", Path(tmp) / "run", 0)
+                self.assertTrue(result["batch_attempted_in_full"])
+                self.assertFalse(result["rows"][0]["success"])
+                self.assertEqual(calls, [0, 1])
+                with self.assertRaisesRegex(ValueError, "already attempted"):
+                    runner.run(Path(tmp) / "unused_protocol.json", Path(tmp) / "run", 0)
+                self.assertEqual(calls, [0, 1])
+
+    def test_infrastructure_resume_preserves_failed_attempt_and_unknown_usage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+            root, protocol = Path(tmp) / "run", Path(tmp) / "unused_protocol.json"
+            with patch.object(runner, "validate", return_value=self.plan()), patch.object(runner, "preflight"), \
+                    patch.object(runner, "run_process", side_effect=self.executor(calls, provider_failure=True)):
+                first = runner.run(protocol, root, 0)
+                self.assertEqual(first["stop_reason"], "infrastructure")
+                self.assertEqual(first["rows"][0]["accounting"]["unknown_usage_attempts"], 1)
+                with self.assertRaisesRegex(ValueError, "acknowledge"):
+                    runner.run(protocol, root, 0)
+                second = runner.run(protocol, root, 0, acknowledge_infrastructure_stop=True)
+                self.assertTrue(second["batch_attempted_in_full"])
+                self.assertEqual(second["campaign_client_requests"], 2)
+                self.assertEqual(second["campaign_known_tokens"], 100)
+                self.assertEqual(calls, [0, 1])
+                request = root / "batch_000_B0/case_0/episode/requests/request_001/record.json"
+                request.write_bytes(encode({"usage": {"total_tokens": 90}}))
+                with self.assertRaisesRegex(ValueError, "accounting changed"):
+                    runner.history(root, self.plan()["batches"][0], self.plan())
 
 
 if __name__ == "__main__":
