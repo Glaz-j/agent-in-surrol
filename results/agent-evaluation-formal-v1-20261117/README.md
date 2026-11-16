@@ -2,6 +2,8 @@
 
 This protocol defines **2,700 new episodes on 100 scene instances**. It is published before the first formal environment is opened. Results will be released in audited batches; the protocol is not a claim that execution is complete.
 
+**[Audited progress](progress.md)** · [Machine-readable aggregate](aggregate.json). These derived ledgers are updated as immutable batch evidence is published.
+
 | Panel | Instances and configurations | Episodes |
 |---|---|---:|
 | B0 | 10 tasks × seeds 871000–871009 × five methods × low/medium/high | 1,500 |
