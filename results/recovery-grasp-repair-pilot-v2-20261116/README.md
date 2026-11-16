@@ -39,6 +39,19 @@ qualification and fixed controls are also additional. No failed attempt is
 replaced or omitted. [All raw evidence](../../runs/recovery-grasp-repair-pilot-v2-20261116)
 and [prospective protocol](../../docs/recovery-grasp-repair-pilot-v2.md).
 
+The later [motion-frame diagnostic](motion-frame-diagnostic.json) binds all 38
+single-arm moves across the six regrasp+xy cases to the original native audit.
+PegTransfer's failed descent ends only 0.249 mm from the requested contact point;
+the body exits on `reached=False` before closing. BiPegTransfer has a different
+issue: during its 23–27 approach the grasp point moves by approximately
+(3.278, 7.014, -9.104) mm. The tip reaches the old commanded waypoint to 0.016 mm,
+yet remains 16.987 mm from the current grasp point. The next descent ends
+4.898 mm from the live grasp point with substantial orientation error. Thus
+“not reached” does not explain both failures at the same geometric scale, and
+reaching a stale waypoint does not establish contact readiness. These are
+descriptive measurements; changing tolerance, tracking or budget still requires
+paired execution. The diagnostic adds no native attempt or model call.
+
 This is a hand-written comparator on six exposed development cases, not an
 automatically discovered method or transfer result. The next
 [paired-feedback synthesis study](../../docs/recovery-grasp-synthesis-v1.md)
