@@ -26,7 +26,9 @@
 
 ## Recovery research: online source-state repair
 
-**2026-11-16：单参数重抓对照完成 12 次原生执行，全部审计通过。** 只把接触下降容差改为 0.5 毫米，就将三个故障案例的恢复从 1/3 提升至 **2/3**；正常案例保持 3/3，四个共同成功案例的步数和查询均不变。新增成功是 PegTransfer，BiPegTransfer 仍失败。这是需要超过的更强手写基线，不是新算法贡献。见[完整配对结果](results/recovery-grasp-tolerance-control-v1-20261116/README.md)。四个自动生成候选的 48 次正常／故障对照仍在运行。
+**2026-11-16：四个生成恢复候选的 48 次测试全部完成并通过最终审计，没有候选通过扩展门槛。** 两个候选均为正常 3/3、故障 1/3，另两个故障 0/3；生成／固定触发条件没有改变完成结果。最强生成候选低于单参数容差对照的故障 2/3，在共同成功案例上也没有节省步数或查询。新增 1,838 步、883 次查询、零模型调用。见[完整对照与成本](results/recovery-grasp-refinement-screen-v1-20261116/README.md)。本轮不扩到完整 benchmark；下一步验证剩余程序依赖是否提供必要的恢复决策信息。独立搜索仍在运行。
+
+**2026-11-16：单参数重抓对照完成 12 次原生执行，全部审计通过。** 只把接触下降容差改为 0.5 毫米，就将三个故障案例的恢复从 1/3 提升至 **2/3**；正常案例保持 3/3，四个共同成功案例的步数和查询均不变。新增成功是 PegTransfer，BiPegTransfer 仍失败。这是需要超过的更强手写基线，不是新算法贡献。见[完整配对结果](results/recovery-grasp-tolerance-control-v1-20261116/README.md)。四个自动生成候选的 48 次正常／故障对照现已完成，结果见上方。
 
 **2026-11-16：恢复代码合成进入多步物理恢复验证。** 夹爪命令故障使三个任务的固定端点恢复均失败；[手写重抓对照](results/recovery-grasp-repair-pilot-v2-20261116/README.md)修复了其中一个，正常案例保持 3/3。首轮生成候选的[12 次完整测试](results/recovery-grasp-synthesis-screen-v1-20261116/README.md)全部执行有效，但两种触发条件均为正常 3/3、故障 0/3，没有新增物理恢复动作，未通过迁移门槛。随后修订请求出现字符串 schema 共享错误；[两次失败调用及 47,478 tokens](results/recovery-grasp-refinement-v1-20261116/README.md)完整保留，[修正版](results/recovery-grasp-refinement-v2-20261116/README.md)只纠正非标识符字段约束，消息和模型设置保持相同。独立搜索仍在运行，不能将这些开发修订当作独立重复。新一轮[文献边界与判别实验](docs/recovery-continuation-novelty-update-20261116.md)进一步要求验证物理恢复与剩余程序状态之间的关系；目前尚未建立通用算法贡献。
 
