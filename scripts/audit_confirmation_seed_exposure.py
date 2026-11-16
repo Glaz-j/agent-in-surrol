@@ -34,10 +34,15 @@ def main():
     p.add_argument("--start",type=int,default=1000)
     p.add_argument("--stop",type=int,default=1010)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--include-ignored",action="store_true",help="include ignored and hidden retained metadata in the local inventory")
     args=p.parse_args()
     if args.start < 0 or args.stop <= args.start:
         p.error("invalid half-open seed range")
-    paths=subprocess.check_output(["rg","--files","-g","*.json","runs","results"],cwd=ROOT).decode().splitlines()
+    command=["rg","--files"]
+    if args.include_ignored:
+        command.extend(["--hidden","--no-ignore"])
+    command.extend(["-g","*.json","runs","results"])
+    paths=subprocess.check_output(command,cwd=ROOT).decode().splitlines()
     selected=sorted(Path(path) for path in paths if Path(path).name in NAMES or Path(path).name.startswith("eval_"))
     inventory, matches, errors, known = [], [], [], set()
     for relative in selected:
@@ -55,6 +60,8 @@ def main():
     prior=ROOT / "docs/seed-provenance-audit-20261107.md"
     report={"schema":"local-seed-exposure-refresh-v1","head":subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT).decode().strip(),
             "range_start":args.start,"range_stop_exclusive":args.stop,"files_inspected":len(inventory),
+            "includes_ignored_and_hidden":args.include_ignored,
+            "auditor_sha256":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             "structured_seed_values":sorted(known),"matches":matches,"errors":errors,
             "no_matching_local_metadata":not matches and not errors,
             "historical_audit_sha256":hashlib.sha256(prior.read_bytes()).hexdigest(),
