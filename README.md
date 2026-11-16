@@ -26,6 +26,8 @@
 
 ## Recovery research: online source-state repair
 
+**2026-11-16：单参数重抓对照完成 12 次原生执行，全部审计通过。** 只把接触下降容差改为 0.5 毫米，就将三个故障案例的恢复从 1/3 提升至 **2/3**；正常案例保持 3/3，四个共同成功案例的步数和查询均不变。新增成功是 PegTransfer，BiPegTransfer 仍失败。这是需要超过的更强手写基线，不是新算法贡献。见[完整配对结果](results/recovery-grasp-tolerance-control-v1-20261116/README.md)。四个自动生成候选的 48 次正常／故障对照仍在运行。
+
 **2026-11-16：恢复代码合成进入多步物理恢复验证。** 夹爪命令故障使三个任务的固定端点恢复均失败；[手写重抓对照](results/recovery-grasp-repair-pilot-v2-20261116/README.md)修复了其中一个，正常案例保持 3/3。首轮生成候选的[12 次完整测试](results/recovery-grasp-synthesis-screen-v1-20261116/README.md)全部执行有效，但两种触发条件均为正常 3/3、故障 0/3，没有新增物理恢复动作，未通过迁移门槛。随后修订请求出现字符串 schema 共享错误；[两次失败调用及 47,478 tokens](results/recovery-grasp-refinement-v1-20261116/README.md)完整保留，[修正版](results/recovery-grasp-refinement-v2-20261116/README.md)只纠正非标识符字段约束，消息和模型设置保持相同。独立搜索仍在运行，不能将这些开发修订当作独立重复。新一轮[文献边界与判别实验](docs/recovery-continuation-novelty-update-20261116.md)进一步要求验证物理恢复与剩余程序状态之间的关系；目前尚未建立通用算法贡献。
 
 **2026-11-16：68 次单变量对照全部完成，没有超过完整固定 xy 控制器。** 九个可配对开发案例中的 24 个变量位置全部通过执行、共同前缀和保持分支轨迹审计。单独更新高度足以造成 NeedlePick 和 BiPegTransfer 两个正常案例失败；五个位移案例中，位置向量的 xy／整体更新能够恢复成功。但全部分支均没有比完整 xy 控制器多完成任务，也没有达到预设的 10% 成本节省门槛。新增 2,794 步、1,187 次查询、零模型调用。见[完整结果与原始证据](results/recovery-binding-interventions-v1-20261116/README.md)。这一干预空间不再启动策略生成；下一步先验证独立的[夹爪执行故障接口](docs/recovery-gripper-fault-smoke-v1.md)，研究需要实际恢复动作的失败。
