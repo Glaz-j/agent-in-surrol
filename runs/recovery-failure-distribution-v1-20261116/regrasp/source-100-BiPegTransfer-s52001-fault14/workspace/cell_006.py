@@ -1,0 +1,7 @@
+gnew = np.array(pl_observe(0).grasp_point)
+print(pl_move([gnew[0], gnew[1], 3.724], 1, arm=0, step_clip=0.05, max_steps=2))
+print(pl_move(gnew.tolist(), 1, arm=0, step_clip=0.02, max_steps=4))
+print(pl_grip(True, arm=0, steps=3))
+print(pl_grip(False, arm=1, steps=2))
+print(pl_observe(0))
+print(pl_observe(1))

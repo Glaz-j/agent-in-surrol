@@ -1,0 +1,4 @@
+r1=np.array(robo.state(1).tip_pos); r1[2]=3.724
+print(robo.move_to(r1.tolist(),1,arm=1,step_clip=.05,max_steps=3))
+p=robo.state(0).place_point
+print(robo.move_to([p[0],p[1],3.69023],-1,arm=0,step_clip=.035,max_steps=6)); print(robo.state(0))

@@ -26,6 +26,17 @@
 
 ## Recovery research: online source-state repair
 
+**2026-11-16: the 184-attempt recovery distribution is complete and audited.**
+Original / endpoint / direct regrasp succeed on 16 / 26 / 35 of 48 cases.
+On 40 common-support cases, direct regrasp and xy + regrasp both succeed on
+33, with zero extra completions in the hindsight fixed-controller union.
+Direct regrasp uses 32.7% fewer queries on their 33 joint successes, with the
+same step total. Four failed regrasp episodes regain attachment but still fail
+the task. All raw attempts, unsupported slots and costs are retained in the
+[completed results and failure catalogue](results/recovery-failure-distribution-v1-20261116/README.md).
+This is development evidence; new transferable recovery capability remains unproven.
+
+
 **2026-11-16：新场景、多时机的固定恢复筛选已冻结。** 六份原生程序都交叉运行两个开发场景 seed，分别比较正常条件和第 14、22、30 步开始的三步夹爪命令故障。四组为原程序、直接终点恢复、直接固定重抓及 xy＋重抓，共 192 个计划位置、184 次原生执行、8 个明确不支持的位置，零模型调用。23/24 应用通过编译，保留旧 xy 编译器拒绝记录。见[完整计划与分母](results/recovery-failure-distribution-v1-20261116/README.md)。这一轮寻找固定强基线仍无法解决的失败，并测量控制器间是否有互补收益；冻结时尚无结果，不扩展已失败的目标更新候选。
 
 **2026-11-16：六来源直接挂接预检全部通过。** 18/18 应用完成编译，六次关闭监控的原生重放全部成功，完整动作、公开查询轨迹、最终状态及成本与原程序一致；新增 214 步、38 次查询、零模型调用，无重试或未知成本。此前被可选变量刷新分析拒绝的 source 101 双臂程序也通过，原始数组复制和后续写入保持完整。见[完整预检结果](results/recovery-direct-coverage-v1-20261116/README.md)。该结果允许扩大开发案例，尚不证明启用恢复的收益；旧 xy＋重抓对照继续保留。
