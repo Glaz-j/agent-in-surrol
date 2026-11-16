@@ -8,11 +8,12 @@
 固定程序回放只作辅助消融；下文历史 215/220、35/48、38/48 等恢复结果不证明优于原生在线 PyRUA。
 新方法必须保留在线生成、执行反馈与修订能力，并与同预算的原生流程及朴素在线优化比较。
 当前按[研究目标 v4](docs/online-pyrua-research-goal-v4-20261116.md)推进：保留 GEPA 强对照，先核验逐轮推理预算的可控性和净收益，静态提示精简为低成本备选；不再逐一实现九种方法。
-GEPA 的[首段因策略长度校验中断](results/online-gepa-development-v1-20261116/report.md)，已消耗13次评分和1次反思；[契约修复后的新搜索段](results/online-gepa-development-v2-20261116/report.md)保留这些开销，最多新增37次评分和3次反思，尚无候选增益结论。
+GEPA 的[首段因策略长度校验中断](results/online-gepa-development-v1-20261116/report.md)后，[契约修复搜索已完成并审计](results/online-gepa-development-v2-20261116/report.md)，累计39次评分、2次反思。验证两组均10/10，调用37→35，但输出tokens增加27.6%、未缓存输入增加169.2%；通过原开发门槛，暂因整体效率证据不足而不追加筛选或融合。
 [AgentPRO 可行性检查](results/agentpro-feasibility-v1-20261116/report.md)已完成，暂缓完整框架，等待是否存在超出提示优化的独立收益。前提验证仅在原生在线失败证据支持时进入。
 原生在线轨迹的[零新增调用分析](results/native-online-profile-v1-20261116/report.md)与[测量约束](docs/online-pyrua-efficiency-route-20261116.md)作为实验基础。
-新增[代理能力核查与8次探测结果](results/reasoning-capability-probe-v1-20261116/report.md)：中途固定输入的 low/high 报告推理用量出现差异，尚无在线质量或提速结论。当前转换路径不转发客户端输出上限，且代理内部重试不在原客户端账本中；保留这些测量限制后再进入有界质量小试。
-[20局原生在线 high/low 质量小试已完成并审计](results/native-budget-pilot-v1-20261116/report.md)：两组均10/10，low调用37→34、输出tokens减少24.7%，通过开发扩展门槛；未缓存输入增加12.7%，实际账单节省未定。固定low保留为强对照，GEPA新搜索段随后串行启动。
+新增[代理能力核查与8次探测结果](results/reasoning-capability-probe-v1-20261116/report.md)：中途固定输入的 low/high 报告推理用量出现差异；该探测本身不检验在线质量或可靠提速。当前转换路径不转发客户端输出上限，且代理内部重试不在原客户端账本中。
+[20局原生在线 high/low 质量小试已完成并审计](results/native-budget-pilot-v1-20261116/report.md)：两组均10/10，low调用37→34、输出tokens减少24.7%，通过开发扩展门槛；未缓存输入增加12.7%，实际账单节省未定。[60局新场景筛选](results/native-budget-screen-v1-20261116/report.md)已冻结、推送并启动：原生high与固定low各10任务×3场景，配对交错执行；暂无完整结果，不训练路由器。
+[136局原生在线失败复查](results/native-online-failure-review-v1-20261116/report.md)已完成，零新增模型调用：正常组一次BiPegTransfer真实失败与一次物理完成后的服务故障分开记录；“未到位仍闭爪”见于3个失败局，也见于14个成功局，不能直接当作可靠升级条件。前提验证保留为条件研究线索。
 
 ## Paper
 
