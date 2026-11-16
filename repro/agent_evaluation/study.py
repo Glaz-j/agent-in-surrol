@@ -1,4 +1,4 @@
-"""First bounded development slice: five methods, known seed, no test exposure."""
+"""Ten-task bounded development: five methods, known seed, no test exposure."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-from repro.paired.suite import source_identity
+from repro.paired.suite import source_identity, TASKS
 from repro.paired.process_watchdog import run_process
 from . import METHODS
 from .transport import encode, write_new
@@ -30,15 +30,20 @@ def sources():
 
 
 def freeze(path):
-    cases = [{"id": "NeedleReach_s0_" + m + "_high", "task": "NeedleReach", "seed": 0,
-              "condition": "clean", "method": m, "effort": "high", "split": "development"} for m in METHODS]
-    random.Random(20261117).shuffle(cases)
-    plan = {"schema": "surrol-agent-evaluation-development-v1", "cases": cases,
-            "selection": "all five core methods on already-exposed NeedleReach seed0; interface smoke only, not ranking",
-            "max_episodes": 5, "max_requests_per_episode": 100,
+    cases = []
+    rng = random.Random(2026111702)
+    for task in TASKS:
+        methods = list(METHODS)
+        rng.shuffle(methods)
+        cases.extend({"id": task + "_s0_" + m + "_high", "task": task, "seed": 0,
+              "condition": "clean", "method": m, "effort": "high", "split": "development"} for m in methods)
+    plan = {"schema": "surrol-agent-evaluation-development-v2", "cases": cases,
+            "selection": "all five core methods, all ten tasks, already-exposed seed0; coverage and cost development, not ranking",
+            "max_episodes": 50, "previous_development_attempts": 5, "development_ceiling": 150,
+            "max_requests_per_episode": 100,
             "budget_s_per_episode": 900, "outer_process_deadline_s": 960,
-            "max_phase_client_requests": 500, "reported_total_tokens_stop_after_episode": 1500000,
-            "max_phase_wall_s": 5400, "local_retries": 0,
+            "max_phase_client_requests": 5000, "reported_total_tokens_stop_after_episode": 5000000,
+            "max_phase_wall_s": 7200, "local_retries": 0,
             "stop_on": ["host_error", "provider_error", "outer_process_timeout", "budget_threshold", "unknown_usage"],
             "do_not_stop_for": ["task_failure", "generated_policy_error"],
             "failed_attempts_replaced": False, "formal_test_instances_exposed": 0,
@@ -55,7 +60,9 @@ def validate(path):
         raise ValueError("protocol changed")
     if plan["sources"] != sources():
         raise ValueError("implementation changed after freeze")
-    if len(plan["cases"]) != 5 or {c["method"] for c in plan["cases"]} != set(METHODS):
+    if (plan["schema"] != "surrol-agent-evaluation-development-v2" or len(plan["cases"]) != 50
+            or {(c["task"], c["method"], c["seed"], c["effort"]) for c in plan["cases"]}
+            != {(task, method, 0, "high") for task in TASKS for method in METHODS}):
         raise ValueError("development method coverage changed")
     return plan
 
@@ -91,6 +98,8 @@ def run(protocol_path, out):
     started = time.monotonic()
     rows, known_tokens, requests, unknown_attempts = [], 0, 0, 0
     for index, case in enumerate(plan["cases"]):
+        if time.monotonic() - started + plan["outer_process_deadline_s"] > plan["max_phase_wall_s"]:
+            break  # Leave enough phase time for the next complete episode budget.
         folder = out / case["id"]
         folder.mkdir()
         write_new(folder / "claim.json", case)
@@ -117,10 +126,10 @@ def run(protocol_path, out):
                 or requests >= plan["max_phase_client_requests"] or time.monotonic() - started >= plan["max_phase_wall_s"]):
             break
     summary = {"schema": "surrol-agent-evaluation-development-summary-v1", "protocol_sha256": plan["sha256"],
-               "attempted": len(rows), "planned": 5, "rows": rows, "known_total_tokens": known_tokens,
+               "attempted": len(rows), "planned": len(plan["cases"]), "rows": rows, "known_total_tokens": known_tokens,
                "client_requests": requests, "unknown_usage_attempts": unknown_attempts,
                "wall_s": time.monotonic() - started,
-               "formal_test_instances_exposed": 0, "phase_exhausted": len(rows) == 5}
+               "formal_test_instances_exposed": 0, "phase_exhausted": len(rows) == len(plan["cases"])}
     write_new(out / "summary.json", summary)
 
 

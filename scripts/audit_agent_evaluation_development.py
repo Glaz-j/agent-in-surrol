@@ -36,7 +36,7 @@ def audit(protocol_path, run):
     check(summary["protocol_sha256"] == protocol["sha256"], "summary protocol differs")
     check(summary["attempted"] == len(summary["rows"]) == len(protocol["cases"]), "development slice incomplete")
     rows, request_count, total_tokens = [], 0, 0
-    first_scene = first_context = first_runtime = None
+    parity = {}
     for case, listed in zip(protocol["cases"], summary["rows"]):
         folder = run / case["id"]
         episode = folder / "episode"
@@ -53,16 +53,18 @@ def audit(protocol_path, run):
         check({p.relative_to(episode).as_posix() for p in episode.rglob("*") if p.is_file() and p != episode / "result.json"}
               == set(result["evidence_sha256"]), "unsealed episode files")
         final_state = read(episode / "final_state.json")
-        check(all(s["success"] == result["success"] and s["step"] == result["env_steps"] for s in final_state), "environment verdict mismatch")
+        def verdict(state):
+            return state["success"] or (case["task"] == "ActiveTrack" and state["truncated"] and not state["lost"])
+        check(all(verdict(s) == result["success"] and s["step"] == result["env_steps"] for s in final_state), "environment verdict mismatch")
         prompt = (episode / "prompt.txt").read_text(encoding="utf-8")
         metadata = read(episode / "prompt_metadata.json")
         check(hashlib.sha256(prompt.encode()).hexdigest() == metadata["prompt_sha256"][case["method"]], "prompt identity")
         common = prompt[prompt.index("# Shared task scoring"):]
         check(hashlib.sha256(common.encode()).hexdigest() == result["common_context_sha256"], "shared information digest")
-        scene = (result["initial_scene_sha256"], result["initial_observation_sha256"], result["trajectory_sha256"])
+        scene = (result["initial_scene_sha256"], result["initial_observation_sha256"], result["trajectory_sha256"], result["initial_images"])
         runtime = read(episode / "runtime_environment.json")
-        if first_scene is None:
-            first_scene, first_context, first_runtime = scene, common, runtime
+        group = (case["task"], case["seed"], case["condition"])
+        first_scene, first_context, first_runtime = parity.setdefault(group, (scene, common, runtime))
         check(scene == first_scene and common == first_context and runtime == first_runtime, "cross-method scene/information/runtime parity")
         records = []
         requests = sorted((episode / "requests").glob("request_*"))
@@ -99,6 +101,7 @@ def audit(protocol_path, run):
         rows.append({"method": case["method"], "task": case["task"], "seed": case["seed"], "effort": case["effort"],
             "success": result["success"], "status": result["status"], "requests": len(records), "roles": roles,
             "usage": totals, "timing": result["timing"], "env_steps": result["env_steps"],
+            "explicit_think_actions": result.get("explicit_think_actions"),
             "result_sha256": sha(episode / "result.json"), "sealed_episode_files": len(result["evidence_sha256"])})
     check(request_count == summary["client_requests"] and total_tokens == summary["known_total_tokens"], "phase totals")
     return {"schema": "surrol-agent-evaluation-development-audit-v1", "protocol_sha256": protocol["sha256"],

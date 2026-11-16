@@ -24,6 +24,7 @@ def run_episode(case, out, *, base_url, api_key, provider=None):
     from repro.budget_pilot.episode import CompletionClock
     from .prompts import build_prompts
     from .methods import run_method
+    from .react import ReActToolkit
 
     if (case["method"] not in METHODS or case["effort"] not in EFFORTS or case["task"] not in TASKS
             or type(case["seed"]) is not int or case["seed"] < 0 or case["condition"] != "clean"):
@@ -52,8 +53,9 @@ def run_episode(case, out, *, base_url, api_key, provider=None):
         workspace = out / "workspace"
         workspace.mkdir()
         kwargs = {"workspace": workspace, "feedback": "pure", "images": "on-demand", "max_turns": None}
-        toolkit = (PrimitiveToolkit(robo, **kwargs) if case["method"] in ("direct", "react")
-                   else ArmToolkit(robo, arm="cells", **kwargs))
+        toolkit = (ReActToolkit(robo, **kwargs) if case["method"] == "react" else
+                   PrimitiveToolkit(robo, **kwargs) if case["method"] == "direct" else
+                   ArmToolkit(robo, arm="cells", **kwargs))
         prompts, metadata = build_prompts(card, get_adapter(cell.suite))
         prompt = prompts[case["method"]]
         (out / "prompt.txt").write_text(prompt, encoding="utf-8")
@@ -83,6 +85,8 @@ def run_episode(case, out, *, base_url, api_key, provider=None):
         if meter is not None:
             result.update(accounting=meter.accounting(), provider_failed=meter.failed)
         if toolkit is not None:
+            if hasattr(toolkit, "thoughts"):
+                result["explicit_think_actions"] = len(toolkit.thoughts)
             toolkit.robo._ledger.write_jsonl(out / "calls.jsonl")
             write_new(out / "tool_turns.json", toolkit.turns)
         if backend is not None:

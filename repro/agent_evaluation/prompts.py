@@ -38,10 +38,12 @@ def build_prompts(card, adapter, *, budget_s=900, max_requests=100):
                             "Use your interaction protocol's termination when done.")
     contracts = {
         "direct": tool_contract + "\nChoose tools directly; no explicit reasoning text is required.",
-        "react": tool_contract + "\nUse the ReAct interaction pattern: when useful, briefly state your "
-                 "current plan or update, act with the tools, then use the observations to decide what "
-                 "to do next. Think sparsely; you need not emit reasoning before every action. "
-                 "Reasoning and tools may share a response; no separate thinking request is required.",
+        "react": tool_contract + "\nUse the ReAct interaction pattern. The think(thought) tool records a "
+                 "concise plan or update and returns OK without changing the environment. Record an initial "
+                 "plan using think before your first motion, then act and observe. Update the plan using "
+                 "think when feedback calls for reconsideration. Think sparsely; do not repeat the plan "
+                 "before every action. A think call may share the same response with observation or motion "
+                 "tools; no separate model request is required for thinking.",
         "pyrua": cell_contract,
         "codeact": CODE_CONTEXT + "\nUse CodeAct: write executable Python inside <execute> and </execute>. "
                    "You may briefly describe your plan before the block. Execute code, read the returned "

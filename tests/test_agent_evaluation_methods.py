@@ -23,6 +23,26 @@ def response(message, *, status=200, usage=True, model="gpt-6-astra"):
 
 
 class MethodTests(unittest.TestCase):
+    def test_react_thought_and_motion_share_one_reply_without_extra_observation(self):
+        from repro.agent_evaluation.react import ReActToolkit
+        calls = [{"id": str(i), "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+                 for i, (name, args) in enumerate((("think", {"thought": "Move once and check the outcome."}),
+                   ("move", {"delta": 2}), ("finish", {"status": "success", "summary": "done"})))]
+        with tempfile.TemporaryDirectory() as directory:
+            root, robot = Path(directory), FakeRobot()
+            _, meter, seen = self.make(root, robot, [response({"content": None, "tool_calls": calls})], cap=1)
+            toolkit = ReActToolkit(robot, workspace=root / "react-workspace", feedback="pure", images="on-demand")
+            result = run_method("react", "test", [], toolkit, meter, root / "runtime")
+            self.assertEqual(result["status"], "completed")
+            self.assertEqual(len(seen), 1)
+            self.assertEqual(robot.position, 2)
+            self.assertEqual(robot._backend.steps, 1)
+            self.assertEqual(len(toolkit.thoughts), 1)
+            self.assertEqual(toolkit.turns[0]["env_steps"], 0)
+            messages = json.loads((root / "runtime/messages.json").read_bytes())
+            think_result = next(m for m in messages if m.get("tool_call_id") == "0")
+            self.assertEqual(json.loads(think_result["content"]), {"observation": "OK."})
+
     def test_killed_request_is_retained_as_unknown_usage(self):
         from repro.agent_evaluation.study import receipt_accounting
         with tempfile.TemporaryDirectory() as directory:
