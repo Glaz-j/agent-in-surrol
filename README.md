@@ -37,7 +37,11 @@ only 1.14% while queries rise 0.49%; this is a stronger fixed baseline, not a
 learned algorithm, substantial efficiency gain or established transfer result.
 
 The [48-case early-yield ablation](results/recovery-yield-only-v1-20261116/README.md)
-is now frozen to isolate the role of repeated-target suppression. A separate
+has completed at **35/48**, losing all three gains of the full wrapper. All
+attempts pass audit. Repeat suppression therefore matters conditional on early
+yielding on this grid. A new [runtime continuation interface preflight](results/recovery-runtime-suffix-preflight-v1-20261116/README.md)
+will compare literal future-operation metadata with an explicit unknown mask,
+first requiring unchanged native behavior with fixed bodies. A separate
 [complete-cohort feedback projection](docs/recovery-feedback-projection-v1.md)
 retains all original physical intervals and all stronger-comparator outcomes
 within the existing request byte cap, with explicit precision/observation
