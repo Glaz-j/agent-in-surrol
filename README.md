@@ -39,9 +39,16 @@ learned algorithm, substantial efficiency gain or established transfer result.
 The [48-case early-yield ablation](results/recovery-yield-only-v1-20261116/README.md)
 has completed at **35/48**, losing all three gains of the full wrapper. All
 attempts pass audit. Repeat suppression therefore matters conditional on early
-yielding on this grid. A new [runtime continuation interface preflight](results/recovery-runtime-suffix-preflight-v1-20261116/README.md)
-will compare literal future-operation metadata with an explicit unknown mask,
-first requiring unchanged native behavior with fixed bodies. A separate
+yielding on this grid. The [runtime continuation interface qualification](results/recovery-runtime-suffix-preflight-v1-20261116/README.md)
+now passes all **24/24 native parity checks**, including all physical actions,
+costs and exact runtime metadata. It consumes 998 steps / 298 queries with no
+model calls, and admits the interface to a separate generation experiment.
+The [three-branch synthesis pilot](results/recovery-runtime-suffix-synthesis-v1-20261116/README.md)
+now freezes matched/context, matched/context-blind and no-outcome/context
+requests, with three model attempts maximum and every accepted candidate
+compiled on all six source programs. No generated efficacy result is available
+at this freeze.
+A separate
 [complete-cohort feedback projection](docs/recovery-feedback-projection-v1.md)
 retains all original physical intervals and all stronger-comparator outcomes
 within the existing request byte cap, with explicit precision/observation
