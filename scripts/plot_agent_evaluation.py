@@ -133,7 +133,7 @@ def generate(analysis_path, destination):
             noun = "configuration" if unknown == 1 else "configurations"
             ax.text(.02, .02, f"{unknown} {noun}: usage unknown",
                     transform=ax.transAxes, fontsize=7, color="#555555")
-    axes[0].set_ylabel("Confirmed native completion (%)")
+    axes[0].set_ylabel("Confirmed benchmark completion (%)")
     axes[0].set_ylim(max(0, min(lower_limits)-2) if lower_limits else 0, 102)
     fig.legend(handles=[Line2D([0], [0], color=c, marker="o", linestyle="none", label=l)
                         for c, l in zip(COLORS, LABELS)],
@@ -159,7 +159,7 @@ def generate(analysis_path, destination):
         ax.set_xticks((0, 15, 30, 100, 300, 900), ("0", "15", "30", "100", "300", "900"))
         ax.set_xlabel("Elapsed time (s)")
         ax.grid(alpha=.2)
-    axes[0].set_ylabel("Fraction of attempts physically completed")
+    axes[0].set_ylabel("Fraction of attempts completed")
     fig.legend(handles=[Line2D([0], [0], color=c, label=l) for c, l in zip(COLORS, LABELS)],
                loc="upper center", bbox_to_anchor=(.5, .98), ncol=5, frameon=False)
     fig.subplots_adjust(left=.07, right=.98, wspace=.2, top=.78, bottom=.24)

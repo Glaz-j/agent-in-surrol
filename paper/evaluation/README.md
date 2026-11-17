@@ -67,6 +67,10 @@ keeps three usage buckets separate, uses marker shape for requested effort,
 and shows descriptive Wilson completion intervals. A configuration with
 incomplete usage is omitted from that resource axis and explicitly counted;
 its completion remains in the all-attempt data and tables.
+The [completion-label review](../../docs/surrol-agent-evaluation-figure-label-review-20261118.md)
+checks the generator's wording against the frozen scoring contract. Newly
+generated cross-task figures use benchmark completion; the existing PDF and
+its bound historical figure snapshot remain unchanged.
 Final analysis preserves the registered paired
 bootstrap/McNemar comparisons, all-attempt accounting and missing-value rules.
 It also exports realized request roles and visible planning actions in
