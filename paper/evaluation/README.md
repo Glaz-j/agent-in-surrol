@@ -50,6 +50,7 @@ alone does not establish a complete paper.
 - [Complete B0 CodeAct audit](../../results/agent-evaluation-codeact-block-audit-1500-v1-20261117/README.md): all 300 normal-panel CodeAct attempts; its scope remains distinct from the full-suite attempt count.
 - [Proxy source review](../../results/agent-evaluation-codeact-block-audit-210-v1-20261117/proxy-source-review.md): message concatenation is documented; the upstream origin of repeated received code remains unresolved.
 - [Host review](../../results/agent-evaluation-host-review-batch050-v1-20261117/README.md), [registered source amendment](../../results/agent-evaluation-formal-v1-20261117/amendments/README.md), and [audit-only context correction](../../results/agent-evaluation-context-normalization-review-v1-20261117/README.md): retained attempts and explicit source/audit changes, now disclosed in the appendix.
+- [Native BiPegTransfer predicate review](../../results/agent-evaluation-native-predicate-review-v1-20261118/README.md): later B2 evidence, outside this PDF's 2,000-attempt snapshot. The frozen native predicate checks object XY and height, without separately scoring a handoff sequence. Five sealed paired endpoints and four source pins are independently checked; no scoring or experiment changes are introduced.
 
 The scientific narrative compares faithful agent interfaces under common robot
 capabilities and information, then examines success/resource tradeoffs,
