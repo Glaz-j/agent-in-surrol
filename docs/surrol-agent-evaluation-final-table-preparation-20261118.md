@@ -1,0 +1,36 @@
+# Final manuscript table and evidence preparation
+
+These changes prepare the final report while the frozen experiment continues.
+They do not change the agent, protocol, scoring, data, statistical procedure or
+published 2,000-attempt working PDF.
+
+The table exporter retains the complete comparison table and additionally
+exports one readable table per prespecified comparison family. Each retains
+the paired denominator, discordant completions, effect, interval and adjusted
+p-value. Interim analyses still contain no confirmatory rows.
+
+The new diagnostic exporter joins the analysis, observed timing intervals,
+manually reviewed outcome index and received-CodeAct-block audit by protocol,
+coverage, batch, case, archive and result identities. It reports all-attempt
+mean timing with observed denominators, actual helper/planning activity and
+mutually exclusive terminal categories. Overlapping timing intervals are not
+presented as an additive decomposition.
+
+The final manuscript builder requires all three matching diagnostic inputs,
+complete manual failure review, the complete matrix and no CodeAct response
+mapping mismatch. It records their input and generated-table hashes in the
+manuscript evidence. Existing interim builds remain available without these
+optional diagnostic inputs.
+
+Validation uses the immutable 1,500-attempt prefix and its existing outcome and
+CodeAct audits, without any new model or environment execution. The real join
+recovers 1,435 completions, 50 incomplete normal returns, 14 horizon stops and
+one provider interruption. Six negative controls reject a wrong phase/index
+hash, a response mapping mismatch, incomplete manual review, wrong coverage,
+a missing CodeAct row and a changed archive identity. A partial prefix cannot
+produce final tables. The diagnostic, activity, analysis and phase test modules
+pass 16 tests; the changed table and builder files also compile as Python.
+
+This is preparation, not a final typesetting review. The full-matrix tables and
+PDF will be generated and visually inspected after all registered attempts
+finish.

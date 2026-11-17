@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parents[1]))
 from scripts.tabulate_agent_evaluation import tabulate
+from scripts.tabulate_agent_evaluation_diagnostics import tabulate_diagnostics
 
 
 def sha(path):
@@ -24,7 +25,7 @@ def write(path, value):
     path.write_bytes((value.rstrip()+"\n").encode("utf-8"))
 
 
-def build(analysis, figures, interim=False):
+def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codeact_audit=None):
     analysis, figures = Path(analysis).resolve(), Path(figures).resolve()
     data = json.loads(analysis.read_bytes())
     metadata = json.loads((figures / "figures.json").read_bytes())
@@ -41,6 +42,20 @@ def build(analysis, figures, interim=False):
         for name in ("abstract-final.tex", "results.tex", "discussion.tex"):
             if not (ROOT / name).is_file():
                 raise ValueError("final empirical interpretation is not written: " + name)
+        if any(p is None for p in (phases, outcomes, codeact_audit)):
+            raise ValueError("final manuscript requires matching phase, reviewed outcome and CodeAct audits")
+    diagnostics = None
+    if any(p is not None for p in (phases, outcomes, codeact_audit)):
+        if any(p is None for p in (phases, outcomes, codeact_audit)):
+            raise ValueError("supply phase, outcome and CodeAct evidence together")
+        with tempfile.TemporaryDirectory(prefix="surrol-diagnostic-tables-") as temporary:
+            generated = Path(temporary) / "diagnostics"
+            diagnostics = tabulate_diagnostics(analysis, phases, outcomes, codeact_audit,
+                                               generated, interim=interim)
+            destination = ROOT / "build" / "diagnostics"
+            destination.mkdir(parents=True, exist_ok=True)
+            for path in generated.iterdir():
+                shutil.copyfile(path, destination / path.name)
     out = ROOT / "build"
     (out / "figures").mkdir(parents=True, exist_ok=True)
     (out / "tables").mkdir(exist_ok=True)
@@ -114,6 +129,9 @@ def build(analysis, figures, interim=False):
                 "pdf": target.name, "pdf_sha256": sha(target), "layout_log_clean": True,
                 "visual_review_required": True,
                 "sources": {p.relative_to(ROOT.parent).as_posix(): sha(p) for p in inputs}}
+    if diagnostics is not None:
+        evidence["diagnostic_tables_metadata_sha256"] = sha(out / "diagnostics" / "diagnostics.json")
+        evidence["diagnostic_inputs"] = diagnostics["inputs"]
     write(ROOT / ("working-draft-evidence.json" if interim else "manuscript-evidence.json"),
           json.dumps(evidence, indent=2))
     return evidence
@@ -124,6 +142,10 @@ if __name__ == "__main__":
     parser.add_argument("--analysis", type=Path, required=True)
     parser.add_argument("--figures", type=Path, required=True)
     parser.add_argument("--interim", action="store_true")
+    parser.add_argument("--phases", type=Path)
+    parser.add_argument("--outcomes", type=Path)
+    parser.add_argument("--codeact-audit", type=Path)
     args = parser.parse_args()
-    report = build(args.analysis, args.figures, args.interim)
+    report = build(args.analysis, args.figures, args.interim, phases=args.phases,
+                   outcomes=args.outcomes, codeact_audit=args.codeact_audit)
     print(json.dumps({k: report[k] for k in ("status", "audited_episodes", "pdf", "pdf_sha256")}))

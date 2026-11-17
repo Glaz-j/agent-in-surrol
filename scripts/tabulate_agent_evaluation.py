@@ -90,6 +90,7 @@ def tabulate(analysis, out, interim=False):
          "panel; method (high); native successes/attempts; completion percent; protocol median seconds (observed); infrastructure failures. Unattempted 0/0 is missing coverage.")
 
     comparisons = []
+    family_rows = {name: [] for name in ("framework", "effort", "robustness")}
     for c in data["paired_comparisons"]:
         def label(key):
             return f"{key[0]} {LABELS[key[1]]} {key[2]}"
@@ -100,8 +101,19 @@ def tabulate(analysis, out, interim=False):
             number(effect["mean_difference"] * 100 if effect["mean_difference"] is not None else None),
             "---" if ci is None else f"[{number(ci[0]*100)}, {number(ci[1]*100)}]",
             pvalue(c["holm_adjusted_p"])])
+        left, right = c["left"], c["right"]
+        if c["family"] == "framework":
+            compact = r"\shortstack[l]{PyRUA vs. " + LABELS[right[1]] + r"\\" + left[2] + "}"
+        elif c["family"] == "effort":
+            compact = LABELS[left[1]]
+        else:
+            compact = left[0] + " vs. B0: " + LABELS[left[1]]
+        family_rows[c["family"]].append([compact, *comparisons[-1][3:]])
     rows("paired-success.tex", comparisons,
          "family; left; right; pairs; left-only/right-only success; left-minus-right percentage points; task-stratified bootstrap 95 percent interval; within-family Holm-adjusted exact McNemar p. No rows for an interim analysis.")
+    for family, values in family_rows.items():
+        rows("paired-" + family + ".tex", values,
+             "Readable family-specific table: comparison; pairs; left-only/right-only completion; left-minus-right percentage points; task-stratified bootstrap 95 percent interval; within-family Holm-adjusted exact McNemar p. Direction follows paired-success.tex; effort direction is low minus high.")
 
     patterns = ("000", "001", "010", "011", "100", "101", "110", "111")
     stability = []

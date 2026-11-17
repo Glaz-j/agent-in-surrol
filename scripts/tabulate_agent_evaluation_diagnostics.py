@@ -1,0 +1,74 @@
+"""Export trace-audited diagnostic tables without changing trial outcomes."""
+from __future__ import annotations
+import hashlib,json
+from pathlib import Path
+from scripts.tabulate_agent_evaluation import LABELS, METHODS, EFFORTS, number
+
+def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False):
+    paths={k:Path(v) for k,v in dict(analysis=analysis,phases=phases,outcomes=outcomes,codeact=codeact).items()}
+    a,p,o,c=(json.loads(paths[k].read_bytes()) for k in ('analysis','phases','outcomes','codeact'))
+    for d in (p,o,c):
+        if d['protocol_sha256']!=a['protocol_sha256']:raise ValueError('diagnostic protocol mismatch')
+    for d in (p,o):
+        if d['audited_episodes']!=a['audited_episodes'] or d['full_matrix_audited']!=a['full_matrix_audited']:
+            raise ValueError('diagnostic coverage mismatch')
+    if not interim and not a['full_matrix_audited']:raise ValueError('complete matrix required')
+    if not o['cause_review_complete'] or o['cause_review_queue']:raise ValueError('manual failure review incomplete')
+    if p['outcome_index_sha256']!=sha(paths['outcomes']):raise ValueError('phase/outcome identity mismatch')
+    if a['batch_provenance']!=p['batch_provenance'] or a['batch_provenance']!=o['batches']:
+        raise ValueError('diagnostic batch mismatch')
+    expected={r['case']['id'] for r in o['rows'] if r['case']['method']=='codeact'}
+    if (c['audited_campaign_episodes']!=a['audited_episodes'] or c['codeact_episodes']!=len(expected)
+            or {r['case']['id'] for r in c['rows']}!=expected or len(c['rows'])!=len(expected)
+            or c['episodes_with_mapping_mismatch']):
+        raise ValueError('CodeAct coverage or response mapping mismatch')
+    indexed={r['case']['id']:r for r in o['rows']}
+    for row in c['rows']:
+        event=indexed[row['case']['id']]
+        if row['case']!=event['case'] or row['native_success'] is not event['signals']['native_success']:
+            raise ValueError('CodeAct case or verdict mismatch')
+        if any(row['source'][k]!=event['source'][k] for k in ('archive','archive_sha256','member_prefix')):
+            raise ValueError('CodeAct archive identity mismatch')
+        if row['source']['inspected_member_sha256'].get('result.json')!=event['source']['result_sha256']:
+            raise ValueError('CodeAct result identity mismatch')
+    files={}
+    def rows(name,values,note):
+        files[name]=('% '+note+'\n'+'\n'.join(' & '.join(r)+r' \\' for r in values)+'\n').encode()
+    groups={(g['panel'],g['method'],g['effort']):g for g in p['groups']}
+    for name,keys in [('phases-b0.tex',[('B0',m,e) for m in METHODS for e in EFFORTS]),
+                      ('phases-other.tex',[(b,m,'high') for b in ('B1','B2','B3') for m in METHODS])]:
+        values=[]
+        for b,m,e in keys:
+            g=groups.get((b,m,e))
+            if g is None:continue
+            label=LABELS[m] if b=='B0' else b+': '+LABELS[m]
+            values.append([label,e,*[number(g['times'][t]['mean_observed'])+' ('+str(g['times'][t]['observed'])+')'
+                for t in ('request_wait_s','tool_turn_elapsed_s','protocol_return_time_s','process_wall_s')]])
+        rows(name,values,'All-attempt mean seconds (observed n). Request wait, tool-turn elapsed, protocol return and process wall overlap and are not additive. Unknown durations remain missing.')
+    values=[]
+    for g in a['groups']:
+        if g['method'] not in ('react','cap'):continue
+        activity=g['mechanism_activity'];think=activity['explicit_think']
+        values.append([g['panel'],LABELS[g['method']],g['effort'],str(g['attempted']),
+            str(activity['helper_generation_requests']) if g['method']=='cap' else '---',
+            str(think['known_sum']) if think['applicable'] else '---',
+            str(think['positive_action_episodes']) if think['applicable'] else '---',
+            str(think['unknown_episodes']) if think['applicable'] else '---'])
+    rows('mechanism-activity.tex',values,'Panel; method; effort; attempts; helper requests (CaP); visible think actions, episodes with positive think, unknown think counts (ReAct). Inapplicable entries are dashes.')
+    categories=('native_success','task_incomplete_at_return','environment_horizon','provider_error','host_or_process_error')
+    values=[]
+    for b in ('B0','B1','B2','B3'):
+        selected=[r for r in o['rows'] if r['case']['panel']==b]
+        counts=[sum(r['terminal_category']==k for r in selected) for k in categories]
+        assert sum(counts)==len(selected)
+        values.append([b,str(len(selected)),*[str(n) for n in counts]])
+    rows('terminal-categories.tex',values,'Panel; attempts; benchmark completion; incomplete normal return; environment horizon; provider interruption; host/process error. Legacy native_success category includes ActiveTrack adapter survival.')
+    out=Path(out);out.mkdir(parents=True,exist_ok=False)
+    for name,raw in files.items():(out/name).write_bytes(raw)
+    manifest={'schema':'surrol-agent-evaluation-diagnostic-tables-v1','audited_episodes':a['audited_episodes'],
+        'full_matrix_audited':a['full_matrix_audited'],'inputs':{k:sha(v) for k,v in paths.items()},
+        'source_sha256':sha(__file__),'outputs':[{'path':n,'sha256':sha(out/n)} for n in files]}
+    (out/'diagnostics.json').write_bytes((json.dumps(manifest,indent=2)+'\n').encode())
+    return manifest
