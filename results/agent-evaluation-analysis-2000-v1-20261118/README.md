@@ -102,6 +102,7 @@ python scripts/tabulate_agent_evaluation.py \
 ```
 
 Figures use the pinned WSL environment (NumPy 1.26.4, Matplotlib 3.11.2).
-The existing [working manuscript](../../paper/evaluation/README.md) remains
-explicitly bound to its 1,500-attempt snapshot; this release does not silently
-insert newer results into that PDF. Earlier snapshots remain immutable.
+The [working manuscript](../../paper/evaluation/README.md) now explicitly binds
+this 2,000-attempt snapshot and discloses the operational deviations. Newer
+repository batches do not silently enter that PDF. Earlier analysis snapshots
+remain immutable; the prior B0-only PDF is retained in Git history.

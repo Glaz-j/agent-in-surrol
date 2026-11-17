@@ -1,62 +1,70 @@
-# Online-agent evaluation manuscript workspace
+# Online-agent evaluation manuscript
 
-The current evaluation follows the [registered analysis plan](../../docs/surrol-agent-evaluation-analysis-plan-v1-20261117.md) and [frozen 2,700-episode protocol](../../results/agent-evaluation-formal-v1-20261117/README.md). Its scope is five Astra-powered methods on ten SurRoL tasks, three requested reasoning levels, equivalent wording, execution attenuation and fresh-generation stability.
+**Evaluating Astra-Powered Robot Agents in SurRoL: Success, Reasoning Effort,
+and Execution Cost**
 
-The manuscript will use the unchanged official ICLR 2027 style files already in `paper/`, with Zhaoye Wu, School of Informatics, Xiamen University. The existing `paper/main.tex` and PDF describe the earlier recovery/reuse study and remain historical until the evaluation manuscript is ready to replace them. Historical offline program results cannot populate the new online-method comparison tables.
+Zhaoye Wu, School of Informatics, Xiamen University.
 
-The [working draft](working-draft.pdf) now compiles from the 1500-episode analysis snapshot: 1435 native successes, 64 physical task failures and one service interruption across 100 scene instances from ten task types. It includes the introduction, related work, full protocol, interim coverage figures, trace-linked NeedleRegrasp, PegTransfer and BiPegTransfer failure reviews, service-interruption accounting, proxy-boundary attribution, calibration and service-probe appendices. The separate CodeAct response audit retains its original 210-episode scope. The normal panel is complete, including a generated fifteen-configuration outcome/time table; the full-suite evaluation remains incomplete. Newer batches in the repository do not change the PDF's bound snapshot.
+The [working manuscript](working-draft.pdf) uses the unchanged official ICLR
+2027 style and contains eleven visually reviewed pages. It binds the complete
+normal and equivalent-wording panels: **2,000 attempts, 1,900 confirmed native
+successes, 98 unsuccessful physical executions, one provider interruption, and
+one host startup failure with an unknown native verdict**. The underlying set
+contains 100 shared task-scene instances. Attenuation and additional fresh
+generations remain outside this PDF. The full registered study requires 2,700
+attempts; this manuscript is an interim evaluation, not the completed study.
+
+The manuscript includes related work, method distinctions, the frozen protocol,
+generated normal and wording tables, resource and timing figures, trace-linked
+failure descriptions, and operational deviations. The review index covers all
+100 unsuccessful or native-unknown attempts in this snapshot. Final paired
+comparisons and recommendations await the complete matrix.
+
+## Build and verification
+
+Run from the repository root with `pdflatex` and `bibtex` available:
 
 ```powershell
 E:\anaconda3\python.exe paper/evaluation/build.py `
-  --analysis results/agent-evaluation-analysis-1500-v1-20261117/analysis.json `
-  --figures results/agent-evaluation-analysis-1500-v1-20261117/figures --interim
+  --analysis results/agent-evaluation-analysis-2000-v1-20261118/analysis.json `
+  --figures results/agent-evaluation-analysis-2000-v1-20261118/figures --interim
 ```
 
-Run from the repository root with `pdflatex` and `bibtex` available. The builder verifies analysis/figure identities, records the actual TeX input file, rejects unresolved references and overfull boxes, and records PDF/source hashes. Without `--interim`, it requires full audited coverage and written final abstract, results and discussion sections. Render and inspect the rebuilt PDF before publication; compilation alone is not visual verification.
+The builder verifies analysis/figure identities, regenerates the LaTeX table
+rows, records actual compiler inputs, and rejects unresolved references and
+overfull boxes. It binds the PDF, sources, analysis and figure/table manifests
+in [working-draft-evidence.json](working-draft-evidence.json). The
+[visual-review manifest](working-draft-visual-review.json) binds the final PDF
+and all eleven rendered page images. A final build from this incomplete matrix
+is explicitly rejected. Any rebuild requires renewed render-and-inspect review.
 
-## Analysis implementation
+Without `--interim`, the builder requires all 2,700 audited attempts and written
+final abstract, results and discussion sections. A passing analyzer or compiler
+alone does not establish a complete paper.
 
-`scripts/analyze_agent_evaluation.py` reconstructs the independently audited formal ledger, creates machine-readable tables, and implements the registered paired statistical comparisons. `scripts/plot_agent_evaluation.py` exports publication figures as PDF, SVG and PNG with input/source hashes. The current [1500-episode analysis artifact](../../results/agent-evaluation-analysis-1500-v1-20261117/README.md) includes complete trace-linked review coverage for all 65 unsuccessful attempts. The [270-episode artifact](../../results/agent-evaluation-analysis-270-v1-20261117/README.md) remains a historical snapshot. The [150-episode](../../results/agent-evaluation-analysis-150-v1-20261117/README.md) and [60-episode](../../results/agent-evaluation-analysis-60-v1-20261117/README.md) artifacts remain historical snapshots. None contains a final framework ranking.
+## Data and interpretation
 
-Final figures include task-by-configuration success, separate usage buckets, completion-versus-time, paired robustness changes, and scene-level three-generation outcome patterns. Final tables additionally show the framework/effort comparisons and all observed failure categories. The full manuscript requires the complete audited matrix and trace-linked failure analysis, not merely a passing analysis script.
+- [Bound 2,000-attempt analysis](../../results/agent-evaluation-analysis-2000-v1-20261118/README.md): denominators, usage, timing, generated tables and figure provenance.
+- [Bound outcome index](../../results/agent-evaluation-outcomes-2000-v1-20261118/README.md): all 100 required source-verified reviews and stopping conditions.
+- [Current audited progress](../../results/agent-evaluation-formal-v1-20261117/progress.md): newer batches do not silently enter this PDF.
+- [Complete B0 CodeAct audit](../../results/agent-evaluation-codeact-block-audit-1500-v1-20261117/README.md): all 300 normal-panel CodeAct attempts; its scope remains distinct from the full-suite attempt count.
+- [Proxy source review](../../results/agent-evaluation-codeact-block-audit-210-v1-20261117/proxy-source-review.md): message concatenation is documented; the upstream origin of repeated received code remains unresolved.
+- [Host review](../../results/agent-evaluation-host-review-batch050-v1-20261117/README.md), [registered source amendment](../../results/agent-evaluation-formal-v1-20261117/amendments/README.md), and [audit-only context correction](../../results/agent-evaluation-context-normalization-review-v1-20261117/README.md): retained attempts and explicit source/audit changes, now disclosed in the appendix.
 
-The scientific narrative is: shared robot capabilities and information; faithful differences between agent interfaces; measured success and resource tradeoffs; return on additional reasoning; stability under controlled changes; conclusions limited to the tested interface and fixed ten-task suite. Interface disclosure explains the structured state and derived geometric helpers. No new algorithm or clinical capability is claimed.
+The scientific narrative compares faithful agent interfaces under common robot
+capabilities and information, then examines success/resource tradeoffs,
+requested reasoning, controlled variations and fresh-generation consistency.
+Structured state and derived geometric helpers are disclosed. Service latency
+is not identified with unobserved model reasoning, and native physical outcomes
+are distinguished from code return and individual motion completion.
 
-For the final interpretation of repeated CodeAct actions, the additional
-[proxy source review](../../results/agent-evaluation-codeact-block-audit-210-v1-20261117/proxy-source-review.md)
-documents upstream message-text concatenation in the pinned service converter.
-The current PDF already limits attribution to the received service payload;
-the 1500-episode update incorporates this source-level qualification without treating it as a proven origin of repetition.
-Final discussion must distinguish interface-plus-transport behavior from a
-model-only or abstract-framework explanation of the failures.
+Final figures additionally cover paired robustness changes and scene-level
+three-generation patterns. Final analysis preserves the registered paired
+bootstrap/McNemar comparisons, all-attempt accounting and missing-value rules.
+The manuscript makes claims about the tested interface plus service route,
+not a universal ranking of original systems or clinical capability.
 
-The separate [1500-episode outcome and review index](../../results/agent-evaluation-outcomes-1500-v1-20261117/README.md)
-consolidates 1435 successes, 50 normally returned incomplete tasks, fourteen
-unsuccessful horizon exhaustions and one provider error. All 65 unsuccessful
-attempts have source-verified reviews, with no pending reviews in this snapshot.
-Its descriptive labels are nonexclusive and are not causal estimates. Earlier
-300-episode outcome and 450-episode analysis snapshots remain historical.
-
-The 600-episode analysis and outcome index remain historical, immutable snapshots.
-
-The 750-episode analysis and outcome index remain historical, immutable snapshots.
-
-The 900-episode analysis and outcome index remain historical, immutable snapshots.
-
-The 1050-episode analysis and outcome index remain historical, immutable snapshots.
-
-The 1200-episode analysis and outcome index remain historical, immutable snapshots.
-
-The builder also regenerates manuscript table rows from the bound analysis and records the table manifest hash. The separately released `tables/` directory preserves the same generated rows and source identity.
-
-The [B1 startup review](../../results/agent-evaluation-host-review-batch050-v1-20261117/README.md)
-and [registered compatibility amendment](../../results/agent-evaluation-formal-v1-20261117/amendments/README.md)
-are subsequent operational evidence, outside this PDF's bound 1,500-episode
-snapshot. The original protocol and failed attempt are retained; this
-amendment changes instruction-cache compatibility and records future source
-versions without changing agent mechanisms.
-
-The [complete B0 CodeAct response audit](../../results/agent-evaluation-codeact-block-audit-1500-v1-20261117/README.md)
-covers all 300 normal-panel CodeAct attempts, including the interrupted request.
-It supplements the current PDF; the PDF's original response-audit vignette
-retains its explicit 210-campaign-episode scope until the next manuscript update.
+Earlier analysis snapshots remain immutable. The previous B0-only working
+manuscript is retained in Git history at `d0c2b078a8`. The separate
+`paper/main.tex` and PDF describe the historical recovery/reuse study; historical
+offline-program results do not populate this online evaluation.

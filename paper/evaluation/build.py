@@ -59,6 +59,8 @@ def build(analysis, figures, interim=False):
         "ObservedTaskCount": len({r["task"] for r in data["task_table"] if r["panel"] == "B0"}),
         "BZeroAttempts": sum(g["attempted"] for g in data["groups"] if g["panel"] == "B0"),
         "BZeroSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"] if g["panel"] == "B0"),
+        "BOneAttempts": sum(g["attempted"] for g in data["groups"] if g["panel"] == "B1"),
+        "BOneSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"] if g["panel"] == "B1"),
     }
     for method in ("pyrua", "direct"):
         group = next(g for g in data["groups"]
