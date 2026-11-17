@@ -49,6 +49,18 @@ class AnalysisTests(unittest.TestCase):
         self.assertEqual(wilson(100, 100)[1], 1)
         self.assertLess(wilson(100, 100)[0], .97)
 
+    def test_request_wait_missingness_and_zero_request_startup(self):
+        row = copy.deepcopy(self.row)
+        row["request_wait_s"] = {"known_sum": 8.5, "unknown_records": 1}
+        self.assertIsNone(metric(row, "request_wait_s"))
+        row["request_wait_s"]["unknown_records"] = 0
+        self.assertEqual(metric(row, "request_wait_s"), 8.5)
+        row["requests"] = 0
+        row["request_wait_s"]["known_sum"] = 0
+        self.assertEqual(metric(row, "request_wait_s"), 0)
+        del row["request_wait_s"]
+        self.assertIsNone(metric(row, "request_wait_s"))
+
     def test_repeat_patterns_preserve_unknown_and_missing(self):
         rows = []
         for rep, verdict in ((0, True), (1, False), (2, True)):

@@ -61,6 +61,24 @@ are distinguished from code return and individual motion completion.
 Final figures additionally cover paired robustness changes and scene-level
 three-generation patterns. Final analysis preserves the registered paired
 bootstrap/McNemar comparisons, all-attempt accounting and missing-value rules.
+The final analysis also exports audited per-episode request waiting separately
+from protocol/process timing. For the separate recorded tool-turn intervals,
+run the postprocessing below against the matching full outcome index:
+
+```bash
+python scripts/summarize_agent_evaluation_phases.py \
+  --protocol results/agent-evaluation-formal-v1-20261117/protocol.json \
+  --releases results/agent-evaluation-formal-v1-20261117 \
+  --outcomes FULL_OUTCOME_DIRECTORY/outcomes.json \
+  --out NEW_PHASE_DIRECTORY
+```
+
+The script binds protocol, batch, case, result and outcome-index identities.
+Its intervals are not additive: tool execution can include nested helper
+requests, and tool-turn time includes interpreter/adapter work. No pure physics
+or internal model reasoning time is inferred by subtraction. Incomplete matrix
+processing requires an explicit `--interim` flag and a matching partial index.
+
 The manuscript makes claims about the tested interface plus service route,
 not a universal ranking of original systems or clinical capability.
 

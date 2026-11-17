@@ -25,7 +25,7 @@ RNG_SEED = 2026111707
 DRAWS = 10000
 USAGE = ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens", "total_tokens")
 METRICS = ("requests", "uncached_input_tokens", "cached_input_tokens", "output_tokens",
-           "reasoning_output_tokens", "protocol_return_time_s", "process_wall_s",
+           "reasoning_output_tokens", "request_wait_s", "protocol_return_time_s", "process_wall_s",
            "physical_success_time_s")
 
 
@@ -71,6 +71,9 @@ def metric(row, name):
         return inp-cache if inp is not None and cache is not None else None
     if name == "requests":
         return row["requests"]
+    if name == "request_wait_s":
+        waits = row.get("request_wait_s")
+        return waits["known_sum"] if waits is not None and waits["unknown_records"] == 0 else None
     if name == "process_wall_s":
         return row["process"].get("wall_s")
     timing = row.get("timing") or {}
@@ -195,7 +198,7 @@ def analyze(report):
                  "observed_task_macro_success": float(np.mean([np.mean(v) for v in task_counts.values()])) if task_counts else None,
                  "full_ten_task_macro_success": float(np.mean([np.mean(v) for v in task_counts.values()])) if len(task_counts) == 10 else None,
                  "time_and_requests": {k: summary([metric(r, k) for r in selected])
-                                       for k in ("requests", "protocol_return_time_s", "process_wall_s", "physical_success_time_s")},
+                                       for k in ("requests", "request_wait_s", "protocol_return_time_s", "process_wall_s", "physical_success_time_s")},
                  "conditional_time_note": "physical time summaries include successes only; unknown includes failures",
                  "usage_per_confirmed_completion": {k: g["usage"][k]["known_sum"]/s
                          if s and g["usage"][k]["unknown_records"] == 0 else None for k in USAGE}}
