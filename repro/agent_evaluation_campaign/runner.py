@@ -14,6 +14,7 @@ from repro.agent_evaluation.study import receipt_accounting
 from repro.agent_evaluation.transport import write_new
 from repro.paired.process_watchdog import run_process
 from .protocol import validate, ROOT
+from .amendments import START, RELATIVE, load as load_amendment, mirror, receipt, verify_case
 
 
 def read(path):
@@ -26,7 +27,7 @@ def digest(path):
 
 def history(root, batch, plan):
     folder = root / batch["id"]
-    segments, rows = [], []
+    segments, rows, amendment = [], [], None
     for index, directory in enumerate(sorted(folder.glob("dispatch_*"))):
         if directory.name != f"dispatch_{index:03d}":
             raise ValueError("dispatch history is not contiguous")
@@ -46,6 +47,9 @@ def history(root, batch, plan):
                 raise ValueError("attempt ordering changed or case repeated")
             if read(case_dir / "process.json") != row["process"]:
                 raise ValueError("process receipt changed")
+            if expected_index >= START and amendment is None:
+                amendment = load_amendment(root, plan, required=True)
+            verify_case(case_dir, plan, expected_index, amendment, process=row["process"])
             result_path = case_dir / "episode/result.json"
             actual = digest(result_path) if result_path.exists() else None
             if actual != row["result_sha256"] or receipt_accounting(case_dir / "episode") != row["accounting"]:
@@ -61,6 +65,13 @@ def preflight(protocol, plan):
     names = {protocol.relative_to(ROOT).as_posix(),
              *plan["sources"]["campaign_and_panels"],
              *plan["sources"]["agent_runtime"]["evaluation_sources"]}
+    amendment = load_amendment(protocol.parent, plan)
+    if amendment is not None:
+        names.update(amendment["changes"])
+        names.update(amendment["support_sources"])
+        names.add((protocol.parent / RELATIVE).relative_to(ROOT).as_posix())
+        names.update((protocol.parent / RELATIVE.parent / n).relative_to(ROOT).as_posix()
+                     for n in amendment["artifacts"])
     for name in sorted(names):
         if subprocess.check_output(["git", "show", "HEAD:" + name], cwd=ROOT) != (ROOT / name).read_bytes():
             raise ValueError("commit exact formal implementation and protocol before dispatch")
@@ -85,6 +96,7 @@ def run(protocol, root, batch_index, *, acknowledge_infrastructure_stop=False):
                 raise ValueError("campaign output belongs to another protocol")
         else:
             write_new(root / "protocol.json", plan)
+        amendment = mirror(protocol, root, plan)
         all_rows, last_summary = [], None
         batch = plan["batches"][batch_index]
         for i, previous in enumerate(plan["batches"][:batch_index + 1]):
@@ -122,6 +134,9 @@ def run(protocol, root, batch_index, *, acknowledge_infrastructure_stop=False):
             folder = batch_dir / case["id"]
             folder.mkdir(exist_ok=False)
             write_new(folder / "claim.json", case)
+            source_receipt = receipt(plan, index, amendment)
+            if source_receipt is not None:
+                write_new(folder / "source-amendment.json", source_receipt)
             started_utc = datetime.now(timezone.utc).isoformat()
             try:
                 process = run_process([sys.executable, "-u", "-m", "repro.agent_evaluation_campaign.worker",
@@ -130,6 +145,8 @@ def run(protocol, root, batch_index, *, acknowledge_infrastructure_stop=False):
             except BaseException as exc:
                 process = {"exit_code": None, "timed_out": False, "dispatcher_error_type": type(exc).__name__}
             process.update(started_utc=started_utc, ended_utc=datetime.now(timezone.utc).isoformat())
+            if source_receipt is not None:
+                process["source_amendment_sha256"] = amendment["sha256"]
             write_new(folder / "process.json", process)
             result_path = folder / "episode/result.json"
             result = read(result_path) if result_path.exists() else None

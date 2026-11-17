@@ -48,3 +48,10 @@ The 1050-episode analysis and outcome index remain historical, immutable snapsho
 The 1200-episode analysis and outcome index remain historical, immutable snapshots.
 
 The builder also regenerates manuscript table rows from the bound analysis and records the table manifest hash. The separately released `tables/` directory preserves the same generated rows and source identity.
+
+The [B1 startup review](../../results/agent-evaluation-host-review-batch050-v1-20261117/README.md)
+and [registered compatibility amendment](../../results/agent-evaluation-formal-v1-20261117/amendments/README.md)
+are subsequent operational evidence, outside this PDF's bound 1,500-episode
+snapshot. The original protocol and failed attempt are retained; this
+amendment changes instruction-cache compatibility and records future source
+versions without changing agent mechanisms.

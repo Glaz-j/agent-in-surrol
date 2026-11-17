@@ -32,11 +32,13 @@ def apply_instruction(backend, variant):
     if backend.env_steps() != 0 or backend._task_language != ORIGINAL[backend.task]:
         raise ValueError("initial instruction differs; review before applying rewrite")
     original = backend._task_language
-    for envelope in backend._envelopes:
+    # PSM retains emitted envelopes; ECM constructs them from live state.
+    envelopes = getattr(backend, "_envelopes", ())
+    for envelope in envelopes:
         if "task_language" in envelope and envelope["task_language"] != original:
             raise ValueError("cached instruction differs")
     backend._task_language = REWRITES[backend.task][variant]
-    for envelope in backend._envelopes:
+    for envelope in envelopes:
         if "task_language" in envelope:
             envelope["task_language"] = backend._task_language
     return {"original": original, "rewritten": backend._task_language, "variant": variant,

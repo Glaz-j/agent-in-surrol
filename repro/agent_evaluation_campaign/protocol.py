@@ -103,8 +103,12 @@ def validate(path):
     plan = json.loads(Path(path).read_bytes())
     if hashlib.sha256(encode({k: v for k, v in plan.items() if k != "sha256"})).hexdigest() != plan["sha256"]:
         raise ValueError("formal protocol digest changed")
-    if plan["schema"] != "surrol-agent-evaluation-formal-v1" or plan["sources"] != sources():
-        raise ValueError("formal implementation changed")
+    if plan["schema"] != "surrol-agent-evaluation-formal-v1":
+        raise ValueError("formal protocol schema changed")
+    current = sources()
+    if plan["sources"] != current:
+        from .amendments import load
+        load(Path(path).parent, plan, actual_sources=current, required=True)
     if plan["cases"] != build_cases(plan["seeds"], plan["selected_attenuation_gain"], schedule_seed=plan["schedule_seed"]):
         raise ValueError("formal cases or order differ")
     if plan["batches"] != batches(plan["cases"]):

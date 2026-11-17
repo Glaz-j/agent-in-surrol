@@ -39,3 +39,12 @@ python scripts/run_with_local_proxy.py repro.agent_evaluation_campaign.runner \
 Use the pinned WSL environment and existing local proxy configuration; credentials are not command-line arguments or published artifacts. Each subsequent batch requires preceding cases to have terminal attempt receipts. Provider/host faults and unknown usage stop the dispatch for review, while ordinary task failures remain in the comparison.
 
 Raw run paths referenced in the protocol are reproducible from the prerequisite evidence archives. Do not mix historical replay results, development episodes or reference-controller calibration into the formal tables. All 2,700 required attempts, their failure status, accounting and data completeness must be accounted for before finalizing the paper.
+
+## Registered source amendment
+
+The [ECM instruction-cache amendment](amendments/README.md) follows a retained
+B1 host startup error after completion of B0. It preserves this original
+protocol, every attempted case and the full 2,700-case matrix; future cases
+carry an explicit source-version receipt. The [operational review](../agent-evaluation-host-review-batch050-v1-20261117/README.md)
+records the error, zero-request accounting, non-model validation and
+continuation boundary. No failed attempt is replaced.

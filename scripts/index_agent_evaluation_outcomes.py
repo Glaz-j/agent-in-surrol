@@ -130,6 +130,14 @@ def verified_manual_reviews(folder, audit, archive, provenance):
                      "revalidated_with_sha256": digest((ROOT / "scripts/publish_agent_evaluation_cause_review.py").read_bytes())}
 
 
+def verify_result_identity(case, row, result):
+    # A boot error can carry success=False without a native-state observation.
+    # Retain the audit's unknown verdict; only compare observed native verdicts.
+    if result and (result["case"] != case or (row["native_success"] is not None
+                   and result.get("success") is not row["native_success"])):
+        raise ValueError("result identity or verdict differs")
+
+
 def inventory(protocol, releases):
     report, releases = aggregate(protocol, releases), Path(releases)
     expected_rows = {r["case"]["id"]: r for r in report["rows"]}
@@ -149,8 +157,7 @@ def inventory(protocol, releases):
                 prefix = batch + "/" + case["id"] + "/episode/"
                 result = read_sealed(archive, prefix, "result.json", {"result.json": row["result_sha256"]}) if row["result_sha256"] else None
                 sealed = (result or {}).get("evidence_sha256", {})
-                if result and (result["case"] != case or result.get("success") != row["native_success"]):
-                    raise ValueError("result identity or verdict differs")
+                verify_result_identity(case, row, result)
                 sources = {name: read_sealed(archive, prefix, name, sealed) for name in
                            ("final_state.json", "card.json", "tool_turns.json", "calls.jsonl", "generation.json")}
                 category, signals = stopping_condition(row, result, sources["final_state.json"], sources["card.json"])

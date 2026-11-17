@@ -24,6 +24,7 @@ def package(protocol, run, batch_index, out):
         raise ValueError("choose a new publication destination; existing evidence is immutable")
     folder = run / report["batch_id"]
     files = [run / "protocol.json", *sorted(p for p in folder.rglob("*") if p.is_file())]
+    files.extend(sorted(p for p in (run / "amendments").rglob("*") if p.is_file()))
     buffer, size = io.BytesIO(), 0
     with tarfile.open(fileobj=buffer, mode="w") as archive:
         for path in files:

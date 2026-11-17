@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from scripts.index_agent_evaluation_outcomes import (digest, execution_events, read_sealed,
-    stopping_condition, verified_manual_reviews)
+    stopping_condition, verified_manual_reviews, verify_result_identity)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,6 +75,21 @@ class OutcomeTests(unittest.TestCase):
         with tarfile.open(fileobj=buffer) as reader:
             with self.assertRaisesRegex(ValueError, 'digest differs'):
                 read_sealed(reader, 'case/', 'final_state.json', {'final_state.json':'0'*64})
+
+    def test_boot_placeholder_false_does_not_invent_a_native_failure(self):
+        row, result, _, _ = self.development('NeedleRegrasp_s0_cap_high')
+        row['native_success'] = None
+        row['process']['exit_code'] = 2
+        result.update(success=False, status='host_error', host_error_type='AttributeError')
+        verify_result_identity(result['case'], row, result)
+        category, signals = stopping_condition(row, result, None, None)
+        self.assertEqual(category, 'host_or_process_error')
+        self.assertIsNone(signals['native_success'])
+        row['native_success'] = True
+        with self.assertRaisesRegex(ValueError, 'verdict'):
+            verify_result_identity(result['case'], row, result)
+        with self.assertRaisesRegex(ValueError, 'identity'):
+            verify_result_identity({'id': 'another-case'}, row, result)
 
     def published_review(self):
         folder = ROOT / 'results/agent-evaluation-formal-v1-20261117/batches/batch_006_B0'
