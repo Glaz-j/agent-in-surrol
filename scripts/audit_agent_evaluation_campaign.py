@@ -34,6 +34,24 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def normalize_rewrite_context(common, original, rewritten):
+    """Undo only the registered wording, including the card's repr quoting.
+
+    Python repr switches quote delimiters when an instruction gains an
+    apostrophe. A raw substring replacement leaves that formatting difference
+    behind even when the restored instruction and all state are identical.
+    """
+    before = f"- task instruction (authoritative): {rewritten!r}"
+    after = f"- task instruction (authoritative): {original!r}"
+    lines = common.splitlines(keepends=True)
+    check(sum(line.rstrip("\r\n") == before for line in lines) == 1,
+          "rewritten authoritative instruction line differs")
+    common = "".join(after + line[len(before):]
+                     if line.rstrip("\r\n") == before else line
+                     for line in lines)
+    return common.replace(rewritten, original)
+
+
 def totals(usages):
     return {key: {"known_sum": sum((u or {}).get(key) or 0 for u in usages),
                   "unknown_records": sum((u or {}).get(key) is None for u in usages)} for key in FIELDS}
@@ -176,7 +194,7 @@ def audit_episode(case, folder, listed):
             check(result.get("language_intervention") == {"original": original, "rewritten": rewritten, "variant": variant,
                   "task_id_retained": True, "task_knowledge_and_goal_fields_retained": True}, "language intervention differs")
             check(card["task_language"] == rewritten and rewritten in common, "rewritten instruction missing")
-            common = common.replace(rewritten, original)
+            common = normalize_rewrite_context(common, original, rewritten)
         else:
             check(card["task_language"] == ORIGINAL[case["task"]], "unexpected instruction change")
         scene = read(episode / "host_diagnostics/scene.json")
