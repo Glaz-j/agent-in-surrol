@@ -55,3 +55,8 @@ are subsequent operational evidence, outside this PDF's bound 1,500-episode
 snapshot. The original protocol and failed attempt are retained; this
 amendment changes instruction-cache compatibility and records future source
 versions without changing agent mechanisms.
+
+The [complete B0 CodeAct response audit](../../results/agent-evaluation-codeact-block-audit-1500-v1-20261117/README.md)
+covers all 300 normal-panel CodeAct attempts, including the interrupted request.
+It supplements the current PDF; the PDF's original response-audit vignette
+retains its explicit 210-campaign-episode scope until the next manuscript update.

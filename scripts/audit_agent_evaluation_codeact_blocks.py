@@ -17,9 +17,12 @@ sys.path.insert(0, str(ROOT))
 from scripts.aggregate_agent_evaluation_campaign import aggregate
 
 
-def inspect_blocks(contents, assistant_contents, cells):
+def inspect_blocks(contents, assistant_contents, cells, response_indices=None):
     blocks, duplicates, multiple, malformed = [], [], [], []
-    for index, content in enumerate(contents, 1):
+    indices = list(range(1, len(contents)+1)) if response_indices is None else response_indices
+    if len(indices) != len(contents):
+        raise ValueError("response index count differs")
+    for index, content in zip(indices, contents):
         if not isinstance(content, str):
             raise ValueError("non-text response requires separate protocol review")
         found = re.findall(r"<execute>(.*?)</execute>", content, flags=re.DOTALL)
@@ -39,6 +42,52 @@ def inspect_blocks(contents, assistant_contents, cells):
         "responses_with_byte_identical_blocks": duplicates,
         "malformed_response_indices": malformed,
     }
+
+
+def inspect_episode(read, sealed):
+    """Compare observed completed text; preserve incomplete/nontext receipts."""
+    contents, indices, excluded = [], [], []
+    claims = sorted(n for n in sealed if re.fullmatch(r"requests/request_\d+/claim.json", n))
+    unsupported_text = False
+    for claim_name in claims:
+        prefix = claim_name.rsplit("/", 1)[0]
+        claim = json.loads(read(claim_name, sealed[claim_name]))
+        index = claim["index"]
+        record_name, body_name = prefix + "/record.json", prefix + "/response.body"
+        record = json.loads(read(record_name, sealed[record_name])) if record_name in sealed else None
+        status = record.get("status") if record else None
+        body = None
+        if body_name in sealed:
+            try:
+                body = json.loads(read(body_name, sealed[body_name]))
+            except (ValueError, UnicodeError):
+                pass
+        choices = body.get("choices") if isinstance(body, dict) else None
+        message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        text = message.get("content") if isinstance(message, dict) else None
+        if status == "completed" and isinstance(text, str):
+            contents.append(text); indices.append(index)
+        else:
+            unsupported_text |= status == "completed"
+            excluded.append({"request_index": index, "record_status": status,
+                "response_body_present": body_name in sealed,
+                "response_contains_text": isinstance(text, str),
+                "reason": "completed_response_without_text" if status == "completed" else "noncompleted_or_missing_receipt"})
+    transcript_name = "runtime/messages.json"
+    transcript_available = transcript_name in sealed
+    messages = json.loads(read(transcript_name, sealed[transcript_name])) if transcript_available else []
+    assistant = [m.get("content") for m in messages if m.get("role") == "assistant"]
+    cell_names = sorted(n for n in sealed if re.fullmatch(r"workspace/cell_\d+.py", n))
+    cells = [read(n, sealed[n]).decode("utf-8") for n in cell_names]
+    result = inspect_blocks(contents, assistant, cells, indices)
+    result.update(mapping_available=transcript_available and not unsupported_text,
+        transcript_available=transcript_available, submitted_request_receipts=len(claims),
+        completed_text_request_indices=indices, nonassistant_or_missing_response_records=excluded,
+        complete_response_coverage=transcript_available and not excluded)
+    if not result["mapping_available"]:
+        result["raw_responses_equal_assistant_transcript"] = None
+        result["received_blocks_equal_executed_cells_in_order"] = None
+    return result
 
 
 def inventory(protocol, releases):
@@ -68,22 +117,17 @@ def inventory(protocol, releases):
                     return raw
 
                 result = json.loads(read("result.json", row["result_sha256"]))
-                if result["case"] != row["case"] or result["success"] is not row["native_success"]:
+                if result["case"] != row["case"] or (row["native_success"] is not None
+                        and result["success"] is not row["native_success"]):
                     raise ValueError("result identity or verdict mismatch")
                 sealed = result["evidence_sha256"]
-                names = sorted(n for n in sealed if re.fullmatch(r"requests/request_\d+/response.body", n))
-                contents = [json.loads(read(n, sealed[n]))["choices"][0]["message"]["content"] for n in names]
-                messages = json.loads(read("runtime/messages.json", sealed["runtime/messages.json"]))
-                assistant = [m["content"] for m in messages if m["role"] == "assistant"]
-                cell_names = sorted(n for n in sealed if re.fullmatch(r"workspace/cell_\d+.py", n))
-                cells = [read(n, sealed[n]).decode("utf-8") for n in cell_names]
                 rows.append({"case": row["case"], "native_success": row["native_success"],
-                    **inspect_blocks(contents, assistant, cells),
+                    **inspect_episode(read, sealed),
                     "source": {"archive": "batches/" + batch + "/evidence.tar.gz",
                                "archive_sha256": provenance["archive_sha256"],
                                "member_prefix": prefix, "inspected_member_sha256": inspected}})
     return {
-        "schema": "surrol-codeact-service-block-audit-v1",
+        "schema": "surrol-codeact-service-block-audit-v2",
         "protocol_sha256": report["protocol_sha256"],
         "protocol_file_sha256": hashlib.sha256(Path(protocol).read_bytes()).hexdigest(),
         "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -91,9 +135,12 @@ def inventory(protocol, releases):
         "codeact_episodes": len(rows),
         "episodes_with_identical_blocks_within_response": sum(bool(r["responses_with_byte_identical_blocks"]) for r in rows),
         "episodes_with_multiple_blocks": sum(bool(r["responses_with_multiple_blocks"]) for r in rows),
-        "episodes_with_mapping_mismatch": sum(not r["raw_responses_equal_assistant_transcript"] or
-            not r["received_blocks_equal_executed_cells_in_order"] for r in rows),
-        "interpretation": "Exact duplicate code is not automatically erroneous or causal. The audit cannot distinguish model output from upstream proxy transformations. A mapping mismatch requires manual review, including timeout and protocol handling.",
+        "episodes_with_mapping_available": sum(r["mapping_available"] for r in rows),
+        "episodes_with_mapping_unavailable": sum(not r["mapping_available"] for r in rows),
+        "episodes_with_incomplete_response_coverage": sum(not r["complete_response_coverage"] for r in rows),
+        "episodes_with_mapping_mismatch": sum(r["raw_responses_equal_assistant_transcript"] is False or
+            r["received_blocks_equal_executed_cells_in_order"] is False for r in rows),
+        "interpretation": "Mapping compares completed text responses with transcript and executed cells. Failed/missing/nontext receipts and unavailable transcripts remain separately visible. Exact duplicate code is not automatically erroneous or causal. The audit cannot distinguish model output from upstream proxy transformations. A mapping mismatch requires manual review, including timeout and protocol handling.",
         "rows": rows,
     }
 
