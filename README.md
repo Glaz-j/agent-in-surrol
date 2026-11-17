@@ -11,6 +11,7 @@
 | 入口 | 内容 |
 |---|---|
 | [已审计进度](results/agent-evaluation-formal-v1-20261117/progress.md) | 已发布批次、完整覆盖分母、成功/失败与请求用量；这是当前进度的唯一维护入口 |
+| [正常与改写面板完整分析](results/agent-evaluation-analysis-2000-v1-20261118/README.md) | 绑定前 2,000 次运行的描述性结果、生成图表与逐例审阅索引；完整矩阵的统计比较仍待剩余面板完成 |
 | [冻结协议与原始证据](results/agent-evaluation-formal-v1-20261117/README.md) | 不可变场景、方法、预算、运行顺序与逐批证据 |
 | [正式工作清单](docs/surrol-agent-evaluation-workplan-v1-20261117.md) | 论文逻辑、必做面板与可选扩展边界 |
 | [方法来源与适配卡](docs/surrol-agent-evaluation-method-cards-v1-20261117.md) | 保留机制、接口差异、原生在线与固定程序回放的区分 |
