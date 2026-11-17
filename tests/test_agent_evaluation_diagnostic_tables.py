@@ -14,6 +14,7 @@ class DiagnosticTableTests(unittest.TestCase):
         ids={r['case']['id'] for r in cls.index['rows']}
         report['rows']=[r for r in report['rows'] if r['case']['id'] in ids]
         report['batches']=cls.index['batches']
+        report['groups']=[g for g in report['groups'] if g['panel']=='B0']
         report['full_matrix_audited']=False
         cls.analysis=analyze(report)
         cls.phases=summarize(report,cls.index)
@@ -46,6 +47,7 @@ class DiagnosticTableTests(unittest.TestCase):
             (lambda v:v['phases'].update(audited_episodes=1499),'coverage'),
             (lambda v:v['codeact']['rows'].pop(),'CodeAct'),
             (lambda v:v['codeact']['rows'][0]['source'].update(archive_sha256='0'*64),'archive identity'),
+            (lambda v:v['analysis']['groups'][0].update(attempted=99),'group counts'),
         ]
         for change,message in controls:
             with self.subTest(message=message),tempfile.TemporaryDirectory() as temp:

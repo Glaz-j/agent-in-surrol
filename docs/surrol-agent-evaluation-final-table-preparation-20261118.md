@@ -25,9 +25,10 @@ optional diagnostic inputs.
 Validation uses the immutable 1,500-attempt prefix and its existing outcome and
 CodeAct audits, without any new model or environment execution. The real join
 recovers 1,435 completions, 50 incomplete normal returns, 14 horizon stops and
-one provider interruption. Six negative controls reject a wrong phase/index
+one provider interruption. Seven negative controls reject a wrong phase/index
 hash, a response mapping mismatch, incomplete manual review, wrong coverage,
-a missing CodeAct row and a changed archive identity. A partial prefix cannot
+a missing CodeAct row, a changed archive identity and changed analysis group
+counts. A partial prefix cannot
 produce final tables. The diagnostic, activity, analysis and phase test modules
 pass 16 tests; the changed table and builder files also compile as Python.
 

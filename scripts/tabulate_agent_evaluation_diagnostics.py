@@ -19,6 +19,12 @@ def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False
     if p['outcome_index_sha256']!=sha(paths['outcomes']):raise ValueError('phase/outcome identity mismatch')
     if a['batch_provenance']!=p['batch_provenance'] or a['batch_provenance']!=o['batches']:
         raise ValueError('diagnostic batch mismatch')
+    for g in a['groups']:
+        selected=[r for r in o['rows'] if all(r['case'][k]==g[k] for k in ('panel','method','effort'))]
+        if g['attempted']!=len(selected) or g['confirmed_native_successes']!=sum(r['signals']['native_success'] is True for r in selected):
+            raise ValueError('analysis group counts differ from outcome index')
+    if sum(g['attempted'] for g in a['groups'])!=a['audited_episodes']:
+        raise ValueError('analysis group coverage mismatch')
     expected={r['case']['id'] for r in o['rows'] if r['case']['method']=='codeact'}
     if (c['audited_campaign_episodes']!=a['audited_episodes'] or c['codeact_episodes']!=len(expected)
             or {r['case']['id'] for r in c['rows']}!=expected or len(c['rows'])!=len(expected)
