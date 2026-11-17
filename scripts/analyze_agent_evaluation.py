@@ -182,6 +182,40 @@ def repetitions(rows):
     return {"scenes": scenes, "groups": groups}
 
 
+def mechanism_activity(rows, method):
+    """Describe recorded mechanism use, preserving unknown and inapplicable counts."""
+    roles = defaultdict(int)
+    helper_episodes = 0
+    think = []
+    for row in rows:
+        counts = row["roles"]
+        if (not isinstance(counts, dict)
+                or any(type(v) is not int or v < 0 for v in counts.values())
+                or sum(counts.values()) != row["requests"]):
+            raise ValueError("request-role accounting differs")
+        for role, count in counts.items():
+            roles[role] += count
+        helper_episodes += counts.get("helper_generation", 0) > 0
+        value = row.get("explicit_think_actions")
+        if value is not None and (type(value) is not int or value < 0):
+            raise ValueError("invalid explicit-think count")
+        if method == "react" and value is not None:
+            think.append(value)
+        elif method != "react" and value is not None:
+            raise ValueError("explicit-think count on another interface")
+    applicable = method == "react"
+    return {"request_roles": dict(sorted(roles.items())),
+            "helper_generation_requests": roles.get("helper_generation", 0),
+            "episodes_using_helper_generation": helper_episodes,
+            "explicit_think": {"applicable": applicable,
+                "known_sum": sum(think) if applicable else None,
+                "observed_episodes": len(think),
+                "unknown_episodes": len(rows)-len(think) if applicable else 0,
+                "zero_action_episodes": sum(v == 0 for v in think),
+                "positive_action_episodes": sum(v > 0 for v in think)},
+            "interpretation": "Recorded request roles and visible planning actions; not internal model reasoning. Mechanism availability does not imply use. Missing ReAct counts are not zero; explicit planning is inapplicable to other interfaces."}
+
+
 def analyze(report):
     rows, groups, tasks, curves = report["rows"], [], [], []
     if len({r["case"]["id"] for r in rows}) != len(rows):
@@ -200,6 +234,7 @@ def analyze(report):
                  "time_and_requests": {k: summary([metric(r, k) for r in selected])
                                        for k in ("requests", "request_wait_s", "protocol_return_time_s", "process_wall_s", "physical_success_time_s")},
                  "conditional_time_note": "physical time summaries include successes only; unknown includes failures",
+                 "mechanism_activity": mechanism_activity(selected, key[1]),
                  "usage_per_confirmed_completion": {k: g["usage"][k]["known_sum"]/s
                          if s and g["usage"][k]["unknown_records"] == 0 else None for k in USAGE}}
         groups.append(entry)
@@ -252,6 +287,15 @@ def main():
     csv_write(args.out / "task_success.csv", result["task_table"])
     csv_write(args.out / "completion_curves.csv", result["completion_curves"])
     csv_write(args.out / "generation_triplets.csv", result["generation_stability"]["scenes"])
+    activity = []
+    for g in result["groups"]:
+        a = g["mechanism_activity"]
+        activity.append({**{k: g[k] for k in ("panel", "method", "effort", "attempted")},
+            "request_roles": json.dumps(a["request_roles"], sort_keys=True),
+            "helper_generation_requests": a["helper_generation_requests"],
+            "episodes_using_helper_generation": a["episodes_using_helper_generation"],
+            **{"explicit_think_"+k: v for k, v in a["explicit_think"].items()}})
+    csv_write(args.out / "mechanism_activity.csv", activity)
     table = []
     for g in result["groups"]:
         r = {k: g[k] for k in ("panel", "method", "effort", "planned", "attempted", "confirmed_native_successes", "unknown_native_verdicts", "infrastructure_failures", "requests", "success_rate")}

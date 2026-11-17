@@ -69,6 +69,11 @@ incomplete usage is omitted from that resource axis and explicitly counted;
 its completion remains in the all-attempt data and tables.
 Final analysis preserves the registered paired
 bootstrap/McNemar comparisons, all-attempt accounting and missing-value rules.
+It also exports realized request roles and visible planning actions in
+`mechanism_activity.csv`; see the
+[analysis-extension validation](../../results/agent-evaluation-activity-validation-v1-20261118/README.md).
+The final text must distinguish available recursive helper generation from
+actual helper calls, and visible ReAct actions from internal model reasoning.
 The final analysis also exports audited per-episode request waiting separately
 from protocol/process timing. For the separate recorded tool-turn intervals,
 run the postprocessing below against the matching full outcome index:
