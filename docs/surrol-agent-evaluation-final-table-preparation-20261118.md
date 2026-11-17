@@ -34,3 +34,10 @@ pass 16 tests; the changed table and builder files also compile as Python.
 This is preparation, not a final typesetting review. The full-matrix tables and
 PDF will be generated and visually inspected after all registered attempts
 finish.
+
+The manuscript sources now include a final-study introduction, the ten-task
+scoring contract, and appendix layouts for the paired, timing, activity and
+terminal-category tables. Final numeric diagnostic macros are generated from
+the joined evidence instead of copied by hand. The empirical abstract, final
+results and discussion remain gated on the completed matrix. These source
+updates do not replace or imply a rebuild of the existing working PDF.

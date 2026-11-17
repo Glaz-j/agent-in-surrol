@@ -65,6 +65,22 @@ def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False
         assert sum(counts)==len(selected)
         values.append([b,str(len(selected)),*[str(n) for n in counts]])
     rows('terminal-categories.tex',values,'Panel; attempts; benchmark completion; incomplete normal return; environment horizon; provider interruption; host/process error. Legacy native_success category includes ActiveTrack adapter survival.')
+    counts={k:o['terminal_categories'].get(k,0) for k in categories}
+    numbers={'IncompleteNormalReturns':counts['task_incomplete_at_return'],
+        'EnvironmentHorizonStops':counts['environment_horizon'],
+        'ProviderInterruptions':counts['provider_error'],
+        'HostProcessErrors':counts['host_or_process_error'],
+        'UnknownUsageRequests':sum(g['usage']['total_tokens']['unknown_records'] for g in a['groups']),
+        'ReportedTotalTokens':sum(g['usage']['total_tokens']['known_sum'] for g in a['groups']),
+        'RequiredFailureReviews':o['cause_review_required_cases'],
+        'CodeActAuditedEpisodes':c['codeact_episodes'],
+        'CodeActIdenticalBlockEpisodes':c['episodes_with_identical_blocks_within_response'],
+        'CodeActMultiBlockEpisodes':c['episodes_with_multiple_blocks'],
+        'CodeActUnavailableMappings':c['episodes_with_mapping_unavailable'],
+        'CodeActIncompleteResponses':c['episodes_with_incomplete_response_coverage'],
+        'CaPHelperRequests':sum(g['mechanism_activity']['helper_generation_requests'] for g in a['groups'] if g['method']=='cap'),
+        'ReActVisibleThinkActions':sum(g['mechanism_activity']['explicit_think']['known_sum'] for g in a['groups'] if g['method']=='react')}
+    files['diagnostic-data.tex']=('\n'.join('\\newcommand{\\'+k+'}{'+str(v)+'}' for k,v in numbers.items())+'\n').encode()
     out=Path(out);out.mkdir(parents=True,exist_ok=False)
     for name,raw in files.items():(out/name).write_bytes(raw)
     manifest={'schema':'surrol-agent-evaluation-diagnostic-tables-v1','audited_episodes':a['audited_episodes'],

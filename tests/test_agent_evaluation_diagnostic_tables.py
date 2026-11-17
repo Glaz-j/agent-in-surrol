@@ -35,7 +35,7 @@ class DiagnosticTableTests(unittest.TestCase):
             out=Path(temp)/'tables'
             manifest=tabulate_diagnostics(*self.prepare(Path(temp)),out,interim=True)
             self.assertEqual(manifest['audited_episodes'],1500)
-            self.assertEqual(len(manifest['outputs']),4)
+            self.assertEqual(len(manifest['outputs']),5)
             self.assertIn('B0 & 1500 & 1435 & 50 & 14 & 1 & 0',(out/'terminal-categories.tex').read_text())
 
     def test_mismatched_evidence_and_unreviewed_cases_rejected(self):
