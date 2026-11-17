@@ -45,7 +45,8 @@ def tabulate(analysis, out, interim=False):
     files = {}
 
     def rows(name, values, note):
-        files[name] = ("% " + note + "\n" + "\n".join(" & ".join(v) + r" \\" for v in values) + "\n").encode()
+        body = "\n".join(" & ".join(v) + r" \\" for v in values)
+        files[name] = ("% " + note + ("\n" + body if body else "") + "\n").encode()
 
     outcomes, usage = [], []
     for method in METHODS:

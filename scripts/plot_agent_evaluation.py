@@ -28,7 +28,7 @@ def generate(analysis_path, destination):
         "axes.spines.top": False, "axes.spines.right": False,
         "pdf.fonttype": 42, "ps.fonttype": 42, "svg.fonttype": "none"})
     interim = not data["full_matrix_audited"]
-    status = (f"INTERIM: {data['audited_episodes']}/{data['planned_episodes']} audited episodes; incomplete task coverage"
+    status = (f"INTERIM: {data['audited_episodes']}/{data['planned_episodes']} audited episodes; registered panel coverage incomplete"
               if interim else "100 paired scenes across 10 fixed tasks")
     outputs = []
 

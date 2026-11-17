@@ -8,8 +8,12 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parents[1]))
+from scripts.tabulate_agent_evaluation import tabulate
 
 
 def sha(path):
@@ -39,6 +43,12 @@ def build(analysis, figures, interim=False):
                 raise ValueError("final empirical interpretation is not written: " + name)
     out = ROOT / "build"
     (out / "figures").mkdir(parents=True, exist_ok=True)
+    (out / "tables").mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="surrol-manuscript-tables-") as temporary:
+        generated = Path(temporary) / "tables"
+        tabulate(analysis, generated, interim=interim)
+        for path in generated.iterdir():
+            shutil.copyfile(path, out / "tables" / path.name)
     for item in metadata["outputs"]:
         if item["path"].endswith(".pdf"):
             shutil.copyfile(figures / item["path"], out / "figures" / item["path"])
@@ -47,7 +57,14 @@ def build(analysis, figures, interim=False):
         "ConfirmedSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"]),
         "ClientRequests": sum(g["requests"] for g in data["groups"]),
         "ObservedTaskCount": len({r["task"] for r in data["task_table"] if r["panel"] == "B0"}),
+        "BZeroAttempts": sum(g["attempted"] for g in data["groups"] if g["panel"] == "B0"),
+        "BZeroSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"] if g["panel"] == "B0"),
     }
+    for method in ("pyrua", "direct"):
+        group = next(g for g in data["groups"]
+                     if (g["panel"], g["method"], g["effort"]) == ("B0", method, "high"))
+        for key, field in (("Successes", "confirmed_native_successes"), ("Requests", "requests")):
+            numbers["BZero" + method.title() + "High" + key] = group[field]
     write(out / "evaluation-data.tex", "\\completeevaluation" + ("false" if interim else "true") + "\n" +
           "\n".join("\\newcommand{\\"+k+"}{"+str(v)+"}" for k, v in numbers.items()))
     panels = []
@@ -91,6 +108,7 @@ def build(analysis, figures, interim=False):
                 "full_matrix_audited": data["full_matrix_audited"],
                 "audited_episodes": data["audited_episodes"], "protocol_sha256": data["protocol_sha256"],
                 "analysis_sha256": sha(analysis), "figures_metadata_sha256": sha(figures / "figures.json"),
+                "tables_metadata_sha256": sha(out / "tables" / "tables.json"),
                 "pdf": target.name, "pdf_sha256": sha(target), "layout_log_clean": True,
                 "visual_review_required": True,
                 "sources": {p.relative_to(ROOT.parent).as_posix(): sha(p) for p in inputs}}
