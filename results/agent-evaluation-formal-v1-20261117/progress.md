@@ -1,14 +1,14 @@
 # Formal evaluation progress
 
-Audited **570/2700** episodes in **19/91** batches. Confirmed native successes: **539**. Unknown native verdicts: **0**. Infrastructure failures: **1**.
+Audited **600/2700** episodes in **20/91** batches. Confirmed native successes: **565**. Unknown native verdicts: **0**. Infrastructure failures: **1**.
 
 This ledger covers published audited batches. A live dispatch may have additional unreviewed cases. Partial coverage must not be interpreted as a complete benchmark result or a framework ranking.
 
-Client requests: **2,565**. Dispatcher-known total tokens: **30,657,192**. Verified scene IDs: **38**; distinct physical initial states within task: **38**.
+Client requests: **2,791**. Dispatcher-known total tokens: **33,508,836**. Verified scene IDs: **40**; distinct physical initial states within task: **40**.
 
 | Panel | Audited episodes | Planned episodes | Confirmed successes |
 |---|---:|---:|---:|
-| B0 | 570 | 1500 | 539 |
+| B0 | 600 | 1500 | 565 |
 | B1 | 0 | 500 | 0 |
 | B2 | 0 | 500 | 0 |
 | B3 | 0 | 200 | 0 |
@@ -36,3 +36,4 @@ Each batch includes its raw evidence archive and independent audit. The aggregat
 - [batch_016_B0](batches/batch_016_B0/findings.md)
 - [batch_017_B0](batches/batch_017_B0/findings.md)
 - [batch_018_B0](batches/batch_018_B0/findings.md)
+- [batch_019_B0](batches/batch_019_B0/findings.md)
