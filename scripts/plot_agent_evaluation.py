@@ -99,6 +99,53 @@ def generate(analysis_path, destination):
     fig.subplots_adjust(left=.08, right=.98, wspace=.45, top=.88, bottom=.29)
     save(fig, "usage_buckets", "configuration_summary.csv", "All attempts included; ? = missing or incomplete usage. Token buckets are not a dollar price.")
 
+    # Joint success/resource view; the three usage classes remain separate.
+    fig, axes = plt.subplots(1, 3, figsize=(10.5, 4.7), sharey=True)
+    effort_markers = ("o", "s", "^")
+    lower_limits = []
+    for ax, bucket, title in zip(axes, buckets, titles):
+        unknown = 0
+        for method, color in zip(METHODS, COLORS):
+            for effort, marker in zip(EFFORTS, effort_markers):
+                group = groups[method, effort]
+                if not group["attempted"]:
+                    continue
+                if bucket == "uncached_input_tokens":
+                    total = group["uncached_input_tokens"]
+                else:
+                    usage = group["usage"][bucket]
+                    total = usage["known_sum"] if usage["unknown_records"] == 0 else None
+                if total is None:
+                    unknown += 1
+                    continue
+                x = total / group["attempted"]
+                y = 100 * group["success_rate"]
+                lo, hi = [100 * value for value in group["wilson95_descriptive"]]
+                lower_limits.append(lo)
+                ax.errorbar(x, y, yerr=[[max(0, y-lo)], [max(0, hi-y)]],
+                    fmt=marker, color=color, markersize=5, capsize=2,
+                    elinewidth=.8, alpha=.85)
+        ax.set_title(title, fontsize=9)
+        ax.set_xlabel("Tokens per attempted episode")
+        ax.ticklabel_format(axis="x", style="sci", scilimits=(0, 0))
+        ax.grid(alpha=.2)
+        if unknown:
+            noun = "configuration" if unknown == 1 else "configurations"
+            ax.text(.02, .02, f"{unknown} {noun}: usage unknown",
+                    transform=ax.transAxes, fontsize=7, color="#555555")
+    axes[0].set_ylabel("Confirmed native completion (%)")
+    axes[0].set_ylim(max(0, min(lower_limits)-2) if lower_limits else 0, 102)
+    fig.legend(handles=[Line2D([0], [0], color=c, marker="o", linestyle="none", label=l)
+                        for c, l in zip(COLORS, LABELS)],
+               loc="upper center", bbox_to_anchor=(.5, 1.02), ncol=5, frameon=False)
+    fig.legend(handles=[Line2D([0], [0], color="#555555", marker=m, linestyle="none", label=e)
+                        for e, m in zip(EFFORTS, effort_markers)],
+               loc="upper center", bbox_to_anchor=(.5, .95), ncol=3, frameon=False)
+    fig.suptitle("Normal panel (B0): success and observed usage", y=.84, fontsize=10)
+    fig.subplots_adjust(left=.075, right=.98, wspace=.15, top=.76, bottom=.22)
+    save(fig, "success_resources", "analysis.json:groups",
+         "All-attempt completion and usage; intervals: descriptive Wilson 95%. Unknown usage is not zero-filled.")
+
     fig, axes = plt.subplots(1, 3, figsize=(10.5, 4.2), sharey=True)
     for ax, effort in zip(axes, EFFORTS):
         for method, label, color in zip(METHODS, LABELS, COLORS):

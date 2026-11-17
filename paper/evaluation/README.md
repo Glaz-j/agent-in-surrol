@@ -58,8 +58,13 @@ Structured state and derived geometric helpers are disclosed. Service latency
 is not identified with unobserved model reasoning, and native physical outcomes
 are distinguished from code return and individual motion completion.
 
-Final figures additionally cover paired robustness changes and scene-level
-three-generation patterns. Final analysis preserves the registered paired
+Final figures additionally cover the joint success/resource view, paired
+robustness changes and scene-level three-generation patterns. The joint view
+keeps three usage buckets separate, uses marker shape for requested effort,
+and shows descriptive Wilson completion intervals. A configuration with
+incomplete usage is omitted from that resource axis and explicitly counted;
+its completion remains in the all-attempt data and tables.
+Final analysis preserves the registered paired
 bootstrap/McNemar comparisons, all-attempt accounting and missing-value rules.
 The final analysis also exports audited per-episode request waiting separately
 from protocol/process timing. For the separate recorded tool-turn intervals,
