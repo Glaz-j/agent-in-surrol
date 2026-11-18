@@ -1,37 +1,35 @@
 \section{Introduction}
-A gripper has closed on a needle. Who checks whether it caught it?
-A tool-calling agent can request the grasp state and let the model choose
-the next movement. A generated policy can branch on that same state inside
-a Python loop. Either can also proceed straight to a lift. When the needle
-arrives at its target, all three paths earn the same score. They can take
-different amounts of time and model interaction, and they leave different
-options when the gripper closes on empty space.
+Can one general-purpose model coordinate a robot across reaching, grasping,
+bimanual transfer and camera tracking? On ten SurRoL tasks, three ways of
+using the same Astra model complete at least 99 of 100 normal scenes.
+Even direct tool calling reaches all 100. Each episode starts a fresh
+session. The robot supplies geometric observations and motion primitives;
+the agent chooses which to use and in what order. This division of labor
+makes general-purpose agents a practical baseline for a familiar robotics
+problem: composing skills to reach a goal.
 
-We study this choice in SurRoL, a simulator for surgical robot learning
-\citep{xu2021surrol}. The ten tasks span reaching, grasping, bimanual transfer
-and camera control. What counts as solving a task depends on both the available
-controller and the scoring rule. In the tracking tasks, a single call can
-run a supplied closed-loop controller for the remaining horizon. In
-NeedleRegrasp, the simulator scores the final position of a designated point
-on the needle. The score alone cannot tell us whether or how the arms
-exchanged the needle. We therefore read the endpoint together with the
-actions and model requests that preceded it.
+Robot learning benchmarks have long asked how a policy acquires actions.
+In SurRoL \citep{xu2021surrol}, DEX learns continuous Cartesian control from
+interaction guided by demonstrations \citep{huang2023dex}. RoboDojo extends
+the evaluation of generalist manipulation to simulation and physical robots
+\citep{chen2026robodojo}, where a shared software interface has also enabled
+open-weight models to operate as robot agents \citep{yuan2026unirobot}.
+Here we fix the robot's observations and controllers
+and vary the interface through which a model uses them. This design lets
+us attribute recorded decisions to the agent or to a supplied primitive.
+Published policy-learning scores and their native protocol appear in
+Appendix~\ref{app:dex-history}.
 
-We compare direct tool calling, ReAct, Code as Policies (CaP), CodeAct and
-native online PyRUA-Lean (PyRUA). The design pairs agents by physical scene,
-holds the model route fixed and records the model requests and robot state
-changes that lead to each endpoint. Each of the 100 scenes is evaluated at
-three requested reasoning levels for every interface. At high effort we also
-change the wording, reduce early action gain, and repeat generation on a
-preselected subset. These are 2,700 attempts on 100 underlying problems.
-Following cost-aware agent evaluation \citep{kapoor2024agents}, we count the
-resources spent on unsuccessful attempts as well as successful ones.
+Consider two successful episodes. To keep a target in view, the agent
+can invoke a centroid tracker once and leave subsequent corrections to the
+controller. To exchange a block, the agent must choose which arm approaches,
+when to close the receiver and when the donor can let go. A final success
+flag gives both episodes one point. The action and observation traces reveal
+which decisions earned it.
 
-At the normal-panel ceiling, the two bimanual tasks contribute over half
-of PyRUA's request savings relative to direct tools. We locate the difference
-within a successful transfer by aligning model turns with the executed
-primitives. The same task-level view also clarifies completion gaps:
-CaP misses every normal NeedleRegrasp scene at high effort and completes
-88 of the other 90 scenes. Separate panels examine requested effort,
-wording, action gain and repeated generation. The release links the
-physical initial state, model receipts and endpoint for each comparison.\footnote{\url{https://github.com/Glaz-j/pyrua-surrol}}
+We pair five interfaces on ten scenes per task, vary requested reasoning
+effort, then test wording, motion gain and fresh generation. These 2,700
+attempts cover 100 underlying problems. We map completions to tasks, trace
+agent and controller decisions, and compare time and token use on matched
+scenes \citep{kapoor2024agents}. We release the traces and scoring
+contracts.\footnote{\url{https://github.com/Glaz-j/pyrua-surrol}}

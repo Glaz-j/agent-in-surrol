@@ -6,11 +6,11 @@
 
 ## 当前论文
 
-**[When Robot Agents Tie at 100/100: A Paired Evaluation in SurRoL](paper/evaluation/main.pdf)**
+**[What Do Robot Agents Control? Evidence from Ten SurRoL Tasks](paper/evaluation/main.pdf)**
 
 吴昭烨（Zhaoye Wu），厦门大学信息学院。ICLR 版式项目预印本，2026 年 11 月 18 日。
 
-在 SurRoL 的同一批 100 个正常初态上，Astra 高推理档的直接工具调用与原生在线 PyRUA 均完成 100/100。直接工具调用使用 680 次模型请求，PyRUA 使用 397 次。逐场景配对后，PyRUA 平均早 9.50 秒达到物理终点（95% 区间 8.28–10.74 秒）。CaP 每个场景只请求一次模型，完成 88/100。五种接口从 low 到 high 的完成率差异均未通过预登记的多重比较检验。
+在十项任务各十个正常初态上，Astra 高推理档的直接工具调用与原生在线 PyRUA 都完成了 100/100，ReAct 完成 99/100。轨迹揭示了智能体与控制器各自的作用：在一次相机跟踪中，智能体选择控制器后，由控制器完成 500 步纠偏；在一次双臂移交中，智能体明确安排接收臂闭合后再松开供体。PyRUA 在全部配对场景中少用了 283 次模型请求。图 2 将移交指令与逐场景耗时放在一起，附录 M 列出每项任务的请求降幅。
 
 | 高推理档 | 正常场景 | 等义改写 | 执行扰动 | 三次均完成的场景 |
 |---|---:|---:|---:|---:|

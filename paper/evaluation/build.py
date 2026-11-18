@@ -25,6 +25,53 @@ def write(path, value):
     path.write_bytes((value.rstrip()+"\n").encode("utf-8"))
 
 
+def build_cost_pairs(data, profile, out):
+    """Join the plotted pairs to verified B0 audit rows and model usage receipts."""
+    batches = ROOT.parents[1] / "results/agent-evaluation-formal-v1-20261117/batches"
+    rows = {}
+    for batch in data["batch_provenance"]:
+        if not batch["batch_id"].endswith("_B0"):
+            continue
+        audit = batches / batch["batch_id"] / "audit.json"
+        if sha(audit) != batch["audit_sha256"]:
+            raise ValueError(f"Unbound batch audit: {audit}")
+        for row in json.loads(audit.read_bytes())["rows"]:
+            case = row["case"]
+            if case["effort"] != "high" or case["method"] not in ("direct", "pyrua"):
+                continue
+            key = (case["task"], case["seed"], case["method"])
+            if key in rows or not row["native_success"]:
+                raise ValueError(f"Unexpected normal-panel pair: {key}")
+            rows[key] = row
+
+    lines = ["task,seed,requests_saved,wall_s_saved,tokens_saved,output_tokens_saved"]
+    task_rows = []
+    for task in profile["tasks"]:
+        a, b = task["direct"], task["pyrua"]
+        if (a, b) != tuple(sum(pair[m] for pair in task["pairs"]) for m in ("direct", "pyrua")):
+            raise ValueError(f"Task total mismatch: {task['task']}")
+        task_rows.append(f"{task['task']} & {a} & {b} & {a-b} & {100*(a-b)/a:.1f}" + r"\% \\")
+        for pair in task["pairs"]:
+            key = task["task"], pair["seed"]
+            direct, pyrua = (rows.pop((*key, method)) for method in ("direct", "pyrua"))
+            if (direct["physical_initial_identity"] != pyrua["physical_initial_identity"]
+                    or (direct["requests"], pyrua["requests"]) != (pair["direct"], pair["pyrua"])):
+                raise ValueError(f"Scene or request mismatch: {key}")
+            wall = direct["process"]["wall_s"] - pyrua["process"]["wall_s"]
+            savings = []
+            for bucket in ("total_tokens", "output_tokens"):
+                a, b = (row["meter_usage"][bucket] for row in (direct, pyrua))
+                if a["unknown_records"] or b["unknown_records"]:
+                    raise ValueError(f"Incomplete {bucket}: {key}")
+                savings.append(a["known_sum"] - b["known_sum"])
+            fields = [*key, direct["requests"] - pyrua["requests"], round(wall, 4), *savings]
+            lines.append(",".join(map(str, fields)))
+    if rows or len(lines) != 101:
+        raise ValueError("Expected exactly 100 paired normal scenes")
+    write(out, "\n".join(lines))
+    write(out.with_name("task-cost-rows.tex"), "\n".join(task_rows))
+
+
 def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codeact_audit=None):
     analysis, figures = Path(analysis).resolve(), Path(figures).resolve()
     data = json.loads(analysis.read_bytes())
@@ -77,6 +124,7 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
             if sha(supplement / name) != profile["outputs"][name]:
                 raise ValueError("Task request profile artifact hash mismatch: " + name)
         shutil.copyfile(supplement / "task_requests.pdf", out / "figures" / "task_requests.pdf")
+        build_cost_pairs(data, json.loads((supplement / "profile.json").read_bytes()), out / "cost-pairs.csv")
     numbers = {
         "AuditedEpisodes": data["audited_episodes"],
         "ConfirmedSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"]),
@@ -141,6 +189,7 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
                 "sources": {p.relative_to(ROOT.parent).as_posix(): sha(p) for p in inputs}}
     if not interim:
         evidence["task_request_manifest_sha256"] = sha(profile_manifest)
+        evidence["paired_cost_csv_sha256"] = sha(out / "cost-pairs.csv")
     if diagnostics is not None:
         evidence["diagnostic_tables_metadata_sha256"] = sha(out / "diagnostics" / "diagnostics.json")
         evidence["diagnostic_inputs"] = diagnostics["inputs"]
