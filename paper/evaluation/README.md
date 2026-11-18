@@ -31,6 +31,8 @@ The full build joins the task-request supplement to verified normal-panel batch 
 
 The PDF build uses the released handoff figure directly. To regenerate its three frames and height plot in the project's SurRoL environment, run `python paper/evaluation/render_handoff.py`. The script replays the archived commands, checks both tip coordinates at every step and verifies the endpoint. Figure 7 uses the per-scene repeat triplets in the audited analysis.
 
+The post-hoc frozen CaP control adds 100 deployments on the same scenes. One unchanged seed-0 development program per task completes 90/100 with zero deployment model calls. Fresh CaP-high policies complete 88/100. Only two BiPegTransfer pairs differ. See the [policies and scene-paired receipts](../../results/agent-evaluation-frozen-cap-v1-20261118/README.md).
+
 ### Evidence
 
 - [Full analysis and offline reconstruction](../../results/agent-evaluation-analysis-2700-v1-20261118/README.md), [156 reviewed noncompletions and unknowns](../../results/agent-evaluation-outcomes-2700-v1-20261118/README.md), and [CodeAct response-to-execution audit](../../results/agent-evaluation-codeact-block-audit-2700-v1-20261118/README.md).

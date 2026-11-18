@@ -13,6 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parents[1]))
+from scripts.frozen_cap_control import RELEASE as FROZEN_CAP, checked_summary
 from scripts.tabulate_agent_evaluation import tabulate
 from scripts.tabulate_agent_evaluation_diagnostics import tabulate_diagnostics
 
@@ -190,6 +191,17 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
         task_profile = json.loads((supplement / "profile.json").read_bytes())
         build_cost_pairs(data, task_profile, out / "cost-pairs.csv")
         task_order = [task["task"] for task in task_profile["tasks"]]
+        frozen = checked_summary()
+        if frozen != json.loads((FROZEN_CAP / "summary.json").read_bytes()):
+            raise ValueError("Frozen CaP summary differs from the paired receipts")
+        paired_rows = []
+        for task in [*task_order, "Total"]:
+            counts = frozen["total"] if task == "Total" else frozen["tasks"][task]
+            both, kept, fresh, neither = (counts[k] for k in ("both", "frozen_only", "fresh_only", "neither"))
+            if task == "Total":
+                paired_rows.append(r"\midrule")
+            paired_rows.append(f"{task} & {both+kept} & {both+fresh} & {both} & {kept} & {fresh} & {neither}" + r" \\")
+        write(out / "frozen-cap-rows.tex", "\n".join(paired_rows))
         write_normal_figure(data, task_order, out / "normal-figure-data.tex")
         write_repeat_grid(data, task_order, out / "repeat-grid.tex")
     numbers = {
@@ -255,6 +267,9 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
                 "visual_review_required": True,
                 "sources": {p.relative_to(ROOT.parent).as_posix(): sha(p) for p in inputs}}
     if not interim:
+        evidence["frozen_cap_supplement"] = {name: sha(FROZEN_CAP / name) for name in
+                                              ("protocol.json", "pairs.json", "summary.json")}
+        evidence["frozen_cap_runner_sha256"] = sha(ROOT.parents[1] / "scripts/frozen_cap_control.py")
         evidence["task_request_manifest_sha256"] = sha(profile_manifest)
         evidence["handoff_figure"] = {name: sha(ROOT / name) for name in
                                       ("artwork/handoff.pdf", "render_handoff.py")}
