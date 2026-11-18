@@ -2,11 +2,11 @@
 
 **Zhaoye Wu, School of Informatics, Xiamen University.** GitHub preprint, 18 November 2026. [Read the PDF](main.pdf) · [LaTeX source](main.tex) · [Data and figures](../../results/agent-evaluation-analysis-2700-v1-20261118/README.md).
 
-The main text occupies nine pages in the official ICLR 2027 style. The references and appendix bring the PDF to 21 pages. The experiment used the registered `gpt-6-astra` route for every method and effort setting.
+The main text occupies nine pages in the official ICLR 2027 style. The references and appendix bring the PDF to 22 pages. The experiment used the registered `gpt-6-astra` route for every method and effort setting.
 
 ### What the paper finds
 
-On the same 100 normal scenes at high requested effort, direct tools and PyRUA completed 100, ReAct 99, CodeAct 89 and Code as Policies 88. Figure 1 shows all ten tasks at three effort levels. On ActiveTrack the guide recommends a full-horizon tracker call. The agent issued it and the tracker handled all 500 steps. On BiPegTransfer the guide specifies when to refresh the grasp point and the order of gripper actions. PyRUA used the live point to construct approach and descent targets for the local servo. Figure 2 aligns the handoff commands and plots wall time against model requests saved for all 100 high-effort pairs.
+On the same 100 normal scenes at high requested effort, direct tools and PyRUA completed 100, ReAct 99, CodeAct 89 and Code as Policies 88. Figure 1 shows high-effort unconfirmed completions by task and the concentration of unconfirmed completions on bimanual tasks across all three efforts. Appendix N contains the full task-by-effort matrix. On ActiveTrack the guide recommends a full-horizon tracker call. The agent issued it and the tracker handled all 500 steps. On BiPegTransfer the guide specifies when to refresh the grasp point and the order of gripper actions. PyRUA used the live point to construct approach and descent targets for the local servo. Figure 2 aligns the handoff commands and plots wall time against model requests saved for all 100 high-effort pairs.
 
 PyRUA used 283 fewer requests across the suite. It finished 13.5 seconds earlier on average in the 73 scenes with fewer requests and 0.6 seconds later in the 27 ties, measured over the full process. These are descriptive comparisons. The [BiPegTransfer records](../../results/agent-evaluation-task-requests-v1-20261118/README.md) include all ten paired scenes and the individual responses used to draw the handoff. Appendix M reports absolute and relative request savings by task.
 

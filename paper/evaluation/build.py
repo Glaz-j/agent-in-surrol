@@ -72,6 +72,33 @@ def build_cost_pairs(data, profile, out):
     write(out.with_name("task-cost-rows.tex"), "\n".join(task_rows))
 
 
+def write_normal_figure(data, task_order, destination):
+    """Encode per-method high-effort cells and all-effort bimanual shares."""
+    methods = ("direct", "react", "cap", "codeact", "pyrua")
+    normal = [row for row in data["task_table"] if row["panel"] == "B0"]
+    high = {(row["task"], row["method"]): row for row in normal if row["effort"] == "high"}
+    totals = [0] * len(methods)
+    lines = []
+    for index, task in enumerate(task_order):
+        cells = []
+        for column, method in enumerate(methods):
+            row = high.pop((task, method))
+            if row["attempted"] != 10:
+                raise ValueError("Figure 1 expects ten matched scenes per task")
+            totals[column] += row["successes"]
+            cells.append(str(row["attempted"] - row["successes"]))
+        lines.append(r"\MissRow" + f"{{{index}}}{{{task}}}{{{','.join(cells)}}}")
+    if high or len(task_order) != 10:
+        raise ValueError("Incomplete high-effort task matrix")
+    lines.append(r"\CompletionTotals{" + ",".join(map(str, totals)) + "}")
+    bimanual = [row for row in normal if row["task"] in ("BiPegTransfer", "NeedleRegrasp")]
+    for label, rows in (("All", normal), ("Bimanual", bimanual)):
+        attempts = sum(row["attempted"] for row in rows)
+        misses = attempts - sum(row["successes"] for row in rows)
+        lines.extend([rf"\def\{label}Attempts{{{attempts}}}", rf"\def\{label}Misses{{{misses}}}"])
+    write(destination, "\n".join(lines))
+
+
 def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codeact_audit=None):
     analysis, figures = Path(analysis).resolve(), Path(figures).resolve()
     data = json.loads(analysis.read_bytes())
@@ -124,7 +151,9 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
             if sha(supplement / name) != profile["outputs"][name]:
                 raise ValueError("Task request profile artifact hash mismatch: " + name)
         shutil.copyfile(supplement / "task_requests.pdf", out / "figures" / "task_requests.pdf")
-        build_cost_pairs(data, json.loads((supplement / "profile.json").read_bytes()), out / "cost-pairs.csv")
+        task_profile = json.loads((supplement / "profile.json").read_bytes())
+        build_cost_pairs(data, task_profile, out / "cost-pairs.csv")
+        write_normal_figure(data, [task["task"] for task in task_profile["tasks"]], out / "normal-figure-data.tex")
     numbers = {
         "AuditedEpisodes": data["audited_episodes"],
         "ConfirmedSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"]),
