@@ -44,6 +44,12 @@ alone does not establish a complete paper.
 
 ## Data and interpretation
 
+The later [2,500-attempt analysis](../../results/agent-evaluation-analysis-2500-v1-20261118/README.md)
+completes B0, B1 and B2 with four reviewed figures, observed-time summaries and
+all 144 required failure/unknown reviews. It remains an interim full-suite
+analysis: B3 and final confirmatory comparisons are pending. The PDF above
+continues to bind 2,000 attempts; these newer data are not silently inserted.
+
 - [Bound 2,000-attempt analysis](../../results/agent-evaluation-analysis-2000-v1-20261118/README.md): denominators, usage, timing, generated tables and figure provenance.
 - [Bound outcome index](../../results/agent-evaluation-outcomes-2000-v1-20261118/README.md): all 100 required source-verified reviews and stopping conditions.
 - [Current audited progress](../../results/agent-evaluation-formal-v1-20261117/progress.md): newer batches do not silently enter this PDF.
