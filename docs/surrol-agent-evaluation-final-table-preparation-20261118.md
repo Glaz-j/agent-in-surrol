@@ -42,3 +42,10 @@ terminal-category tables. Final numeric diagnostic macros are generated from
 the joined evidence instead of copied by hand. The empirical abstract, final
 results and discussion remain gated on the completed matrix. These source
 updates do not replace or imply a rebuild of the existing working PDF.
+
+The manuscript now states the work plan's four research questions explicitly:
+interface completion/resources, requested reasoning, controlled reliability,
+and the information/controllers/scoring that condition the scores. The last
+question is addressed by source audits, without claiming a causal information
+ablation. This restates the approved scope and adds no hypothesis family,
+experiment or agent change.
