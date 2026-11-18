@@ -6,6 +6,22 @@ from scripts.tabulate_agent_evaluation import LABELS, METHODS, EFFORTS, number
 
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
+def summarize_execution(rows):
+    """Observed API activity; missing records are not zero-call episodes."""
+    metrics = {}
+    for name in ('env_steps', 'observation_calls', 'stateful_calls',
+                 'unsuccessful_tool_turns', 'unsuccessful_primitive_calls'):
+        values = [r.get(name) if name == 'env_steps' else r['events'].get(name) for r in rows]
+        if any(v is not None and (type(v) is not int or v < 0) for v in values):
+            raise ValueError('invalid execution count: ' + name)
+        known = [v for v in values if v is not None]
+        metrics[name] = {'observed': len(known), 'unknown': len(rows) - len(known),
+                         'known_sum': sum(known),
+                         'mean_observed': sum(known) / len(known) if known else None,
+                         'episodes_with_positive_count': sum(v > 0 for v in known)}
+    return {'attempted': len(rows), 'confirmed_completions': sum(r['signals']['native_success'] is True for r in rows),
+            'metrics': metrics}
+
 def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False):
     paths={k:Path(v) for k,v in dict(analysis=analysis,phases=phases,outcomes=outcomes,codeact=codeact).items()}
     a,p,o,c=(json.loads(paths[k].read_bytes()) for k in ('analysis','phases','outcomes','codeact'))
@@ -63,6 +79,26 @@ def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False
             str(think['positive_action_episodes']) if think['applicable'] else '---',
             str(think['unknown_episodes']) if think['applicable'] else '---'])
     rows('mechanism-activity.tex',values,'Panel; method; effort; attempts; helper requests (CaP); visible think actions, episodes with positive think, unknown think counts (ReAct). Inapplicable entries are dashes.')
+    execution = []
+    for g in a['groups']:
+        selected = [r for r in o['rows'] if all(r['case'][k] == g[k] for k in ('panel', 'method', 'effort'))]
+        execution.append({**{k: g[k] for k in ('panel', 'method', 'effort')}, **summarize_execution(selected)})
+    for name, normal in (('execution-b0.tex', True), ('execution-other.tex', False)):
+        values = []
+        for g in execution:
+            if (g['panel'] == 'B0') != normal:
+                continue
+            label = LABELS[g['method']] if normal else g['panel'] + ': ' + LABELS[g['method']]
+            metrics = g['metrics']
+            means = [number(metrics[k]['mean_observed']) + ' (' + str(metrics[k]['observed']) + ')'
+                     for k in ('env_steps', 'observation_calls', 'stateful_calls')]
+            errors = [str(metrics[k]['episodes_with_positive_count']) + '/' + str(metrics[k]['observed'])
+                      for k in ('unsuccessful_tool_turns', 'unsuccessful_primitive_calls')]
+            values.append([label, g['effort'], str(g['confirmed_completions']) + '/' + str(g['attempted']), *means, *errors])
+        rows(name, values, 'Method (other panels prefixed); effort; completions/attempts; mean environment steps, read API calls, stateful API calls (observed n); episodes with a recorded tool/primitive error over observed episodes. Missing events stay unknown. Geometric misses are not API errors; nested tool and primitive errors are not additive.')
+    files['execution-summary.json'] = (json.dumps({'schema': 'surrol-agent-execution-summary-v1',
+        'groups': execution,
+        'interpretation': 'Descriptive all-attempt activity with observed denominators. Stateful means mutation-capable API, not necessarily nonzero physical motion. A recorded ok=false is an API/execution error; a normally returning missed motion target is not. Counts do not infer semantic retry or program revision from another call.'}, indent=2) + '\n').encode()
     categories=('native_success','task_incomplete_at_return','environment_horizon','provider_error','host_or_process_error')
     values=[]
     for b in ('B0','B1','B2','B3'):

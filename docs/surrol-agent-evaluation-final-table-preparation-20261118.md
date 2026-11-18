@@ -66,3 +66,21 @@ are audited. The final bibliography coverage, generated tables, six figures
 and all rendered PDF pages then require release review. The existing
 2,000-attempt working PDF remains unchanged; source availability does not
 assert a completed study or a new typesetting review.
+
+A follow-up against the work plan adds a compact five-interface capability
+table and observed execution-activity tables. The diagnostic exporter now
+summarizes environment steps, recorded nonmutating/stateful API calls and
+episodes with tool or primitive execution errors from the matching reviewed
+outcome index. Missing event streams keep separate observed denominators;
+normal geometric misses are not execution errors. A stateful call need not
+advance physics, and another call does not automatically identify a semantic
+retry or program revision.
+
+Four targeted diagnostic tests pass after this extension. They include the
+unchanged 1,500-attempt real evidence join, existing mismatch/review rejection
+controls and final-build gate, plus missing-event, multiple-error-per-episode
+and invalid-count checks. The exporter records a machine-readable execution
+summary and two readable table files in addition to its earlier outputs.
+This is descriptive postprocessing of existing evidence; it changes no trial,
+agent, endpoint, pairing procedure or hypothesis family. Full-matrix rendering
+and table legibility remain part of the final review.

@@ -3,7 +3,7 @@ import copy,hashlib,json,tempfile,unittest
 from pathlib import Path
 from scripts.analyze_agent_evaluation import analyze
 from scripts.summarize_agent_evaluation_phases import summarize
-from scripts.tabulate_agent_evaluation_diagnostics import tabulate_diagnostics
+from scripts.tabulate_agent_evaluation_diagnostics import tabulate_diagnostics, summarize_execution
 ROOT=Path(__file__).resolve().parents[1]
 
 class DiagnosticTableTests(unittest.TestCase):
@@ -36,8 +36,30 @@ class DiagnosticTableTests(unittest.TestCase):
             out=Path(temp)/'tables'
             manifest=tabulate_diagnostics(*self.prepare(Path(temp)),out,interim=True)
             self.assertEqual(manifest['audited_episodes'],1500)
-            self.assertEqual(len(manifest['outputs']),5)
+            self.assertEqual(len(manifest['outputs']),8)
             self.assertIn('B0 & 1500 & 1435 & 50 & 14 & 1 & 0',(out/'terminal-categories.tex').read_text())
+            execution=json.loads((out/'execution-summary.json').read_bytes())['groups']
+            self.assertEqual(sum(g['attempted'] for g in execution),1500)
+            self.assertEqual(sum(g['confirmed_completions'] for g in execution),1435)
+
+    def test_execution_missingness_and_error_episodes(self):
+        records = [
+            {'env_steps': 10, 'signals': {'native_success': False}, 'events': {'observation_calls': 1, 'stateful_calls': 2, 'unsuccessful_tool_turns': 0, 'unsuccessful_primitive_calls': 0}},
+            {'env_steps': 12, 'signals': {'native_success': True}, 'events': {'observation_calls': 3, 'stateful_calls': 4, 'unsuccessful_tool_turns': 2, 'unsuccessful_primitive_calls': 1}},
+            {'env_steps': 0, 'signals': {'native_success': None}, 'events': {}},
+        ]
+        summary = summarize_execution(records)
+        self.assertEqual(summary['confirmed_completions'],1)
+        self.assertEqual(summary['metrics']['observation_calls']['mean_observed'],2)
+        self.assertEqual(summary['metrics']['observation_calls']['unknown'],1)
+        self.assertEqual(summary['metrics']['unsuccessful_tool_turns']['known_sum'],2)
+        self.assertEqual(summary['metrics']['unsuccessful_tool_turns']['episodes_with_positive_count'],1)
+        self.assertEqual(summary['metrics']['unsuccessful_primitive_calls']['observed'],2)
+        self.assertEqual(summarize_execution(records[2:])['metrics']['stateful_calls']['mean_observed'],None)
+        for invalid in (-1, True, 1.5):
+            records[0]['events']['stateful_calls'] = invalid
+            with self.assertRaisesRegex(ValueError,'invalid execution count'):
+                summarize_execution(records)
 
     def test_mismatched_evidence_and_unreviewed_cases_rejected(self):
         controls=[
