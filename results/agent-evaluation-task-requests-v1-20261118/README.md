@@ -2,19 +2,30 @@
 
 Figure 1 compares all five interfaces on the same ten normal scenes per task at requested high effort. Its right panel sums the direct-minus-PyRUA differences on those scenes. All 100 direct and 100 PyRUA attempts completed. Counting every model request through finish, PyRUA used fewer in 73 pairs and the same number in 27. This task breakdown and the trace selection are post-hoc descriptions of the registered comparison.
 
-| Task (10 paired scenes) | Direct requests | PyRUA requests | Saved |
-|---|---:|---:|---:|
-| NeedleReach | 30 | 30 | 0 |
-| NeedlePick | 75 | 40 | 35 |
-| GauzeRetrieve | 79 | 40 | 39 |
-| PegTransfer | 87 | 51 | 36 |
-| NeedleRegrasp | 119 | 60 | 59 |
-| BiPegTransfer | 177 | 86 | 91 |
-| ECMReach | 30 | 20 | 10 |
-| MisOrient | 32 | 30 | 2 |
-| StaticTrack | 24 | 20 | 4 |
-| ActiveTrack | 27 | 20 | 7 |
-| **All scenes** | **680** | **397** | **283** |
+| Task (10 paired scenes) | Direct requests | PyRUA requests | Saved | Reduction vs. direct |
+|---|---:|---:|---:|---:|
+| NeedleReach | 30 | 30 | 0 | 0.0% |
+| NeedlePick | 75 | 40 | 35 | 46.7% |
+| GauzeRetrieve | 79 | 40 | 39 | 49.4% |
+| PegTransfer | 87 | 51 | 36 | 41.4% |
+| NeedleRegrasp | 119 | 60 | 59 | 49.6% |
+| BiPegTransfer | 177 | 86 | 91 | 51.4% |
+| ECMReach | 30 | 20 | 10 | 33.3% |
+| MisOrient | 32 | 30 | 2 | 6.2% |
+| StaticTrack | 24 | 20 | 4 | 16.7% |
+| ActiveTrack | 27 | 20 | 7 | 25.9% |
+| **All scenes** | **680** | **397** | **283** | **41.6%** |
+
+The direct prompt allowed multiple independent tool calls in one response. In the normal high-effort panel, every one of the 680 received responses contained exactly one tool call, including finalization. The histogram in the profile counts returned tool calls per response.
+
+### All ten successful BiPegTransfer pairs
+
+| Interface | Model requests | State reads | Motion and gripper calls | Simulator steps |
+|---|---:|---:|---:|---:|
+| Direct tools | 177 | 51 | 116 | 392 |
+| PyRUA | 86 | 123 | 118 | 390 |
+
+In each of the ten paired scenes, PyRUA read state more often and used fewer model requests. The high_effort_audit field records each episode's counts from the sealed archives.
 
 [Figure 1](task_requests.png) · [Per-scene counts and paired trace](profile.json) · [Artifact hashes](manifest.json).
 
