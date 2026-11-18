@@ -84,3 +84,11 @@ summary and two readable table files in addition to its earlier outputs.
 This is descriptive postprocessing of existing evidence; it changes no trial,
 agent, endpoint, pairing procedure or hypothesis family. Full-matrix rendering
 and table legibility remain part of the final review.
+
+The appendix also reports work outside the formal matrix: 55 development
+episodes, 247 model requests and 2,968,405 reported total tokens, plus the
+12-attempt service probe with 123,712 known tokens and one unknown-use failed
+request. These counts were checked against the two published development
+audits and the probe audit. They remain separate from formal-test usage and
+from the already disclosed non-model calibration/parity checks and operational
+continuation diagnostics.
