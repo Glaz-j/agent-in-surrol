@@ -54,9 +54,12 @@ have identical normalized text, but different byte hashes. This capsule retains
 both originals; text normalization is not applied to their source pins.
 
 The installed plugin also captures `REPO_ROOT` as
-`/mnt/e/so101/project_trials/pyrua-surrol`. A historical source reconstruction
-must retain that location (for example, through an appropriate isolated mount)
-or explicitly register a new source identity after regenerating its locator.
+`/mnt/e/so101/project_trials/pyrua-surrol`. The locator's recorded bytes are
+part of source identity. An execution reconstruction must account for this
+import path; retaining the original location through an isolated mount is one
+option. Regenerating the locator for another location creates a new byte-level
+source identity. This source-only check does not establish execution portability
+at an alternative path.
 Do not overwrite an active checkout or resume the published original run as a
 new replication. Historical execution requires its corresponding source
 revision, dependency environment, service configuration and a separate output
