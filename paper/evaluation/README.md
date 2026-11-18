@@ -6,7 +6,7 @@ The main text occupies nine pages in the official ICLR 2027 style. The reference
 
 ### What the paper finds
 
-On 100 paired normal scenes at high effort, direct tools and native online PyRUA both reach 100/100. PyRUA uses 397 requests to direct tools' 680 and reaches physical completion 9.50 seconds earlier on average (95% paired interval 8.28–10.74). The input-token buckets shrink while output rises. CaP uses 100 requests for 88 completions. The registered low-to-high comparisons find no significant completion gain for any interface after adjustment. On 20 fixed initial states per method, three generations distinguish recurring failures from changes in verdict across sessions.
+On 100 paired normal scenes at high effort, direct tools and native online PyRUA both reach 100/100. PyRUA uses 397 requests to direct tools' 680 and reaches physical completion 9.50 seconds earlier on average (95% paired interval 8.28–10.74). On 73 scenes PyRUA uses fewer requests and on 27 the counts tie. Two bimanual tasks contribute 150 of the 283 requests saved. [Figure 1 and the near-median BiPegTransfer trace](../../results/agent-evaluation-task-requests-v1-20261118/README.md) break down the savings by task and transfer phase. CaP uses 100 requests for 88 completions. The registered low-to-high comparisons find no significant completion gain for any interface after adjustment. On 20 fixed initial states per method, three generations distinguish recurring failures from changes in verdict across sessions.
 
 ### What the scores mean
 
@@ -25,10 +25,10 @@ python paper/evaluation/build.py \
   --codeact-audit results/agent-evaluation-codeact-block-audit-2700-v1-20261118/audit.json
 ~~~
 
-The builder checks hashes and full-matrix joins, regenerates numerical tables and validates references and layout warnings. The [manuscript manifest](manuscript-evidence.json) identifies the released PDF, authored sources and data inputs. The [visual review](manuscript-visual-review.json) binds the reviewed page renders. A new TeX build can embed a different timestamp.
+The full build also reads the released task-request supplement linked above and verifies it against the analysis. The builder checks hashes and full-matrix joins, regenerates numerical tables and validates references and layout warnings. The [manuscript manifest](manuscript-evidence.json) identifies the released PDF, authored sources and data inputs. The [visual review](manuscript-visual-review.json) binds the reviewed page renders. A new TeX build can embed a different timestamp.
 
 ### Evidence
 
 - [Full analysis and offline reconstruction](../../results/agent-evaluation-analysis-2700-v1-20261118/README.md), [156 reviewed noncompletions and unknowns](../../results/agent-evaluation-outcomes-2700-v1-20261118/README.md), and [CodeAct response-to-execution audit](../../results/agent-evaluation-codeact-block-audit-2700-v1-20261118/README.md).
 - [Frozen protocol and 91 batches](../../results/agent-evaluation-formal-v1-20261117/README.md), [reconstruction source capsule](../../results/agent-evaluation-source-capsule-v1-20261118/README.md), and [clock definitions](../../docs/surrol-agent-evaluation-timing-origin-review-20261118.md).
-- [Citation review for the final manuscript](../../results/agent-evaluation-reference-review-v2-20261118/README.md). The [2,000-attempt interim PDF](working-draft.pdf) and the [historical recovery study](../README.md) remain available separately.
+- [Citation review for the preceding revision (same 13 references)](../../results/agent-evaluation-reference-review-v2-20261118/README.md). The [2,000-attempt interim PDF](working-draft.pdf) and the [historical recovery study](../README.md) remain available separately.

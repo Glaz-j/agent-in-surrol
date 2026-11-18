@@ -11,9 +11,12 @@ scenes, followed by ReAct (99), CodeAct (89) and CaP (88). The distinction is
 clearest in the two bimanual tasks. Across settings and interfaces these
 tasks account for 54 of the 65 unconfirmed normal-panel attempts, although
 they contribute only one fifth of attempts. All camera and tracking attempts
-complete. Figure~\ref{fig:coverage} shows how strongly this concentration
-depends on the interface. CaP completes zero of ten NeedleRegrasp scenes at each effort level, whereas CodeAct completes all ten at high effort. Table~\ref{tab:b0-descriptive}
-reports all 15 configurations.
+complete. At high effort, NeedleRegrasp alone contributes ten of the
+twelve scenes CaP misses. It completes 88/90 on the other nine tasks.
+Figure~\ref{fig:coverage} places each task's completions beside its request
+savings. Table~\ref{tab:b0-descriptive} reports all 15 configurations.
+
+\TaskCompletionFigure
 
 At high effort, the prespecified PyRUA-minus-CaP completion difference is
 12 percentage points (95\% interval $[10,15]$, $p_H=0.0054$), and the
@@ -41,24 +44,19 @@ Method & Effort & Complete & \shortstack{Requests\\/attempt}
 \end{tabular}
 \end{table}
 
-\TaskCompletionFigure
 
-\paragraph{What does a round trip cost at the ceiling?}
-At high effort, the 397 PyRUA requests and 680 direct-tool requests yield
-identical completion on the paired scenes, a 41.6\% reduction in requests.
-Its median protocol return is 20.77 seconds, compared with 28.44 seconds for
-direct tools; the corresponding P90 values are 41.70 and 73.28 seconds.
-Their physical-completion medians are 15.86 and 21.97 seconds. Since both
-complete every scene, this particular timing comparison does not select
-different successful-scene subsets. Table~\ref{tab:paired-efficiency}
-quantifies the corresponding paired mean effects and uncertainty.
-
-The usage comparison is a vector. Across these 100 attempts, PyRUA reports
-1,544,231 uncached input, 3,161,600 cached input and 34,088 output tokens;
-direct tools report 2,074,846, 6,086,400 and 28,753 respectively. Input use is
-lower for PyRUA while output use is higher. Figure~\ref{fig:resources} combines
-completion with each resource class instead of assigning an arbitrary price
-to their sum. Appendix~\ref{app:resources} gives the full usage table; Appendix~\ref{app:tariff} gives the tariff calculation.
+\paragraph{Where do the 283 requests go?}
+Across the 100 normal high-effort pairs, PyRUA uses fewer requests in
+73 scenes and exactly as many in the remaining 27. BiPegTransfer saves
+91 requests and NeedleRegrasp 59, together 53.0\% of the total. For
+NeedleReach the two interfaces tie on every scene. These task totals and
+scene counts are post-hoc descriptions of the registered comparison.
+Elapsed time from request-meter creation just before dispatch to the first
+successful simulator step is 9.50 seconds shorter on average for PyRUA.
+Both methods complete every scene, so all 100 pairs enter the time estimate
+(Table~\ref{tab:paired-efficiency}). PyRUA consumes less cached and uncached
+input but generates more output. Appendix~\ref{app:resources} reports the
+usage buckets and Appendix~\ref{app:tariff} gives the tariff calculation.
 
 \begin{table}[!ht]
 \centering\small\setlength{\tabcolsep}{5pt}
@@ -79,14 +77,39 @@ Metric & Pairs & Mean difference & 95\% interval\\
 
 
 
-\paragraph{One model request is economical but does not ensure completion.}
-CaP uses one policy-generation request per normal-panel attempt, with
-code-internal state checks and feedback. Its completion remains 87--88\%.
-Trace reviews include reached motions followed by unsuccessful grasp or
-handoff, and guarded returns before goal delivery. This separates successful
-program execution from the physical endpoint. The adaptation supports
-recursive helper synthesis; actual use is reported in
-Appendix~\ref{app:mechanisms} rather than inferred from that capability.
+\paragraph{A successful BiPegTransfer, turn by turn.}
+Among the ten paired transfers the median request difference is 9.5.
+We select the closest difference, breaking ties by the smallest scene seed
+(871001, gap 10). Both agents execute the same ordered sequence of twelve
+motion and gripper primitives with different arguments. Both reach the
+scored endpoint at step 39. Direct tools make five state reads and use 18
+model requests. PyRUA makes twelve state reads and uses eight. The rows
+below align consecutive requests by their role in this particular transfer.
+The ranges include each interface's final \texttt{finish} request.
+
+\begin{center}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Transfer phase & Direct turns & PyRUA turns & Saved\\
+\midrule
+Read both arms and approach & 1--3 & 1--2 & 1\\
+Descend, grasp and lift & 4--7 & 3 & 3\\
+Move to handoff and inspect & 8--9 & 4 & 1\\
+Approach with receiver, close and release donor & 10--13 & 5 & 3\\
+Retreat donor and carry block to target & 14--16 & 6 & 2\\
+Release at target and finish & 17--18 & 7--8 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For example, direct turns 10--13 each issue one primitive. PyRUA cell 5
+reads the receiver's grasp point, approaches, closes its gripper, opens the
+donor and reads both arm states before returning to Astra. This cell saves
+three round trips despite inspecting the robot more often. Direct tools
+permit batching; the recorded direct responses each contain a single call.
+The release includes both ordered traces and the selection data for all
+ten scenes.\footnote{\href{https://github.com/Glaz-j/pyrua-surrol/tree/main/results/agent-evaluation-task-requests-v1-20261118}{Paired task totals, trace records and batch provenance.}}
 
 \subsection{The return on requested reasoning effort}
 \label{sec:effort-results}

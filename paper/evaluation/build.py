@@ -67,6 +67,16 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
     for item in metadata["outputs"]:
         if item["path"].endswith(".pdf"):
             shutil.copyfile(figures / item["path"], out / "figures" / item["path"])
+    if not interim:
+        supplement = ROOT.parents[1] / "results" / "agent-evaluation-task-requests-v1-20261118"
+        profile_manifest = supplement / "manifest.json"
+        profile = json.loads(profile_manifest.read_bytes())
+        if profile["analysis_sha256"] != sha(analysis):
+            raise ValueError("Task request profile belongs to another analysis")
+        for name in ("task_requests.pdf", "profile.json"):
+            if sha(supplement / name) != profile["outputs"][name]:
+                raise ValueError("Task request profile artifact hash mismatch: " + name)
+        shutil.copyfile(supplement / "task_requests.pdf", out / "figures" / "task_requests.pdf")
     numbers = {
         "AuditedEpisodes": data["audited_episodes"],
         "ConfirmedSuccesses": sum(g["confirmed_native_successes"] for g in data["groups"]),
@@ -129,6 +139,8 @@ def build(analysis, figures, interim=False, *, phases=None, outcomes=None, codea
                 "pdf": target.name, "pdf_sha256": sha(target), "layout_log_clean": True,
                 "visual_review_required": True,
                 "sources": {p.relative_to(ROOT.parent).as_posix(): sha(p) for p in inputs}}
+    if not interim:
+        evidence["task_request_manifest_sha256"] = sha(profile_manifest)
     if diagnostics is not None:
         evidence["diagnostic_tables_metadata_sha256"] = sha(out / "diagnostics" / "diagnostics.json")
         evidence["diagnostic_inputs"] = diagnostics["inputs"]

@@ -22,6 +22,7 @@
 
 全部 2,700 次运行已完成并审计。基础面板由十项任务各十个场景组成；改写和扰动复用这些初态，三次生成覆盖预选的 20 个场景。各方法共享派生几何目标、运动原语与跟踪控制器。
 
+- [逐任务模型请求差与 BiPegTransfer 配对轨迹](results/agent-evaluation-task-requests-v1-20261118/README.md)
 - [论文与重建说明](paper/evaluation/README.md)
 - [完整统计与图表](results/agent-evaluation-analysis-2700-v1-20261118/README.md)
 - [全量运行与 156 例未确认完成的审阅索引](results/agent-evaluation-outcomes-2700-v1-20261118/README.md)
