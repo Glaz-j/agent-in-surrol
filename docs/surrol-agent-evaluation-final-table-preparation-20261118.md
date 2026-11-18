@@ -49,3 +49,20 @@ and the information/controllers/scoring that condition the scores. The last
 question is addressed by source audits, without claiming a causal information
 ablation. This restates the approved scope and adds no hypothesis family,
 experiment or agent change.
+
+The final-only manuscript branch now has complete section scaffolding and
+empirical drafts: an abstract, normal-panel and effort results, wording and
+attenuation results, generation stability, trace-linked failures, discussion
+and conclusion. Its normal and controlled-panel counts come from the completed
+published B0--B2 data. The stability text includes individually verified cases
+from published batches 085 and 086, including different fresh-generation
+outcomes for both CodeAct and native online PyRUA. The appendix now lays out
+all eight three-bit generation patterns with the registered repetition order.
+
+These sources are preparation for the full-matrix build. The complete B3
+pattern counts, prespecified adjusted comparisons and paired resource/time
+intervals must still be checked and incorporated after all 2,700 attempts
+are audited. The final bibliography coverage, generated tables, six figures
+and all rendered PDF pages then require release review. The existing
+2,000-attempt working PDF remains unchanged; source availability does not
+assert a completed study or a new typesetting review.
