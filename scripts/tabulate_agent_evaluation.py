@@ -115,6 +115,24 @@ def tabulate(analysis, out, interim=False):
         rows("paired-" + family + ".tex", values,
              "Readable family-specific table: comparison; pairs; left-only/right-only completion; left-minus-right percentage points; task-stratified bootstrap 95 percent interval; within-family Holm-adjusted exact McNemar p. Direction follows paired-success.tex; effort direction is low minus high.")
 
+    highlight = []
+    if data['full_matrix_audited']:
+        comparison = next(c for c in data['paired_comparisons']
+            if c['family'] == 'framework' and c['left'] == ['B0', 'pyrua', 'high']
+            and c['right'] == ['B0', 'direct', 'high'])
+        for key, label in (('requests', 'Client requests'),
+            ('uncached_input_tokens', 'Uncached input (tokens)'),
+            ('cached_input_tokens', 'Cached input (tokens)'),
+            ('output_tokens', 'Output (tokens)'),
+            ('protocol_return_time_s', 'Protocol return (s)'),
+            ('physical_success_time_s', 'Physical completion (s)')):
+            estimate = comparison['resources_and_time'][key]
+            ci = estimate['ci95']
+            highlight.append([label, str(estimate['pairs']), number(estimate['mean_difference'], 2),
+                '---' if ci is None else f"[{number(ci[0], 2)}, {number(ci[1], 2)}]"])
+    rows('paired-resource-highlight.tex', highlight,
+         'Prespecified B0-high framework contrast, PyRUA minus direct tools: metric; observed pairs; paired mean difference; task-stratified bootstrap 95 percent interval. Physical completion uses jointly successful pairs. Resource/time intervals are secondary estimates, not adjusted success tests. No rows for an interim analysis.')
+
     patterns = ("000", "001", "010", "011", "100", "101", "110", "111")
     stability = []
     for g in data["generation_stability"]["groups"]:

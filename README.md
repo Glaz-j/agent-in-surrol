@@ -4,25 +4,29 @@
 
 在相同 Astra 路由、结构化状态与机器人原语下，比较直接工具调用、ReAct、Code as Policies、CodeAct 和原生在线 PyRUA-Lean，覆盖单臂、双臂、相机运动和目标跟踪。
 
-## Current study: online-agent evaluation
+## 当前论文
 
-**当前目标是完成评测论文，比较成功率、请求推理强度、资源用量、耗时与稳定性。** 正式协议包含五方法 × low/medium/high，以及等义指令、执行扰动、重复生成三个独立面板，共 2,700 次正式运行。基础数据是十任务各十个初始场景；跨方法、推理配置和面板的运行次数不等于独立场景数量。
+**[When Robot Agents Tie at 100/100: A Paired Evaluation in SurRoL](paper/evaluation/main.pdf)**
 
-| 入口 | 内容 |
-|---|---|
-| [已审计进度](results/agent-evaluation-formal-v1-20261117/progress.md) | 已发布批次、完整覆盖分母、成功/失败与请求用量；这是当前进度的唯一维护入口 |
-| [正常、改写与扰动面板完整分析](results/agent-evaluation-analysis-2500-v1-20261118/README.md) | 绑定前 2,500 次运行的描述性结果、四张图、计时汇总与完整失败审阅索引；最终配对统计仍待生成稳定性面板完成 |
-| [冻结协议与原始证据](results/agent-evaluation-formal-v1-20261117/README.md) | 不可变场景、方法、预算、运行顺序与逐批证据 |
-| [正式工作清单](docs/surrol-agent-evaluation-workplan-v1-20261117.md) | 论文逻辑、必做面板与可选扩展边界 |
-| [方法来源与适配卡](docs/surrol-agent-evaluation-method-cards-v1-20261117.md) | 保留机制、接口差异、原生在线与固定程序回放的区分 |
-| [预登记分析方案](docs/surrol-agent-evaluation-analysis-plan-v1-20261117.md) | 配对比较、用量、时间、鲁棒性与生成稳定性分析 |
-| [评测论文工作稿与构建说明](paper/evaluation/README.md) | ICLR 版式 LaTeX、PDF、图表与绑定的数据快照；目前不是完整评测终稿 |
+吴昭烨（Zhaoye Wu），厦门大学信息学院。ICLR 版式项目预印本，2026 年 11 月 18 日。
 
-评测论文题目为 **Evaluating Astra-Powered Robot Agents in SurRoL: Success, Reasoning Effort, and Execution Cost**。作者为 **Zhaoye Wu（吴昭烨），School of Informatics, Xiamen University（厦门大学信息学院）**。
+在 SurRoL 的同一批 100 个正常初态上，Astra 高推理档的直接工具调用与原生在线 PyRUA 均完成 100/100。直接工具调用使用 680 次模型请求，PyRUA 使用 397 次。逐场景配对后，PyRUA 平均早 9.50 秒达到物理终点（95% 区间 8.28–10.74 秒）。CaP 每个场景只请求一次模型，完成 88/100。五种接口从 low 到 high 的完成率差异均未通过预登记的多重比较检验。
 
-正式实验仍在进行。工作稿只使用其说明中明确绑定的已审计快照；新发布批次不会自动改变旧 PDF。全部正式矩阵完成后再给出最终方法排名、统计比较与配置建议。所有组使用包含派生几何信息的共同接口，因此结果解释限定在该信息条件下。
+| 高推理档 | 正常场景 | 等义改写 | 执行扰动 | 三次均完成的场景 |
+|---|---:|---:|---:|---:|
+| 直接工具调用 | 100/100 | 100/100 | 95/100 | 20/20 |
+| ReAct | 99/100 | 100/100 | 96/100 | 20/20 |
+| Code as Policies | 88/100 | 87/100 | 79/100 | 18/20 |
+| CodeAct | 89/100 | 79/100 | 88/100 | 14/20 |
+| 原生在线 PyRUA-Lean | 100/100 | 99/100 | 98/100 | 19/20 |
 
-当前核心评测仅使用 SurRoL；ASPIRE、GEPA 和新的恢复算法不是完成论文的前置条件。此前研究与原始结果见历史归档；历史固定程序回放成绩不填入当前在线评测表。
+全部 2,700 次运行已完成并审计。基础面板由十项任务各十个场景组成；改写和扰动复用这些初态，三次生成覆盖预选的 20 个场景。各方法共享派生几何目标、运动原语与跟踪控制器。
+
+- [论文与重建说明](paper/evaluation/README.md)
+- [完整统计与图表](results/agent-evaluation-analysis-2700-v1-20261118/README.md)
+- [全量运行与 156 例未确认完成的审阅索引](results/agent-evaluation-outcomes-2700-v1-20261118/README.md)
+- [冻结协议与 91 批原始证据](results/agent-evaluation-formal-v1-20261117/README.md)
+- [方法适配卡](docs/surrol-agent-evaluation-method-cards-v1-20261117.md) · [预登记分析方案](docs/surrol-agent-evaluation-analysis-plan-v1-20261117.md)
 
 ## Reproduce the current evaluation
 
@@ -39,9 +43,7 @@ python scripts/aggregate_agent_evaluation_campaign.py \
   --out NEW_AGGREGATE.json --progress NEW_PROGRESS.md
 ```
 
-[评测论文构建说明](paper/evaluation/README.md)给出当前工作稿绑定的数据、图表、编译及排版审阅记录。
-分析和绘图使用已审计数据；未完成矩阵不能生成最终统计稿。
-完整评测仍在进行，进度统一维护在[实验账本](results/agent-evaluation-formal-v1-20261117/progress.md)。
+[论文重建说明](paper/evaluation/README.md)给出从完整数据生成 PDF 的命令。最终覆盖情况见[实验账本](results/agent-evaluation-formal-v1-20261117/progress.md)。
 
 ## Repository map
 

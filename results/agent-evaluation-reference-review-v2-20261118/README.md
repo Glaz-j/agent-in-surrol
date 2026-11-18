@@ -1,0 +1,3 @@
+# Citation coverage for the released evaluation paper
+
+The [final review](review.json) binds all authored manuscript sections, both bibliographies and the released PDF. Its 13 compiled entries match the citation keys in the sources. Each entry retains its reviewed BibTeX identity. The revised descriptions of robot capabilities, feedback, execution, experience and evaluation were checked against the claims supported in the [original primary-source review](../agent-evaluation-reference-review-v1-20261118/README.md). The primary checks cover titles, authors, identifiers and abstract-level descriptions. All numerical comparisons in the results use the registered SurRoL runs.

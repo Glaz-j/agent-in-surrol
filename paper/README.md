@@ -1,5 +1,8 @@
 # Beyond Success Rates: Efficient and Reusable Robot Programs in SurRoL
 
+Historical recovery and reuse study. The current paired online-agent evaluation is available in the [evaluation paper](evaluation/main.pdf).
+
+
 **Zhaoye Wu (吴昭烨) · School of Informatics, Xiamen University (厦门大学信息学院)**
 
 Project preprint, November 12, 2026, revision 5. Written in the official ICLR 2027 format. This is a GitHub preprint, not a conference acceptance or submission claim.

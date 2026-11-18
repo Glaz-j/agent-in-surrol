@@ -56,6 +56,9 @@ def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False
         if row['source']['inspected_member_sha256'].get('result.json')!=event['source']['result_sha256']:
             raise ValueError('CodeAct result identity mismatch')
     files={}
+    ordered_groups = sorted(a['groups'], key=lambda g:
+        (('B0', 'B1', 'B2', 'B3').index(g['panel']),
+         METHODS.index(g['method']), EFFORTS.index(g['effort'])))
     def rows(name,values,note):
         files[name]=('% '+note+'\n'+'\n'.join(' & '.join(r)+r' \\' for r in values)+'\n').encode()
     groups={(g['panel'],g['method'],g['effort']):g for g in p['groups']}
@@ -70,7 +73,7 @@ def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False
                 for t in ('request_wait_s','tool_turn_elapsed_s','protocol_return_time_s','process_wall_s')]])
         rows(name,values,'All-attempt mean seconds (observed n). Request wait, tool-turn elapsed, protocol return and process wall overlap and are not additive. Unknown durations remain missing.')
     values=[]
-    for g in a['groups']:
+    for g in ordered_groups:
         if g['method'] not in ('react','cap'):continue
         activity=g['mechanism_activity'];think=activity['explicit_think']
         values.append([g['panel'],LABELS[g['method']],g['effort'],str(g['attempted']),
@@ -80,7 +83,7 @@ def tabulate_diagnostics(analysis, phases, outcomes, codeact, out, interim=False
             str(think['unknown_episodes']) if think['applicable'] else '---'])
     rows('mechanism-activity.tex',values,'Panel; method; effort; attempts; helper requests (CaP); visible think actions, episodes with positive think, unknown think counts (ReAct). Inapplicable entries are dashes.')
     execution = []
-    for g in a['groups']:
+    for g in ordered_groups:
         selected = [r for r in o['rows'] if all(r['case'][k] == g[k] for k in ('panel', 'method', 'effort'))]
         execution.append({**{k: g[k] for k in ('panel', 'method', 'effort')}, **summarize_execution(selected)})
     for name, normal in (('execution-b0.tex', True), ('execution-other.tex', False)):
